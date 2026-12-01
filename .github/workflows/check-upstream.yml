@@ -60,11 +60,10 @@ jobs:
 
       - name: 触发编译工作流
         if: steps.compare.outputs.updated == 'yes'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -sf -X POST \
-            -H "Accept: application/vnd.github.v3+json" \
-            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            https://api.github.com/repos/${{ github.repository }}/dispatches \
-            -d '{"event_type":"build_wrt","client_payload":{"model":"all"}}' \
-            && echo "✅ 成功触发 Release WRT 编译工作流" \
-            || echo "❌ 触发编译工作流失败"
+          gh api --method POST "repos/${{ github.repository }}/dispatches" \
+            -f event_type='build_wrt' \
+            -f 'client_payload[model]=all'
+          echo "✅ 成功触发 Release WRT 编译工作流"

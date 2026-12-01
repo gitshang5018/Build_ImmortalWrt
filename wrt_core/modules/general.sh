@@ -24,6 +24,59 @@ log_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
+# 在发布前验证真正的可刷写产物，而不是把 kernel.bin 或空目录当作成功。
+# 返回非零会由 build.sh 的 set -e 直接终止构建。
+verify_firmware_artifacts() {
+    local dev="$1"
+    local firmware_dir="$2"
+    local image_count=0
+    local expected_images=1
+    local manifest_count=0
+    local arthur_count=0
+    local athena_count=0
+
+    if [[ ! -d "$firmware_dir" ]]; then
+        log_error "固件目录不存在: $firmware_dir"
+        return 1
+    fi
+
+    case "$dev" in
+        x64_immwrt|dell_wyse_3040_immwrt)
+            image_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*combined-efi.img.gz' | wc -l)
+            ;;
+        jdcloud_ipq60xx_immwrt)
+            # 该 profile 同时构建 Arthur(re-ss-01) 与 Athena(re-cs-02)。
+            arthur_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*jdcloud_re-ss-01*sysupgrade.bin' | wc -l)
+            athena_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*jdcloud_re-cs-02*sysupgrade.bin' | wc -l)
+            image_count=$((arthur_count + athena_count))
+            expected_images=2
+            if (( arthur_count < 1 || athena_count < 1 )); then
+                log_error "$dev 必须同时包含 Arthur(re-ss-01) 与 Athena(re-cs-02) 的 sysupgrade 镜像"
+                return 1
+            fi
+            ;;
+        gehua_ghl-r-001_immwrt|p2w_r619ac-128m_immwrt)
+            image_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*sysupgrade.bin' | wc -l)
+            ;;
+        *)
+            log_error "未定义固件产物校验规则: $dev"
+            return 1
+            ;;
+    esac
+
+    manifest_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*.manifest' | wc -l)
+    if (( image_count < expected_images )); then
+        log_error "$dev 可刷写镜像数量不足: $image_count/$expected_images"
+        return 1
+    fi
+    if (( manifest_count < 1 )); then
+        log_error "$dev 缺少 packages manifest"
+        return 1
+    fi
+
+    log_success "$dev 固件产物校验通过: $image_count 个可刷写镜像, $manifest_count 个 manifest"
+}
+
 is_build_device() {
     [[ "${BUILD_DEVICE:-}" == "$1" ]]
 }

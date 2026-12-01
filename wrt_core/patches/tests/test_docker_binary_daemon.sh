@@ -87,8 +87,9 @@ cp /bin/true "bundles/binary-daemon/true" 2>/dev/null || true
 copy_binaries "bundles/binary-daemon" ""
 DAEMONEOF
 
-# 先跑未修补版本：set -e + cp "" 必须炸，证明 mock 有意义
-if bash -e "$BUILD_SRC/hack/make/binary-daemon" > /dev/null 2>&1; then
+# 先跑未修补版本：set -e + cp "" 必须炸，证明 mock 有意义。
+# 必须在 mock 源码目录执行，避免 bundles/ 污染仓库根目录。
+if (cd "$BUILD_SRC" && bash -e ./hack/make/binary-daemon) > /dev/null 2>&1; then
     fail "mock 的 binary-daemon 未触发 bug，测试无对照价值"
 fi
 
@@ -100,7 +101,7 @@ grep -Fq 'copy_binaries() { return 0;' "$BUILD_SRC/hack/make/binary-daemon" \
     || fail "注入的 sed 未改写 hack/make/binary-daemon"
 
 # 改写后的 daemon 应能跑完（copy 空串已被屏蔽）
-bash -e "$BUILD_SRC/hack/make/binary-daemon" > /dev/null 2>&1 \
+(cd "$BUILD_SRC" && bash -e ./hack/make/binary-daemon) > /dev/null 2>&1 \
     || fail "修补后 binary-daemon 仍中止"
 
 echo "== 5. 历史遗留注入清理 =="

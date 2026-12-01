@@ -80,6 +80,9 @@ jobs:
       - name: 检出源码
         uses: actions/checkout@v6.0.2
 
+      - name: 运行核心回归测试
+        run: bash wrt_core/patches/tests/run_core.sh
+
       - name: 设置环境变量
         run: |
           echo "BUILD_DATE=${{ needs.prepare.outputs.build_date }}" >> $GITHUB_ENV
@@ -95,9 +98,9 @@ jobs:
           path: |
             ./action_build/.ccache
             ./action_build/dl
-          key: ubuntu-24.04-${{ hashFiles('**/repo_flag') }}-${{ env.BUILD_DATE }}
+          key: ubuntu-24.04-${{ matrix.model }}-${{ hashFiles('**/repo_flag') }}-${{ env.BUILD_DATE }}
           restore-keys: |
-            ubuntu-24.04-${{ hashFiles('**/repo_flag') }}-
+            ubuntu-24.04-${{ matrix.model }}-${{ hashFiles('**/repo_flag') }}-
 
       - name: 硬件与环境信息 (编译前)
         run: |
@@ -136,7 +139,7 @@ jobs:
         run: |
           echo "::group::正在管理 GitHub Actions 缓存"
           # 获取缓存列表并删除
-          gh cache list --key ubuntu-24.04-${{ hashFiles('**/repo_flag') }}- --json key --jq '.[] | .key' | while read -r key; do
+          gh cache list --key ubuntu-24.04-${{ matrix.model }}-${{ hashFiles('**/repo_flag') }}- --json key --jq '.[] | .key' | while read -r key; do
             gh cache delete "$key" || true
           done
           # 输出缓存状态

@@ -425,8 +425,13 @@ update_lucky() {
 }
 
 update_smartdns() {
-    if is_build_device "gehua_ghl-r-001_immwrt"; then
-        log_info "Gehua 32M profile: skip smartdns update."
+    # JDCloud/P2W 在 proxy_lite.config 显式关闭 PassWall 的 SmartDNS 依赖。
+    # Gehua 使用独立 compact profile，mipsel 也不会命中 PassWall 的 ARM 默认开启条件。
+    # 三者均只使用 MosDNS，无需执行两次不会进入镜像的 SmartDNS 源码克隆。
+    if is_build_device "gehua_ghl-r-001_immwrt" || \
+        is_build_device "jdcloud_ipq60xx_immwrt" || \
+        is_build_device "p2w_r619ac-128m_immwrt"; then
+        log_info "$BUILD_DEVICE: MosDNS-only profile, skip smartdns update."
         return 0
     fi
 

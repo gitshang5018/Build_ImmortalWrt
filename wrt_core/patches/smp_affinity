@@ -11,6 +11,7 @@ PROG=smp_affinity
 # 路径可注入, 便于单元测试在假 /proc 下验证绑核逻辑
 INTERRUPTS_FILE="${INTERRUPTS_FILE:-/proc/interrupts}"
 PROC_IRQ_DIR="${PROC_IRQ_DIR:-/proc/irq}"
+ATH11K_NSS_OFFLOAD_FILE="${ATH11K_NSS_OFFLOAD_FILE:-/sys/module/ath11k/parameters/nss_offload}"
 
 log_msg() {
 
@@ -129,12 +130,14 @@ set_affinity_alternate() {
 }
 
 enable_affinity() {
-    # 1. 外挂 PCIe 无线网卡 (AX6600 雅典娜 QCN9074 5.2G 160MHz) 绑定到 CPU 0-1:
-    # QCN9074 走 PCIe 路径, NSS 卸载的代码只在 AHB 路径, 4x4 HE160 的收包完全由 CPU 处理;
-    # 先把向量池兜底在 0-1, 再按 MSI-X 向量逐个交替分配, 让数据面真正并行到两个核,
-    # 同时避开 CPU 2-3 上的有线 EDMA 与 nss_queue 队列.
-    set_affinity_pattern 'pci-msi.*ath11k' '0-1'
-    set_affinity_alternate 'ath11k_pci' '0 1'
+    # 1. QCN9074 host/非 NSS 模式的 DP 数据面分配到 CPU 0-1:
+    # backports pcic.c 使用 request_irq(..., "DP_EXT_IRQ", ...)，ath11k_pci 只是 NAPI 名。
+    # 但 NSS 199-002 明确支持 QCN9074，199-003 在 ab->nss.enabled 时跳过大部分 DP IRQ；
+    # 因此只在显式 host 模式或非 NSS 构建中重排，NSS 模式下保留驱动默认亲和性。
+    if [ ! -r "$ATH11K_NSS_OFFLOAD_FILE" ] || [ "$(cat "$ATH11K_NSS_OFFLOAD_FILE" 2>/dev/null)" = "0" ]; then
+        set_affinity_alternate 'DP_EXT_IRQ' '0 1'
+    fi
+    # ce*/MHI 控制中断始终保留驱动默认亲和性，不做额外改动。
 
     # 2. 均衡分配有线网络 (EDMA) 中断到不同 CPU, 避免集中在 CPU 3 造成单核热点打满:
     # 将高频 hot path 的接收 (rxdesc) 与发送 (txcmpl) 彻底解耦到不同 CPU

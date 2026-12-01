@@ -48,6 +48,9 @@ jobs:
       - name: 检出源码
         uses: actions/checkout@v6.0.2
 
+      - name: 运行核心回归测试
+        run: bash wrt_core/patches/tests/run_core.sh
+
       - name: 设置编译时间与时区
         run: |
           sudo -E timedatectl set-timezone "Asia/Shanghai"
@@ -63,9 +66,9 @@ jobs:
           path: |
             ./action_build/.ccache
             ./action_build/dl
-          key: ${{ matrix.os }}-${{ hashFiles('**/repo_flag') }}-${{ env.BUILD_DATE }}
+          key: ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}-${{ env.BUILD_DATE }}
           restore-keys: |
-            ${{ matrix.os }}-${{ hashFiles('**/repo_flag') }}-
+            ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}-
 
       - name: 硬件与环境信息 (编译前)
         run: |
@@ -99,7 +102,7 @@ jobs:
         run: |
           echo "::group::正在管理 GitHub Actions 缓存"
           # 获取缓存列表并删除
-          gh cache list --key ${{ matrix.os }}-${{ hashFiles('**/repo_flag') }}- --json key --jq '.[] | .key' | while read -r key; do
+          gh cache list --key ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}- --json key --jq '.[] | .key' | while read -r key; do
             gh cache delete "$key" || true
           done
           # 输出缓存状态
@@ -137,3 +140,4 @@ jobs:
         with:
           name: ${{ env.BUILD_DATE }}_${{ inputs.model }}
           path: ./firmware/*.*
+          if-no-files-found: error

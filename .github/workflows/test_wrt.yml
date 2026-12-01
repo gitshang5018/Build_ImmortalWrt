@@ -1,0 +1,29 @@
+name: Test WRT
+
+on:
+  pull_request:
+    paths:
+      - 'build.sh'
+      - 'wrt_core/**'
+      - '.github/workflows/*.yml'
+  push:
+    paths:
+      - 'build.sh'
+      - 'wrt_core/**'
+      - '.github/workflows/*.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    name: Firmware configuration regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v6.0.2
+
+      - name: 运行核心回归测试
+        run: bash wrt_core/patches/tests/run_core.sh

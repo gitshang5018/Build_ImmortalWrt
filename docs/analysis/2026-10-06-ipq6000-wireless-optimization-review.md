@@ -1,5 +1,7 @@
 # IPQ6000 系列（ipq60xx）无线优化空间评估
 
+> **2026-12-01 上游复核更正：** 本文 P19/B10 关于“QCN9074 没有 NSS offload、只有 AHB 可能卸载”的判断不完整。`199-002` 明确提供 `ATH11K_WIFILI_TARGET_TYPE_QCN9074=26`，`199-003` 同时在 `pcic.c` 中跳过 NSS 模式下的大部分 DP IRQ。最终 NSS/host 分流及精确 backports 证据见 [2026-12-01-ax6600-network-performance.md](2026-12-01-ax6600-network-performance.md)。
+
 **评估对象**：本仓库 `jdcloud_ipq60xx_immwrt` 目标（京东云亚瑟 AX1800 Pro / `jdcloud,re-ss-01`，IPQ6000；京东云雅典娜 AX6600 / `jdcloud,re-cs-02`，IPQ6010 + QCN9074）
 **评估日期**：2026-10-06
 **构建源**：`VIKINGYFY/immortalwrt@main`（`wrt_core/compilecfg/jdcloud_ipq60xx_immwrt.ini`，BUILD_DIR=`imm-nss`），内核 6.18，NSS 12.5 retail
