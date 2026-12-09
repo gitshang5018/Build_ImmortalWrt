@@ -205,11 +205,21 @@ change_cpuusage() {
         rm -f "$old_script_path"
     fi
 
+    # 上游已自带 /sbin/cpuusage 时不覆盖: VIKINGYFY 版会显示 PPE active_flows 与 NSS flow_stats,
+    # 而仓库版读取的 qca-nss-drv / ecm debugfs 在新架构下不存在, 覆盖后状态页只剩 CPU 占用。
     if [ -d "$BUILD_DIR/target/linux/qualcommax" ]; then
-        install -Dm755 "$BASE_PATH/patches/cpuusage" "$qualcommax_sbin_dir/cpuusage"
+        if [ -f "$qualcommax_sbin_dir/cpuusage" ]; then
+            echo "提示: 上游已提供 qualcommax /sbin/cpuusage, 保留上游版本"
+        else
+            install -Dm755 "$BASE_PATH/patches/cpuusage" "$qualcommax_sbin_dir/cpuusage"
+        fi
     fi
     if [ -d "$BUILD_DIR/target/linux/mediatek" ]; then
-        install -Dm755 "$BASE_PATH/patches/hnatusage" "$filogic_sbin_dir/cpuusage"
+        if [ -f "$filogic_sbin_dir/cpuusage" ]; then
+            echo "提示: 上游已提供 filogic /sbin/cpuusage, 保留上游版本"
+        else
+            install -Dm755 "$BASE_PATH/patches/hnatusage" "$filogic_sbin_dir/cpuusage"
+        fi
     fi
 }
 

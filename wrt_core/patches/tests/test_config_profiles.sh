@@ -80,4 +80,18 @@ echo "=== defconfig 后丢失 =y 选项时只警告、不中断 ==="
     warn_dropped_symbols "$TMP_DIR/req" "$TMP_DIR/post.config" | grep -q '校验通过' || { echo "无丢失时应提示通过" >&2; exit 1; }
 ) || fail "build.sh defconfig 校验逻辑异常"
 
+echo "=== change_cpuusage 不得覆盖上游自带的 /sbin/cpuusage ==="
+(
+    source wrt_core/modules/system.sh
+    BUILD_DIR="$TMP_DIR/cpuusage"
+    BASE_PATH="$REPO_ROOT/wrt_core"
+    mkdir -p "$BUILD_DIR/target/linux/qualcommax/base-files/sbin"
+    echo "UPSTREAM" > "$BUILD_DIR/target/linux/qualcommax/base-files/sbin/cpuusage"
+    change_cpuusage >/dev/null
+    [ "$(cat "$BUILD_DIR/target/linux/qualcommax/base-files/sbin/cpuusage")" = "UPSTREAM" ] || exit 1
+    rm -f "$BUILD_DIR/target/linux/qualcommax/base-files/sbin/cpuusage"
+    change_cpuusage >/dev/null
+    cmp -s "$BUILD_DIR/target/linux/qualcommax/base-files/sbin/cpuusage" wrt_core/patches/cpuusage || exit 1
+) || fail "change_cpuusage 覆盖了上游 cpuusage, 或上游缺失时未安装仓库版"
+
 echo "PASS: test_config_profiles"
