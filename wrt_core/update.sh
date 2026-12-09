@@ -85,6 +85,7 @@ main() {
     update_lucky
     fix_trojan_plus
     fix_rust_compile_error
+    fix_shadowsocksr_libev_gcc15
     update_smartdns
     update_openclash
     update_diskman

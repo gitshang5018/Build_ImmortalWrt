@@ -573,6 +573,20 @@ update_geoip() {
     done
 }
 
+fix_shadowsocksr_libev_gcc15() {
+    # GCC 14+ 把 -Wincompatible-pointer-types 默认当错误; small8 的 ss-check (src/server/check.c)
+    # 用 void alarm_func() 作 SIGALRM 处理函数, 工具链升到 gcc-15 后整包编译失败 (非 IPQ60XX 机型全挂)
+    local pkg_dir="$BUILD_DIR/feeds/small8/shadowsocksr-libev"
+    local check_c="$pkg_dir/src/server/check.c"
+    if [ -f "$check_c" ]; then
+        sed -i 's/^static void alarm_func()[[:space:]]*$/static void alarm_func(int sig)/' "$check_c"
+    fi
+    # 兜底: 源码再有同类写法时只降为警告
+    if [ -f "$pkg_dir/Makefile" ] && ! grep -q 'Wno-error=incompatible-pointer-types' "$pkg_dir/Makefile"; then
+        echo 'TARGET_CFLAGS += -Wno-error=incompatible-pointer-types' >>"$pkg_dir/Makefile"
+    fi
+}
+
 fix_rust_compile_error() {
     if [ -f "$BUILD_DIR/feeds/packages/lang/rust/Makefile" ]; then
         sed -i 's/download-ci-llvm=true/download-ci-llvm=false/g' "$BUILD_DIR/feeds/packages/lang/rust/Makefile"

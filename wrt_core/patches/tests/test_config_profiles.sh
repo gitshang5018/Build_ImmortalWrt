@@ -124,6 +124,18 @@ echo "=== opkg 相关处理只在 opkg 构建时执行 (APK 固件不装 24.10 o
     ! build_uses_apk || { echo "无 USE_APK 选项时应判定为 opkg" >&2; exit 1; }
 ) || fail "opkg/APK 判定或跳过逻辑异常"
 
+echo "=== shadowsocksr-libev gcc-15 修复 ==="
+(
+    source wrt_core/modules/system.sh
+    BUILD_DIR="$TMP_DIR/ssr"; d="$BUILD_DIR/feeds/small8/shadowsocksr-libev"
+    mkdir -p "$d/src/server"
+    printf 'static sigjmp_buf jmpbuf;\nstatic void alarm_func()\n{\n}\n' > "$d/src/server/check.c"
+    printf 'TARGET_CFLAGS += -flto\n' > "$d/Makefile"
+    fix_shadowsocksr_libev_gcc15; fix_shadowsocksr_libev_gcc15
+    grep -qx 'static void alarm_func(int sig)' "$d/src/server/check.c" || exit 1
+    [ "$(grep -c 'Wno-error=incompatible-pointer-types' "$d/Makefile")" = 1 ]
+) || fail "shadowsocksr-libev gcc-15 修复异常"
+
 echo "=== update_geoip 下载失败只警告; clean_up 真正清空 logs ==="
 (
     source wrt_core/modules/system.sh
