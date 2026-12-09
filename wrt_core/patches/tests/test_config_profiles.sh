@@ -124,15 +124,18 @@ echo "=== opkg 相关处理只在 opkg 构建时执行 (APK 固件不装 24.10 o
     ! build_uses_apk || { echo "无 USE_APK 选项时应判定为 opkg" >&2; exit 1; }
 ) || fail "opkg/APK 判定或跳过逻辑异常"
 
-echo "=== update_geoip 能检测到 wget 失败; clean_up 真正清空 logs ==="
+echo "=== update_geoip 下载失败只警告; clean_up 真正清空 logs ==="
 (
     source wrt_core/modules/system.sh
     mkdir -p "$TMP_DIR/geo/bin" "$TMP_DIR/geo/b/package/v2ray-geodata"
     printf 'GEOIP_VER:=202512010000\n' > "$TMP_DIR/geo/b/package/v2ray-geodata/Makefile"
     printf '#!/bin/sh\nexit 4\n' > "$TMP_DIR/geo/bin/wget"; chmod +x "$TMP_DIR/geo/bin/wget"
     PATH="$TMP_DIR/geo/bin:$PATH"; BUILD_DIR="$TMP_DIR/geo/b"
-    ! update_geoip 2>/dev/null
-) || fail "wget 失败时 update_geoip 未返回错误"
+    cp "$BUILD_DIR/package/v2ray-geodata/Makefile" "$TMP_DIR/geo/orig"
+    update_geoip 2>"$TMP_DIR/geo/err" || exit 1
+    grep -q "警告" "$TMP_DIR/geo/err" || exit 1
+    cmp -s "$BUILD_DIR/package/v2ray-geodata/Makefile" "$TMP_DIR/geo/orig"
+) || fail "wget 失败时 update_geoip 应只警告、继续构建且不改 Makefile"
 (
     mkdir -p "$TMP_DIR/clean/logs/package"
     touch "$TMP_DIR/clean/logs/old.log" "$TMP_DIR/clean/logs/package/old.log"

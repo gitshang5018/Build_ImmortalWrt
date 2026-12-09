@@ -548,16 +548,18 @@ update_geoip() {
             sha_tmp=$(mktemp)
             local old_SHA256
             if ! wget -qO "$sha_tmp" "$base_url/geoip.dat.sha256sum"; then
-                echo "错误：从 $base_url/geoip.dat.sha256sum 获取旧的 geoip.dat 校验和失败" >&2
+                echo "警告：从 $base_url/geoip.dat.sha256sum 获取旧的 geoip.dat 校验和失败，保留上游 geoip.dat 继续构建" >&2
                 rm -f "$sha_tmp"
-                return 1
+                # 只警告不中止构建: 保留上游原 geoip.dat
+                continue
             fi
             old_SHA256=$(awk '{print $1}' "$sha_tmp")
             local new_SHA256
             if ! wget -qO "$sha_tmp" "$base_url/geoip-only-cn-private.dat.sha256sum"; then
-                echo "错误：从 $base_url/geoip-only-cn-private.dat.sha256sum 获取新的 geoip-only-cn-private.dat 校验和失败" >&2
+                echo "警告：从 $base_url/geoip-only-cn-private.dat.sha256sum 获取新的 geoip-only-cn-private.dat 校验和失败，保留上游 geoip.dat 继续构建" >&2
                 rm -f "$sha_tmp"
-                return 1
+                # 只警告不中止构建: 保留上游原 geoip.dat
+                continue
             fi
             new_SHA256=$(awk '{print $1}' "$sha_tmp")
             rm -f "$sha_tmp"
