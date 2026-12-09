@@ -122,7 +122,8 @@ clean_up() {
         \rm -rf "tmp"
     fi
     if [[ -d "logs" ]]; then
-        \rm -rf "logs/*"
+        # 通配符不能写在引号里, 否则不会展开、什么也删不掉; 此处已 cd 到 $BUILD_DIR (失败会因 set -e 退出)
+        \rm -rf ./logs/*
     fi
     if [[ -d "feeds" ]]; then
         ./scripts/feeds clean > /dev/null 2>&1

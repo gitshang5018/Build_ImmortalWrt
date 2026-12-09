@@ -543,16 +543,24 @@ update_geoip() {
         local GEOIP_VER=$(awk -F"=" '/GEOIP_VER:=/ {print $NF}' $geodata_path | grep -oE "[0-9]{1,}")
         if [ -n "$GEOIP_VER" ]; then
             local base_url="https://github.com/v2fly/geoip/releases/download/${GEOIP_VER}"
+            # 先下载到临时文件再解析: 原来 $(wget | awk) 的退出码取自 awk, wget 失败时检测不到
+            local sha_tmp
+            sha_tmp=$(mktemp)
             local old_SHA256
-            if ! old_SHA256=$(wget -qO- "$base_url/geoip.dat.sha256sum" | awk '{print $1}'); then
+            if ! wget -qO "$sha_tmp" "$base_url/geoip.dat.sha256sum"; then
                 echo "错误：从 $base_url/geoip.dat.sha256sum 获取旧的 geoip.dat 校验和失败" >&2
+                rm -f "$sha_tmp"
                 return 1
             fi
+            old_SHA256=$(awk '{print $1}' "$sha_tmp")
             local new_SHA256
-            if ! new_SHA256=$(wget -qO- "$base_url/geoip-only-cn-private.dat.sha256sum" | awk '{print $1}'); then
+            if ! wget -qO "$sha_tmp" "$base_url/geoip-only-cn-private.dat.sha256sum"; then
                 echo "错误：从 $base_url/geoip-only-cn-private.dat.sha256sum 获取新的 geoip-only-cn-private.dat 校验和失败" >&2
+                rm -f "$sha_tmp"
                 return 1
             fi
+            new_SHA256=$(awk '{print $1}' "$sha_tmp")
+            rm -f "$sha_tmp"
             if [ -n "$old_SHA256" ] && [ -n "$new_SHA256" ]; then
                 if grep -q "$old_SHA256" "$geodata_path"; then
                     sed -i "s|=geoip.dat|=geoip-only-cn-private.dat|g" "$geodata_path"

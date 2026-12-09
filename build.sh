@@ -483,6 +483,8 @@ find "$TARGET_DIR" -type f \( -name "*.bin" -o -name "*.manifest" -o -name "*efi
 verify_firmware_artifacts "$Dev" "$FIRMWARE_DIR"
 enforce_gehua_firmware_size
 
-if [[ -d action_build ]]; then
-    make clean
+# 此时 cwd 已是构建目录, 原 [[ -d action_build ]] 相对路径恒为假, make clean 从不执行;
+# 改为按仓库根目录判断 (与上面选择 BUILD_DIR=action_build 的条件一致)。清理失败不影响已产出的固件。
+if [[ -d "$BASE_PATH/../action_build" ]]; then
+    make clean || log_warn "make clean 失败, 忽略。"
 fi
