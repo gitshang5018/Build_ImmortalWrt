@@ -1,29 +1,22 @@
 From: Christopher Griffin <christophergriffin05@gmail.com>
 Subject: [PATCH] wifi: ath11k: set the group keys again after a channel switch
 
-After a channel switch an AP vdev goes on sending its group addressed
-frames under the group key index it used before the switch, and the
-firmware does not take the next new group key for them. A station that
-joins after the next GTK rekey is given the new key only and cannot
-decrypt any group addressed frame (broadcast ARP / DHCP replies) until
-the rekey after it.
-
-Set the group keys of an AP vdev again once it is up on the new channel.
+After a channel switch the firmware keeps sending group addressed frames
+under the old group key index; stations joining after the next GTK rekey
+cannot decrypt broadcast ARP/DHCP. Set the group keys of an AP vdev again
+once it is up on the new channel.
 
 Backported from ath-next (Message-Id:
-<20261129-b4-ath11k-csa-group-keys-v1-1-63fbdb792656@gmail.com>),
-rebased onto the NSS patch stack (placed after ath11k_nss_vdev_up()).
-
-Tested-on: IPQ6018 hw1.0 AHB WLAN.HK.2.5.0.1-03982-QCAHKSWPL_SILICONZ-3 (upstream)
+<20261129-b4-ath11k-csa-group-keys-v1-1-63fbdb792656@gmail.com>).
 ---
 diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
-index dd23613..4e69c52 100644
+index 04acd526a3ab9..345a6d7607be2 100644
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -8386,6 +8386,22 @@ ath11k_mac_update_vif_chan(struct ath11k *ar,
- 		ret = ath11k_nss_vdev_up(arvif);
- 		if(ret)
- 			ath11k_warn(ar->ab, "failure in nss vdev up %d\r\n",ret);
+@@ -7854,6 +7854,22 @@ ath11k_mac_update_vif_chan(struct ath11k *ar,
+ 				    arvif->vdev_id, ret);
+ 			continue;
+ 		}
 +
 +		/* After a channel switch the firmware goes on sending group
 +		 * addressed frames under the key index it used before, and

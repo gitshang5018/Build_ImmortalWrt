@@ -767,17 +767,25 @@ fix_kmod_nf_ipt_file_clash() {
 add_ath11k_csa_group_keys_fix() {
     # 上游 ath-next 补丁(2026-11-29): 信道切换(含 DFS 雷达跳频)后重设组密钥,
     # 修复换信道 + GTK 轮换后新连接的设备收不到广播(DHCP/ARP)的问题。
-    # 补丁上下文基于 NSS 补丁栈, 放在 nss/ath11k 末尾应用。
-    local patch_dir="$BUILD_DIR/package/kernel/mac80211/patches/nss/ath11k"
-    local src="$BASE_PATH/patches/999-990-ath11k-set-group-keys-after-channel-switch.patch"
-    if [ -d "$patch_dir" ] && [ -f "$src" ]; then
-        if grep -rq "set the group keys again after a channel switch" "$BUILD_DIR/package/kernel/mac80211/patches/" 2>/dev/null; then
-            echo "ath11k 换信道组密钥修复已存在于上游补丁, 跳过"
-            return 0
-        fi
-        echo "正在添加 ath11k 换信道后重设组密钥补丁..."
-        install -m 0644 "$src" "$patch_dir/"
+    # 新版 VIKINGYFY 用 patches/ath11k-nss; 旧版用 patches/nss/ath11k (上下文不同, 用 legacy 版)。
+    local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
+    local dst src
+    if grep -rq "set the group keys again after a channel switch" "$mac_patches" 2>/dev/null; then
+        echo "ath11k 换信道组密钥修复已存在于上游补丁, 跳过"
+        return 0
     fi
+    if [ -d "$mac_patches/ath11k-nss" ]; then
+        dst="$mac_patches/ath11k-nss"
+        src="$BASE_PATH/patches/999-990-ath11k-set-group-keys-after-channel-switch.patch"
+    elif [ -d "$mac_patches/nss/ath11k" ]; then
+        dst="$mac_patches/nss/ath11k"
+        src="$BASE_PATH/patches/999-990-ath11k-set-group-keys-after-channel-switch-legacy-nss.patch"
+    else
+        echo "警告: 未找到 ath11k NSS 补丁目录, 跳过换信道组密钥修复" >&2
+        return 0
+    fi
+    echo "正在添加 ath11k 换信道后重设组密钥补丁 -> $dst"
+    install -m 0644 "$src" "$dst/999-990-ath11k-set-group-keys-after-channel-switch.patch"
 }
 
 fix_ath11k_nss_timer_api() {
