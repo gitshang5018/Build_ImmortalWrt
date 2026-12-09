@@ -148,4 +148,25 @@ grep -q "set nss_freq.settings.level=high" "$UCI_OUT" || { echo "FAIL: 存在 ns
 [ "$(cat "$TMP_DIR/ecm_debug/accel_delay_pkts")" = "1" ] || { echo "FAIL: accel_delay_pkts 未被收敛为 1"; exit 1; }
 grep -q "vm.swappiness = 60" "$TMP_DIR/etc7/sysctl.conf" || { echo "FAIL: swappiness 应设为 60"; exit 1; }
 
+echo "=== 测试 8: custom_task 每次开机设置 performance 调速器 (无 cpufreq 时安全跳过) ==="
+sed -n '/cat <<'"'"'EOF'"'"' >"\$sh_dir\/custom_task"/,/^EOF$/p' wrt_core/modules/system.sh | sed '1d;$d' > "$TMP_DIR/custom_task"
+grep -q '^START=99' "$TMP_DIR/custom_task" || { echo "FAIL: 未能从 system.sh 提取 custom_task"; exit 1; }
+sed -n '/^boot()/,/^}/p' "$TMP_DIR/custom_task" | grep -q 'set_cpu_governor' || { echo "FAIL: custom_task boot() 未调用 set_cpu_governor"; exit 1; }
+for p in 0 4; do
+    mkdir -p "$TMP_DIR/cpufreq/policy$p"
+    echo schedutil > "$TMP_DIR/cpufreq/policy$p/scaling_governor"
+    echo 1800000 > "$TMP_DIR/cpufreq/policy$p/cpuinfo_max_freq"
+    echo 864000 > "$TMP_DIR/cpufreq/policy$p/scaling_min_freq"
+done
+for sh in bash dash; do
+    command -v "$sh" >/dev/null 2>&1 || continue
+    CPUFREQ_DIR="$TMP_DIR/cpufreq" "$sh" -c '. "$1"; set_cpu_governor' _ "$TMP_DIR/custom_task"
+    for p in 0 4; do
+        [ "$(cat "$TMP_DIR/cpufreq/policy$p/scaling_governor")" = "performance" ] || { echo "FAIL: ($sh) policy$p 调速器未设为 performance"; exit 1; }
+        [ "$(cat "$TMP_DIR/cpufreq/policy$p/scaling_min_freq")" = "1800000" ] || { echo "FAIL: ($sh) policy$p scaling_min_freq 未拉到最高"; exit 1; }
+    done
+    CPUFREQ_DIR="$TMP_DIR/no-cpufreq" "$sh" -c '. "$1"; set_cpu_governor' _ "$TMP_DIR/custom_task" \
+        || { echo "FAIL: ($sh) 无 cpufreq 时应安全跳过"; exit 1; }
+done
+
 echo "PASS: test_custom_settings"

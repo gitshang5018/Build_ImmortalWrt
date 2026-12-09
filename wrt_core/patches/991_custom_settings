@@ -228,16 +228,18 @@ if [ -f "$profile_file" ]; then
     echo "export GOGC=${go_gc}" >> "$profile_file"
 fi
 
-# CPU 调速器设为 performance，消除 ondemand 带来的首包延迟。
-# 职责划分：本段(uci-defaults)负责非 NSS 机型与首启阶段；
-# NSS(imm-nss) 机型每次开机的稳态策略由 qca-nss-pbuf(START=89) 按 pbuf.uci 应用，
-# 两处取值必须保持一致（当前均为 performance），单边改动会导致意图与运行时不符。
+# CPU 调速器设为 performance，消除 ondemand/schedutil 带来的首包延迟。
+# 职责划分：本段(uci-defaults)只在首启生效一次；每次开机由 /etc/init.d/custom_task
+# (system.sh set_custom_task 生成, START=99) 的 set_cpu_governor 重新设置。
+# 旧注释依赖的 qca-nss-pbuf 在新 NSS 架构下已不存在。两处取值必须保持一致（当前均为 performance）。
 for policy in /sys/devices/system/cpu/cpufreq/policy*; do
     [ -f "$policy/scaling_governor" ] || continue
     echo "performance" > "$policy/scaling_governor" 2>/dev/null
     [ -f "$policy/scaling_min_freq" ] && cat "$policy/cpuinfo_max_freq" > "$policy/scaling_min_freq" 2>/dev/null
 done
 
+# 注: 以下 stats_disable / ECM / OOM 在 S10 首启时 ath11k、ECM、hostapd 等多半尚未就绪 (空跑),
+# 每次开机的实际生效由 custom_task boot() 负责, 此处仅保留首启兜底, 不再重复其逻辑。
 # 优化 ath11k 无线吞吐: 关闭内部 debugfs 统计计数 (stats_disable),
 # 消除高吞吐大流量下的频繁软中断开销与内核抖动
 if [ -d "$ATH11K_DEBUG_DIR" ]; then

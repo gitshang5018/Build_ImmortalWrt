@@ -242,7 +242,23 @@ set_custom_task() {
 #!/bin/sh /etc/rc.common
 START=99
 
+# CPU 调速器设为 performance, 每次开机执行:
+# 991_custom_settings 属 uci-defaults, 只在首启跑一次; 内核默认 schedutil,
+# cpufreq 包已从 DEFAULT_PACKAGES 移除, 旧的 qca-nss-pbuf 在新 NSS 架构下也不存在,
+# 没有其它地方会在之后的开机中设置。无 cpufreq 时 glob 不匹配, 安全跳过。
+set_cpu_governor() {
+    local cpufreq_dir="${CPUFREQ_DIR:-/sys/devices/system/cpu/cpufreq}" policy
+    for policy in "$cpufreq_dir"/policy*; do
+        [ -f "$policy/scaling_governor" ] || continue
+        echo performance > "$policy/scaling_governor" 2>/dev/null
+        [ -f "$policy/scaling_min_freq" ] && cat "$policy/cpuinfo_max_freq" > "$policy/scaling_min_freq" 2>/dev/null
+    done
+    return 0
+}
+
 boot() {
+    set_cpu_governor
+
     sed -i '/drop_caches/d' /etc/crontabs/root
     echo "15 3 * * * sync && echo 3 > /proc/sys/vm/drop_caches" >>/etc/crontabs/root
 
