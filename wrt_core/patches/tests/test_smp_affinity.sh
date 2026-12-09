@@ -17,10 +17,17 @@ cat > "$TMP_DIR/interrupts" <<'EOF'
  47:          0          0          0        500     PCI-MSI 524290-edge      DP_EXT_IRQ
  48:          0          0          0          0     PCI-MSI 524291-edge      DP_EXT_IRQ
  49:          0          0          0          0     PCI-MSI 524292-edge      ce0
- 60:          0          0          0          0     GICv3 100 Level     edma_rxdesc
+ 60:        100          0          0          0     GICv3 100 Level     edma_txcmpl0
+ 61:        100          0          0          0     GICv3 101 Level     edma_rxfill0
+ 62:        100          0          0          0     GICv3 102 Level     edma_rxdesc0
+ 63:          0        100          0          0     GICv3 103 Level     edma_txcmpl1
+ 64:          0        100          0          0     GICv3 104 Level     edma_rxfill1
+ 65:          0        100          0          0     GICv3 105 Level     edma_rxdesc1
+ 66:          0          0          0          0     GICv3 106 Level     edma_misc
 EOF
+# 以上 EDMA 名称与上游 qca_edma.c 一致 (带队列号), 驱动已把同一队列三个 IRQ 绑在同一 CPU。
 
-for irq in 12 45 46 47 48 49 60; do
+for irq in 12 45 46 47 48 49 60 61 62 63 64 65 66; do
 	mkdir -p "$TMP_DIR/irq/$irq"
 	echo 1 > "$TMP_DIR/irq/$irq/smp_affinity"
 done
@@ -42,8 +49,10 @@ read_mask() {
 [ "$(read_mask 48)" = "2" ] || { echo "FAIL: 第 4 个 DP_EXT_IRQ 向量应绑 CPU1, 实际 $(read_mask 48)"; exit 1; }
 [ "$(read_mask 49)" = "1" ] || { echo "FAIL: ce0 控制中断不应被数据面规则改写, 实际 $(read_mask 49)"; exit 1; }
 
-echo "=== 测试 2: 有线 EDMA 绑核不受无线改动影响 ==="
-[ "$(read_mask 60)" = "2" ] || { echo "FAIL: edma_rxdesc 应绑 CPU1 (掩码 2), 实际 $(read_mask 60)"; exit 1; }
+echo "=== 测试 2: 有线 EDMA 保留驱动按队列的绑核, 脚本不得改写 ==="
+for irq in 60 61 62 63 64 65 66; do
+    [ "$(read_mask $irq)" = "1" ] || { echo "FAIL: EDMA IRQ $irq 应保持驱动默认亲和性 (不得拆开同队列 IRQ), 实际 $(read_mask $irq)"; exit 1; }
+done
 [ "$(read_mask 12)" = "1" ] || { echo "FAIL: 无关中断不应被改写, 实际 $(read_mask 12)"; exit 1; }
 
 echo "=== 测试 3: 无 PCIe 无线网卡时静默跳过 (如 AX1800 Pro 亚瑟) ==="
@@ -56,8 +65,9 @@ INTERRUPTS_FILE="$TMP_DIR/interrupts_no_pci" PROC_IRQ_DIR="$TMP_DIR/irq" bash -c
 ' || { echo "FAIL: 无 ath11k_pci 时脚本不应报错退出"; exit 1; }
 [ "$(read_mask 45)" = "1" ] || { echo "FAIL: 无匹配时不应写入任何 smp_affinity"; exit 1; }
 
-echo "=== 测试 4: NSS offload 模式下不得重排剩余 DP 状态/监控 IRQ ==="
-echo 1 > "$TMP_DIR/nss_offload"
+echo "=== 测试 4: NSS offload 模式 (sysfs 读出 Y) 下不得重排剩余 DP 状态/监控 IRQ ==="
+# bool 型 module_param 在 sysfs 中为 Y/N
+echo Y > "$TMP_DIR/nss_offload"
 for irq in 45 46 47 48; do echo 1 > "$TMP_DIR/irq/$irq/smp_affinity"; done
 INTERRUPTS_FILE="$TMP_DIR/interrupts" PROC_IRQ_DIR="$TMP_DIR/irq" \
     ATH11K_NSS_OFFLOAD_FILE="$TMP_DIR/nss_offload" bash -c '
@@ -69,15 +79,18 @@ for irq in 45 46 47 48; do
     [ "$(read_mask $irq)" = "1" ] || { echo "FAIL: NSS 模式下 DP IRQ $irq 应保持驱动默认, 实际 $(read_mask $irq)"; exit 1; }
 done
 
-echo "=== 测试 5: 显式 host 模式 (nss_offload=0) 启用 DP 双核交替 ==="
-echo 0 > "$TMP_DIR/nss_offload"
-INTERRUPTS_FILE="$TMP_DIR/interrupts" PROC_IRQ_DIR="$TMP_DIR/irq" \
-    ATH11K_NSS_OFFLOAD_FILE="$TMP_DIR/nss_offload" bash -c '
-    . wrt_core/patches/smp_affinity
-    enable_log=false
-    enable_affinity
-'
-[ "$(read_mask 46)" = "2" ] || { echo "FAIL: host 模式下第 2 个 DP IRQ 应绑 CPU1"; exit 1; }
-[ "$(read_mask 48)" = "2" ] || { echo "FAIL: host 模式下第 4 个 DP IRQ 应绑 CPU1"; exit 1; }
+echo "=== 测试 5: 显式 host 模式 (sysfs 读出 N, 兼容 0) 启用 DP 双核交替 ==="
+for host_val in N 0; do
+    echo "$host_val" > "$TMP_DIR/nss_offload"
+    for irq in 45 46 47 48; do echo 1 > "$TMP_DIR/irq/$irq/smp_affinity"; done
+    INTERRUPTS_FILE="$TMP_DIR/interrupts" PROC_IRQ_DIR="$TMP_DIR/irq" \
+        ATH11K_NSS_OFFLOAD_FILE="$TMP_DIR/nss_offload" bash -c '
+        . wrt_core/patches/smp_affinity
+        enable_log=false
+        enable_affinity
+    '
+    [ "$(read_mask 46)" = "2" ] || { echo "FAIL: host 模式 (nss_offload=$host_val) 下第 2 个 DP IRQ 应绑 CPU1"; exit 1; }
+    [ "$(read_mask 48)" = "2" ] || { echo "FAIL: host 模式 (nss_offload=$host_val) 下第 4 个 DP IRQ 应绑 CPU1"; exit 1; }
+done
 
 echo "PASS: test_smp_affinity (QCN9074 NSS/host 分流与有线绑核隔离验证通过)"

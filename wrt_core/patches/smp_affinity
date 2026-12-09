@@ -132,21 +132,26 @@ set_affinity_alternate() {
 enable_affinity() {
     # 1. QCN9074 host/非 NSS 模式的 DP 数据面分配到 CPU 0-1:
     # backports pcic.c 使用 request_irq(..., "DP_EXT_IRQ", ...)，ath11k_pci 只是 NAPI 名。
-    # 但 NSS 199-002 明确支持 QCN9074，199-003 在 ab->nss.enabled 时跳过大部分 DP IRQ；
+    # 但 ath11k-nss 901 补丁在 nss_offload 开启时把数据面 ring 交给 NSS 固件；
     # 因此只在显式 host 模式或非 NSS 构建中重排，NSS 模式下保留驱动默认亲和性。
-    if [ ! -r "$ATH11K_NSS_OFFLOAD_FILE" ] || [ "$(cat "$ATH11K_NSS_OFFLOAD_FILE" 2>/dev/null)" = "0" ]; then
+    # nss_offload 是 bool 型 module_param, sysfs 读出为 Y/N (不是 1/0), 这里两种写法都兼容。
+    local nss_offload=""
+    [ -r "$ATH11K_NSS_OFFLOAD_FILE" ] && nss_offload="$(cat "$ATH11K_NSS_OFFLOAD_FILE" 2>/dev/null)"
+    case "$nss_offload" in
+    "" | N | n | 0)
         set_affinity_alternate 'DP_EXT_IRQ' '0 1'
-    fi
+        ;;
+    esac
     # ce*/MHI 控制中断始终保留驱动默认亲和性，不做额外改动。
 
-    # 2. 均衡分配有线网络 (EDMA) 中断到不同 CPU, 避免集中在 CPU 3 造成单核热点打满:
-    # 将高频 hot path 的接收 (rxdesc) 与发送 (txcmpl) 彻底解耦到不同 CPU
-    set_affinity 'edma_rxdesc' 1 1
-    set_affinity 'edma_txcmpl' 2 1
-    set_affinity 'edma_rxfill' 3 1
-    set_affinity 'edma_misc' 3 1
+    # 2. 有线网络 (EDMA) 中断不再在此绑核:
+    # 上游 qca_edma.c 注册的是带队列号的 edma_txcmpl%u / edma_rxfill%u / edma_rxdesc%u,
+    # 并已用 irq_set_affinity_and_hint() 把同一队列的三个 IRQ 绑在同一 CPU (队列号 % CPU 数)。
+    # 旧的按不带号精确名绑核从未匹配 (只命中 edma_misc), 且拆开同队列 IRQ 反而有害, 故删除。
 
     # 3. NSS 队列 nss_queue0 分配给 CPU 2-3
+    # 注: 新 nss-wifi-drv 以设备名注册 IRQ 并自行按数据队列绑核, 此名在新架构下不会匹配 (空操作),
+    # 仅为兼容旧 qca-nss-drv 保留。
     set_affinity 'nss_queue0' 2-3 1
 
     # 4. Copy Engine DMA 均匀分布
