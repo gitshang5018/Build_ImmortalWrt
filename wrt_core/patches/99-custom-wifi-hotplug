@@ -1,0 +1,12 @@
+#!/bin/sh
+# NSS 机型的 ath11k 由 nss-wifi.init (START=19) 加载, phy 出现时 uci-defaults (S10) 早已跑完,
+# 992_set-wifi-uci.sh 会以 exit 1 保留下来。这里在 10-wifi-detect 生成 wireless 配置之后
+# (hotplug.d 按文件名顺序执行) 补跑一次; 成功 (exit 0) 后与 uci-defaults 一样删除脚本,
+# 脚本本身还有 wireless.custom_wifi 完成标记, 不会重复覆盖用户改动。
+[ "${ACTION}" = "add" ] || exit 0
+
+CUSTOM_WIFI_SCRIPT="${CUSTOM_WIFI_SCRIPT:-/etc/uci-defaults/992_set-wifi-uci.sh}"
+[ -f "$CUSTOM_WIFI_SCRIPT" ] || exit 0
+
+( . "$CUSTOM_WIFI_SCRIPT" ) && rm -f "$CUSTOM_WIFI_SCRIPT"
+exit 0

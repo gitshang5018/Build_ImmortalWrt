@@ -12,6 +12,8 @@ fix_default_set() {
     fi
     install -Dm544 "$BASE_PATH/patches/991_custom_settings" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/991_custom_settings"
     install -Dm544 "$BASE_PATH/patches/992_set-wifi-uci.sh" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/992_set-wifi-uci.sh"
+    # radio 晚于 uci-defaults 出现时 (NSS 机型 ath11k 在 START=19 才加载), 由 ieee80211 hotplug 补跑 992
+    install -Dm755 "$BASE_PATH/patches/99-custom-wifi-hotplug" "$BUILD_DIR/package/base-files/files/etc/hotplug.d/ieee80211/99-custom-wifi"
     if is_build_device "x64_immwrt" || is_build_device "dell_wyse_3040_immwrt"; then
         install -Dm544 "$BASE_PATH/patches/993_x64_performance_defaults" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/993_x64_performance_defaults"
     fi

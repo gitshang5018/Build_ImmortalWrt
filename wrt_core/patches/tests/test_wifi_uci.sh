@@ -5,44 +5,68 @@ set -e
 TMP_DIR=$(mktemp -d /tmp/wb-wifi-test.XXXXXX 2>/dev/null) || TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-mkdir -p "$TMP_DIR/tmp/sysinfo" "$TMP_DIR/bin" "$TMP_DIR/etc/init.d"
+mkdir -p "$TMP_DIR/tmp/sysinfo" "$TMP_DIR/bin"
 
-# 模拟 uci 命令
+# 有状态的 uci 桩: 以 key=value 行存于 $UCI_DB (后写覆盖前写), 记录所有 set 到 $UCI_OUT。
+# get 不存在的键返回 1, 以便验证 "radio 未生成时不得被消费" 的逻辑。
 cat <<'EOF' > "$TMP_DIR/bin/uci"
 #!/bin/bash
-if [ "$1" = "get" ]; then
-    echo "none"
-    exit 0
-fi
-if [ "$1" = "-q" ] && [ "$2" = "batch" ]; then
-    cat >> "$UCI_OUT"
-    exit 0
-fi
-if [ "$1" = "-q" ] && [ "$2" = "set" ]; then
-    echo "set $3" >> "$UCI_OUT"
-    exit 0
-fi
-if [ "$1" = "commit" ]; then
-    exit 0
-fi
+[ "$1" = "-q" ] && shift
+uci_apply_set() {
+    local kv="$1" k v
+    k="${kv%%=*}"; v="${kv#*=}"
+    v="${v#\"}"; v="${v%\"}"; v="${v#\'}"; v="${v%\'}"
+    echo "$k=$v" >> "$UCI_DB"
+}
+case "$1" in
+get)
+    awk -v k="$2" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2); f = 1 } END { if (f) print v; else exit 1 }' "$UCI_DB" || exit 1
+    ;;
+batch)
+    while IFS= read -r line; do
+        echo "$line" >> "$UCI_OUT"
+        case "$line" in set\ *) uci_apply_set "${line#set }" ;; esac
+    done
+    ;;
+set)
+    echo "set $2" >> "$UCI_OUT"
+    uci_apply_set "$2"
+    ;;
+esac
 exit 0
 EOF
 chmod +x "$TMP_DIR/bin/uci"
 
-# 模拟 network restart
-cat <<'EOF' > "$TMP_DIR/etc/init.d/network"
-#!/bin/bash
-exit 0
+# ubus 桩: 模拟 netifd 未运行 (S10 / hotplug 早期), 脚本不应调用 wifi reload
+cat <<'EOF' > "$TMP_DIR/bin/ubus"
+#!/bin/sh
+exit 1
 EOF
-chmod +x "$TMP_DIR/etc/init.d/network"
+chmod +x "$TMP_DIR/bin/ubus"
 
 export PATH="$TMP_DIR/bin:$PATH"
 export UCI_OUT="$TMP_DIR/uci_out.txt"
+export UCI_DB="$TMP_DIR/uci_db.txt"
+export CUSTOM_WIFI_LOCK="$TMP_DIR/custom-wifi.lck"
+
+# 生成 wireless 初始状态: seed_radios <加密> <密码> <radio 序号...>
+seed_radios() {
+    local enc="$1" key="$2" r
+    shift 2
+    : > "$UCI_DB"
+    for r in "$@"; do
+        echo "wireless.radio$r=wifi-device" >> "$UCI_DB"
+        echo "wireless.default_radio$r=wifi-iface" >> "$UCI_DB"
+        echo "wireless.default_radio$r.encryption=$enc" >> "$UCI_DB"
+        echo "wireless.default_radio$r.key=$key" >> "$UCI_DB"
+    done
+}
 
 # 1. 测试 AX1800 Pro / Arthur
 echo "jdcloud,ax1800-pro" > "$TMP_DIR/tmp/sysinfo/board_name"
-sed "s#/tmp/sysinfo/board_name#$TMP_DIR/tmp/sysinfo/board_name#g; s#/etc/init.d/network#$TMP_DIR/etc/init.d/network#g" wrt_core/patches/992_set-wifi-uci.sh > "$TMP_DIR/test_run.sh"
+sed "s#/tmp/sysinfo/board_name#$TMP_DIR/tmp/sysinfo/board_name#g" wrt_core/patches/992_set-wifi-uci.sh > "$TMP_DIR/test_run.sh"
 
+seed_radios none '' 0 1
 > "$UCI_OUT"
 bash "$TMP_DIR/test_run.sh"
 
@@ -101,6 +125,7 @@ grep -q "set wireless.default_radio0.wnm_sleep_mode='1'" "$UCI_OUT" || { echo "F
 
 # 2. 测试 AX6600 Athena (RE-CS-02 三频)
 echo "jdcloud,re-cs-02" > "$TMP_DIR/tmp/sysinfo/board_name"
+seed_radios none '' 0 1 2
 > "$UCI_OUT"
 bash "$TMP_DIR/test_run.sh"
 
@@ -117,6 +142,7 @@ grep -q "set wireless.radio2.beamformee_antennas='4'" "$UCI_OUT" || { echo "FAIL
 
 # 3. 测试 Wi-Fi 5 设备 (如歌华链 / R619AC: HT40/VHT80, 不应开启 Wi-Fi 6 专有特性)
 echo "gehua,ghl-r-001" > "$TMP_DIR/tmp/sysinfo/board_name"
+seed_radios none '' 0 1
 > "$UCI_OUT"
 bash "$TMP_DIR/test_run.sh"
 
@@ -128,5 +154,73 @@ echo "=== 检查 Wi-Fi 5 设备输出 (应跳过 ATF 及 HE 专有特性) ==="
 ! grep -q "he_twt_required" "$UCI_OUT" || { echo "FAIL: Wi-Fi 5 设备不应配置 he_twt_required"; exit 1; }
 grep -q "HT20" "$UCI_OUT" || { echo "FAIL: 歌华链 2.4G 应配置 HT20 根治断流"; exit 1; }
 grep -q "VHT80" "$UCI_OUT" || { echo "FAIL: 歌华链 5G 应配置 VHT80"; exit 1; }
+
+
+# 4. 首启时序 (报告第 1 条): radio 未生成时不得被消费, 生成后只应用一次
+# 路由器为 busybox ash, 尽量用 POSIX shell 实跑; 可用 WIFI_TEST_SH 指定 (如 busybox ash 路径)
+TEST_SH=bash
+command -v dash >/dev/null 2>&1 && TEST_SH=dash
+TEST_SH="${WIFI_TEST_SH:-$TEST_SH}"
+echo "=== 检查首启时序 (使用 $TEST_SH 执行) ==="
+echo "jdcloud,re-cs-02" > "$TMP_DIR/tmp/sysinfo/board_name"
+
+# 4a. S10 时还没有任何 radio -> 必须 exit 1 (uci-defaults 保留脚本), 且不写任何配置
+: > "$UCI_DB"; : > "$UCI_OUT"
+rc=0; "$TEST_SH" "$TMP_DIR/test_run.sh" || rc=$?
+[ "$rc" -eq 1 ] || { echo "FAIL: 无 radio 时应 exit 1 让 uci-defaults 保留脚本, 实际 rc=$rc"; exit 1; }
+[ ! -s "$UCI_OUT" ] || { echo "FAIL: 无 radio 时不应写入任何 uci 配置"; exit 1; }
+[ ! -d "$CUSTOM_WIFI_LOCK" ] || { echo "FAIL: 退出后应释放互斥锁"; exit 1; }
+
+# 4b. 只有 AHB 的 radio0/1, QCN9074 radio2 尚未出现 -> 仍需等待
+seed_radios psk2+ccmp 12345678 0 1; : > "$UCI_OUT"
+rc=0; "$TEST_SH" "$TMP_DIR/test_run.sh" || rc=$?
+[ "$rc" -eq 1 ] || { echo "FAIL: 雅典娜 radio2 未出现时应 exit 1, 实际 rc=$rc"; exit 1; }
+[ ! -s "$UCI_OUT" ] || { echo "FAIL: radio 不全时不应写入部分配置"; exit 1; }
+
+# 4c. 三个 radio 均为新上游出厂默认 (psk2+ccmp / 12345678) -> 应用定制并写完成标记
+seed_radios psk2+ccmp 12345678 0 1 2; : > "$UCI_OUT"
+rc=0; "$TEST_SH" "$TMP_DIR/test_run.sh" || rc=$?
+[ "$rc" -eq 0 ] || { echo "FAIL: radio 齐全时应 exit 0, 实际 rc=$rc"; exit 1; }
+grep -q 'set wireless.radio2.htmode="HE160"' "$UCI_OUT" || { echo "FAIL: 上游默认 psk2+ccmp/12345678 应视为未改动并应用定制"; exit 1; }
+grep -q "set wireless.default_radio0.ssid=\"JDC_AX6600_5G1\"" "$UCI_OUT" || { echo "FAIL: radio0 SSID 未应用"; exit 1; }
+[ "$(uci -q get wireless.custom_wifi.done)" = "1" ] || { echo "FAIL: 应用后应写入 wireless.custom_wifi.done=1 完成标记"; exit 1; }
+
+# 4d. 已有完成标记 -> 再次开机/hotplug 直接跳过, 不覆盖用户之后的改动
+echo "wireless.default_radio0.ssid=UserSSID" >> "$UCI_DB"; : > "$UCI_OUT"
+rc=0; "$TEST_SH" "$TMP_DIR/test_run.sh" || rc=$?
+[ "$rc" -eq 0 ] || { echo "FAIL: 已完成时应 exit 0, 实际 rc=$rc"; exit 1; }
+[ ! -s "$UCI_OUT" ] || { echo "FAIL: 已有完成标记时不应再写任何配置"; exit 1; }
+[ "$(uci -q get wireless.default_radio0.ssid)" = "UserSSID" ] || { echo "FAIL: 用户改动被覆盖"; exit 1; }
+
+# 4e. 保留配置升级: 用户已改过密码的 radio 不覆盖, 其余仍为默认的 radio 照常应用
+seed_radios psk2+ccmp 12345678 0 1 2
+echo "wireless.default_radio0.key=my-own-pass" >> "$UCI_DB"; : > "$UCI_OUT"
+rc=0; "$TEST_SH" "$TMP_DIR/test_run.sh" || rc=$?
+[ "$rc" -eq 0 ] || { echo "FAIL: rc=$rc"; exit 1; }
+! grep -q "default_radio0\." "$UCI_OUT" || { echo "FAIL: 用户自定义密码的 radio0 不应被覆盖"; exit 1; }
+grep -q "set wireless.default_radio1.ssid=" "$UCI_OUT" || { echo "FAIL: 仍为默认的 radio1 应被应用"; exit 1; }
+
+# 4f. 另一实例持锁时不并发写入, exit 1 留待下次
+seed_radios psk2+ccmp 12345678 0 1 2; : > "$UCI_OUT"
+mkdir "$CUSTOM_WIFI_LOCK"
+rc=0; "$TEST_SH" "$TMP_DIR/test_run.sh" || rc=$?
+rmdir "$CUSTOM_WIFI_LOCK"
+[ "$rc" -eq 1 ] && [ ! -s "$UCI_OUT" ] || { echo "FAIL: 锁被占用时应 exit 1 且不写配置, 实际 rc=$rc"; exit 1; }
+
+# 4g. ieee80211 hotplug 补跑: radio 不全时保留脚本, 齐全后执行并删除
+echo "=== 检查 ieee80211 hotplug 补跑 ==="
+cp "$TMP_DIR/test_run.sh" "$TMP_DIR/992.sh"
+seed_radios psk2+ccmp 12345678 0 1; : > "$UCI_OUT"
+ACTION=add CUSTOM_WIFI_SCRIPT="$TMP_DIR/992.sh" "$TEST_SH" wrt_core/patches/99-custom-wifi-hotplug
+[ -f "$TMP_DIR/992.sh" ] || { echo "FAIL: radio 不全时 hotplug 不应删除 992 脚本"; exit 1; }
+seed_radios psk2+ccmp 12345678 0 1 2; : > "$UCI_OUT"
+ACTION=remove CUSTOM_WIFI_SCRIPT="$TMP_DIR/992.sh" "$TEST_SH" wrt_core/patches/99-custom-wifi-hotplug
+[ ! -s "$UCI_OUT" ] || { echo "FAIL: 非 add 事件不应执行"; exit 1; }
+ACTION=add CUSTOM_WIFI_SCRIPT="$TMP_DIR/992.sh" "$TEST_SH" wrt_core/patches/99-custom-wifi-hotplug
+[ ! -f "$TMP_DIR/992.sh" ] || { echo "FAIL: 应用成功后 hotplug 应删除 992 脚本"; exit 1; }
+grep -q 'set wireless.radio2.channel="44"' "$UCI_OUT" || { echo "FAIL: hotplug 补跑未应用配置"; exit 1; }
+
+# 4h. 注释如实说明 ch44 HE160 含 DFS
+! grep -q "非 DFS" wrt_core/patches/992_set-wifi-uci.sh || { echo "FAIL: ch44 HE160 覆盖 52-64 DFS, 注释不应写'非 DFS'"; exit 1; }
 
 echo "PASS: test_wifi_uci (全机型信道与兼容性测试通过)"

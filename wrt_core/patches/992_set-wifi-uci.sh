@@ -1,6 +1,36 @@
 #!/bin/sh
 
+# 运行时机说明:
+# 本脚本既作为 uci-defaults (S10 boot 阶段) 运行, 也由 /etc/hotplug.d/ieee80211/99-custom-wifi
+# 在 phy 出现后补跑。NSS 机型 (ATH11K_NSS_WIFI=y) 的 ath11k 由 nss-wifi.init (START=19) 加载,
+# S10 时还没有任何 radio; 此时必须 exit 1 让 uci-defaults 保留本脚本, 不能被"空跑"消费掉。
+# 全部完成后在 wireless 中写入 custom_wifi 标记段, 之后无论开机还是 hotplug 都直接跳过,
+# 保证只在首次 (或配置被重置后) 应用一次, 不会每次开机覆盖用户改动。
+
 board_name=$(cat /tmp/sysinfo/board_name)
+
+# 已完成标记: 存放在 /etc/config/wireless 自身, 与无线配置同生共死
+# (保留配置升级时随之保留; 恢复出厂/不保留配置时随之清除并重新应用)。
+# custom_wifi 段类型不被 netifd / wifi-scripts / LuCI 识别, 会被忽略。
+if [ "$(uci -q get wireless.custom_wifi.done)" = "1" ]; then
+	exit 0
+fi
+
+# 简单互斥: S10 uci-defaults 与 ieee80211 hotplug 可能并发执行本脚本。
+# 用 mkdir 原子锁 (不阻塞, /var 为 tmpfs, 重启即清); 拿不到锁说明另一实例在跑, exit 1 留待其完成。
+CUSTOM_WIFI_LOCK="${CUSTOM_WIFI_LOCK:-/var/lock/custom-wifi.lck}"
+mkdir "$CUSTOM_WIFI_LOCK" 2>/dev/null || exit 1
+trap 'rmdir "$CUSTOM_WIFI_LOCK" 2>/dev/null' EXIT
+
+# 要求指定的 radio (wifi-device radioN 与 wifi-iface default_radioN) 都已由 wifi config 生成;
+# 任一缺失 (如 QCN9074 PCIe 晚于 AHB 出现) 则 exit 1, 保留脚本等下一次 hotplug / 开机再跑。
+require_radios() {
+	local r
+	for r in "$@"; do
+		uci -q get "wireless.radio${r}" >/dev/null || exit 1
+		uci -q get "wireless.default_radio${r}" >/dev/null || exit 1
+	done
+}
 
 configure_wifi() {
 	local radio=$1
@@ -10,10 +40,21 @@ configure_wifi() {
 	local ssid=$5
 	local key=$6
 	local encryption=${7:-"psk2+ccmp"} # 如果为空则默认为 psk2+ccmp
-	local now_encryption=$(uci get wireless.default_radio${radio}.encryption 2>/dev/null)
-	if [ -n "$now_encryption" ] && [ "$now_encryption" != "none" ]; then
+	# 仅在该 radio 仍是上游出厂默认时才写入, 避免覆盖用户 (或保留配置升级带来的) 已有设置:
+	# - 旧上游默认: encryption 为空/none;
+	# - 新上游 (wifi-scripts mac80211.uc) 默认: psk2+ccmp (6G 为 sae+ccmp) + key 12345678。
+	# 其余情况视为用户已自行配置, 跳过。
+	local now_encryption=$(uci -q get wireless.default_radio${radio}.encryption)
+	local now_key=$(uci -q get wireless.default_radio${radio}.key)
+	case "$now_encryption" in
+	"" | none) ;;
+	psk2+ccmp | sae+ccmp)
+		[ "$now_key" = "12345678" ] || return 0
+		;;
+	*)
 		return 0
-	fi
+		;;
+	esac
 
 	local is_2g=0
 	if [ "$channel" -le 14 ] 2>/dev/null; then
@@ -86,19 +127,23 @@ EOF
 }
 
 jdc_ax1800_pro_wifi_cfg() {
+	require_radios 0 1
 	configure_wifi 0 149 HE80 24 'JDC_AX1800PRO_5G' '12345678'
 	# 2.4G 锁定 HE20 集中频谱能量并提升抗干扰能力，根治 40MHz 邻频退避与智能家居丢包
 	configure_wifi 1 1 HE20 23 'JDC_AX1800PRO' '12345678'
 }
 
 jdc_ax6600_wifi_cfg() {
+	require_radios 0 1 2
 	# Radio0: IPQ6010 内置 QCN5052 5.8GHz 频段 (2x2 80MHz 1201Mbps, 149~165 信道)
 	configure_wifi 0 149 HE80 24 'JDC_AX6600_5G1' '12345678'
 	# Radio1: IPQ6010 内置 QCN5022 2.4GHz 频段 (2x2 287Mbps, 锁定 HE20 保证穿墙与 IoT 稳定)
 	configure_wifi 1 1 HE20 23 'JDC_AX6600' '12345678'
 	# Radio2: QCN9074 外挂 5.2GHz 电竞高频宽独立网卡 (4x4 160MHz 4804Mbps, 36~64 信道)
 	configure_wifi 2 44 HE160 25 'JDC_AX6600_5G2' '12345678'
-    # QCN9074 5.2GHz 固定信道 44 (非 DFS)，跳过信道扫描降低延迟并声明 4x4 物理天线波束成形规格
+    # QCN9074 5.2GHz 主信道 44 + HE160: 160MHz 覆盖 36-64, 其中 52-64 属 DFS 信道,
+    # 启动/切换信道时需先做 CAC (US 约 60s), 检测到雷达会跳频。
+    # noscan 跳过启动信道扫描, 并声明 4x4 物理天线波束成形规格
     uci -q batch <<EOF
 set wireless.radio2.noscan='1'
 set wireless.radio2.beamformer_antennas='4'
@@ -107,37 +152,44 @@ EOF
 }
 
 redmi_ax5_wifi_cfg() {
+	require_radios 0 1
 	configure_wifi 0 149 HE80 20 'Redmi_AX5_5G' '12345678'
 	configure_wifi 1 1 HE20 20 'Redmi_AX5' '12345678'
 }
 
 aliyun_ap8220_wifi_cfg() {
+	require_radios 0 1
 	configure_wifi 0 149 HE80 26 'Aliyun_AP8220_5G' '12345678'
 	configure_wifi 1 1 HE20 23 'Aliyun_AP8220' '12345678'
 }
 
 cmcc_rax3000m_wifi_cfg() {
+	require_radios 0 1
 	configure_wifi 0 1 HE20 23 'CMCC_RAX3000M' '12345678'
 	configure_wifi 1 44 HE160 25 'CMCC_RAX3000M_5G' '12345678'
 }
 
 redmi_ax6_wifi_cfg() {
+	require_radios 0 1
 	configure_wifi 0 149 HE80 22 'Redmi_AX6_5G' '12345678'
 	configure_wifi 1 1 HE20 21 'Redmi_AX6' '12345678'
 }
 
 qihoo_360v6_wifi_cfg() {
+	require_radios 0 1
 	configure_wifi 0 1 HE80 20 'Qihoo_360V6' '12345678'
 	configure_wifi 1 149 HE20 20 'Qihoo_360V6_5G' '12345678'
 }
 
 linksys_mx4x00_wifi_cfg() {
+	require_radios 0 1 2
 	configure_wifi 0 1 HE20 22 'Linksys_MX4X00' '12345678'
 	configure_wifi 1 149 HE80 21 'Linksys_MX4X00_5G1' '12345678'
 	configure_wifi 2 44 HE80 21 'Linksys_MX4X00_5G2' '12345678'
 }
 
 gemtek_w1701k_wifi_cfg() {
+	require_radios 0 1 2
 	configure_wifi 0 1 EHT20 23 'Gemtek_W1701K' '12345678'
 	configure_wifi 1 44 EHT160 23 'Gemtek_W1701K_5G' '12345678'
 	configure_wifi 2 1 EHT320 23 'Gemtek_W1701K_6G' '12345678' 'sae'
@@ -145,11 +197,13 @@ gemtek_w1701k_wifi_cfg() {
 }
 
 link_nn6000_wifi_cfg() {
+	require_radios 0 1
     configure_wifi 0 149 HE80 19 'Link_NN6000_5G' '12345678'
 	configure_wifi 1 1 HT20 19 'Link_NN6000' '12345678'
 }
 
 p2w_r619ac_wifi_cfg() {
+	require_radios 0 1
 	local r0_band
 	r0_band=$(uci get wireless.radio0.band 2>/dev/null || uci get wireless.radio0.hwmode 2>/dev/null)
 	if [ "$r0_band" = "5g" ] || [ "$r0_band" = "11a" ]; then
@@ -162,6 +216,7 @@ p2w_r619ac_wifi_cfg() {
 }
 
 gehua_ghl_r001_wifi_cfg() {
+	require_radios 0 1
 	local r0_band
 	r0_band=$(uci get wireless.radio0.band 2>/dev/null || uci get wireless.radio0.hwmode 2>/dev/null)
 	# 2.4G MT7603E 锁定 HT20 (20MHz) + 19dBm 彻底根治 40MHz 频宽频繁退避、丢包与智能家居断流问题
@@ -223,5 +278,15 @@ gehua,ghl-r-001)
 	;;
 esac
 
+# 写入完成标记, 之后不再重复应用
+uci -q batch <<EOF
+set wireless.custom_wifi=custom_wifi
+set wireless.custom_wifi.done='1'
+EOF
 uci commit wireless
-/etc/init.d/network restart
+# 不再在 S10 (netifd 尚未启动) 或 hotplug 中 restart 整个 network, 以免把 netifd 提前拉起:
+# netifd 未运行时, 它在 S20 启动时自会读取已提交的配置; 已运行时只需 wifi reload 重载无线。
+if ubus -t 2 list network.wireless >/dev/null 2>&1; then
+	wifi reload
+fi
+exit 0
