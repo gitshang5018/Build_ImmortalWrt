@@ -52,4 +52,29 @@ grep -Fq 'DEVICE_jdcloud_re-ss-01="ipq-wifi-jdcloud_re-ss-01 ath11k-firmware-ipq
 grep -Fxq 'CONFIG_PACKAGE_kmod-ath11k-ahb=y' wrt_core/deconfig/nss.config \
     || fail "集成无线所需 AHB 驱动不应被误删"
 
+
+echo "=== nss.config 只能包含上游新 NSS 架构实际存在的符号 ==="
+# 旧 qca-nss-drv 架构的符号在 VIKINGYFY/immortalwrt 中已不存在, 会被 defconfig 静默丢弃
+for legacy in kmod-qca-nss-drv kmod-qca-mcs KERNEL_SKB_RECYCLER; do
+    ! grep -Eq "^CONFIG_[^=]*${legacy}[^=]*=" "$NSS" || fail "nss.config 仍包含上游已移除的 $legacy 符号"
+done
+grep -Fxq 'CONFIG_PACKAGE_kmod-nss-wifi-drv=y' "$NSS" || fail "nss.config 缺少 kmod-nss-wifi-drv"
+grep -Fxq 'CONFIG_ATH11K_NSS_WIFI=y' "$NSS" || fail "nss.config 缺少 ATH11K_NSS_WIFI"
+
+echo "=== defconfig 后丢失 =y 选项时只警告、不中断 ==="
+(
+    log_info() { echo "INFO $1"; }
+    log_warn() { echo "WARN $1"; }
+    eval "$(sed -n '/^snapshot_requested_symbols()/,/^}/p; /^warn_dropped_symbols()/,/^}/p' build.sh)"
+    set -e
+    printf 'CONFIG_A=y\nCONFIG_PACKAGE_kmod-qca-mcs=y\n# CONFIG_C is not set\n' > "$TMP_DIR/pre.config"
+    snapshot_requested_symbols "$TMP_DIR/pre.config" "$TMP_DIR/req"
+    printf 'CONFIG_A=y\nCONFIG_D=y\n' > "$TMP_DIR/post.config"
+    out=$(GITHUB_ACTIONS= warn_dropped_symbols "$TMP_DIR/req" "$TMP_DIR/post.config")
+    echo "$out" | grep -q 'CONFIG_PACKAGE_kmod-qca-mcs' || { echo "未报告丢失的符号" >&2; exit 1; }
+    ! echo "$out" | grep -q 'CONFIG_A$' || { echo "误报仍存在的符号" >&2; exit 1; }
+    printf 'CONFIG_A=y\nCONFIG_PACKAGE_kmod-qca-mcs=y\n' > "$TMP_DIR/post.config"
+    warn_dropped_symbols "$TMP_DIR/req" "$TMP_DIR/post.config" | grep -q '校验通过' || { echo "无丢失时应提示通过" >&2; exit 1; }
+) || fail "build.sh defconfig 校验逻辑异常"
+
 echo "PASS: test_config_profiles"

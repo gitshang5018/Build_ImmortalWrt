@@ -109,11 +109,21 @@ remove_something_nss_kmod() {
     local ipq_mk_path="$BUILD_DIR/target/linux/qualcommax/Makefile"
     local target_mks=("$BUILD_DIR/target/linux/qualcommax/ipq60xx/target.mk" "$BUILD_DIR/target/linux/qualcommax/ipq807x/target.mk")
 
+    # 旧 qca-nss-drv 架构才有这些包; 新架构 (nss-wifi-drv + qca_edma/qca_ppe) 下全部不存在,
+    # 检测不到时跳过并提示, 避免误以为"已裁剪"。
+    local found_legacy_nss=0
     for target_mk in "${target_mks[@]}"; do
-        if [ -f "$target_mk" ]; then
+        if [ -f "$target_mk" ] && grep -q 'kmod-qca-nss-crypto' "$target_mk"; then
+            found_legacy_nss=1
             sed -i 's/kmod-qca-nss-crypto//g' "$target_mk"
         fi
     done
+    if [ -f "$ipq_mk_path" ] && grep -q 'kmod-qca-nss-' "$ipq_mk_path"; then
+        found_legacy_nss=1
+    fi
+    if [ "$found_legacy_nss" = "0" ]; then
+        echo "提示: 上游未使用旧 qca-nss-drv 包 (kmod-qca-nss-*), 跳过 NSS kmod 裁剪"
+    fi
 
     if [ -f "$ipq_mk_path" ]; then
         sed -i '/kmod-qca-nss-drv-eogremgr/d' "$ipq_mk_path"
@@ -331,12 +341,17 @@ update_nss_pbuf_performance() {
         "$BUILD_DIR/package/kernel/mac80211/files/qca-nss-pbuf.init"
         "$BUILD_DIR/package/qca-nss/qca-nss-pbuf/files/qca-nss-pbuf.init"
     )
-    local pbuf_init
+    local pbuf_init found=0
     for pbuf_init in "${pbuf_inits[@]}"; do
         if [ -f "$pbuf_init" ]; then
+            found=1
             sed -i 's/governor="schedutil"/governor="performance"/g' "$pbuf_init"
         fi
     done
+    # 新 NSS 架构已无 qca-nss-pbuf; 调速器改由 custom_task 每次开机设置 (见 set_custom_task)
+    if [ "$found" = "0" ]; then
+        echo "提示: 未找到 qca-nss-pbuf.init (新 NSS 架构已移除), 跳过 pbuf 调速器修正"
+    fi
 }
 
 set_build_signature() {
@@ -404,16 +419,22 @@ update_script_priority() {
         "$BUILD_DIR/package/qca-nss/qca-nss-drv/files/qca-nss-drv.init"
         "$BUILD_DIR/package/feeds/nss_packages/qca-nss-drv/files/qca-nss-drv.init"
     )
-    local qca_drv_path
+    local qca_drv_path found_nss_init=0
     for qca_drv_path in "${qca_drv_paths[@]}"; do
         if [ -f "$qca_drv_path" ]; then
+            found_nss_init=1
             sed -i 's/START=.*/START=88/g' "$qca_drv_path"
         fi
     done
 
     local pbuf_path="$BUILD_DIR/package/kernel/mac80211/files/qca-nss-pbuf.init"
     if [ -d "${pbuf_path%/*}" ] && [ -f "$pbuf_path" ]; then
+        found_nss_init=1
         sed -i 's/START=.*/START=89/g' "$pbuf_path"
+    fi
+    # 新 NSS 架构只有 nss-wifi.init (START=19, 需早于网络加载 ath11k), 不应改动其顺序
+    if [ "$found_nss_init" = "0" ]; then
+        echo "提示: 未找到 qca-nss-drv/qca-nss-pbuf init 脚本 (新 NSS 架构), 跳过其启动顺序调整"
     fi
 
     local mosdns_paths=(
@@ -791,10 +812,21 @@ add_ath11k_csa_group_keys_fix() {
 }
 
 fix_ath11k_nss_timer_api() {
-    local patch_dir="$BUILD_DIR/package/kernel/mac80211/patches/nss/ath11k"
-    if [ -d "$patch_dir" ]; then
-        echo "正在修复 ath11k nss.c 在高版本内核的定时器 API 兼容性..."
+    # 新版 VIKINGYFY 的 ath11k NSS 补丁在 patches/ath11k-nss, 旧版在 patches/nss/ath11k; 两处都兼容。
+    local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
+    local patch_dir found_dir=0
+    for patch_dir in "$mac_patches/ath11k-nss" "$mac_patches/nss/ath11k"; do
+        [ -d "$patch_dir" ] || continue
+        found_dir=1
+        if ! grep -rqE 'from_timer\(|del_timer_sync\(' "$patch_dir" --include='*.patch'; then
+            echo "提示: $patch_dir 中未使用旧定时器 API, 无需修正"
+            continue
+        fi
+        echo "正在修复 ath11k NSS 补丁在高版本内核的定时器 API 兼容性: $patch_dir"
         find "$patch_dir" -type f -name "*.patch" -exec sed -i 's/from_timer(/timer_container_of(/g' {} +
         find "$patch_dir" -type f -name "*.patch" -exec sed -i 's/del_timer_sync(/timer_delete_sync(/g' {} +
+    done
+    if [ "$found_dir" = "0" ]; then
+        echo "提示: 未找到 ath11k NSS 补丁目录, 跳过定时器 API 修正"
     fi
 }

@@ -384,6 +384,30 @@ apply_config() {
     fi
 }
 
+# defconfig 后校验: 记录生成前 .config 中显式 =y 的符号 (设备配置 + 各片段, 已含各机型的禁用调整),
+# defconfig 之后若不再是 =y (上游不存在/已改名/依赖不满足), 打印警告但不中断构建。
+# 旧版 nss.config 的 kmod-qca-nss-drv-* 等符号正是这样被静默丢弃的。
+snapshot_requested_symbols() {
+    grep -E '^CONFIG_[^=]+=y$' "$1" | sed 's/=y$//' | LC_ALL=C sort -u >"$2"
+}
+
+warn_dropped_symbols() {
+    local requested="$1" config="$2" dropped sym
+    dropped=$(grep -E '^CONFIG_[^=]+=y$' "$config" | sed 's/=y$//' | LC_ALL=C sort -u | LC_ALL=C comm -23 "$requested" -)
+    if [[ -z "$dropped" ]]; then
+        log_info "配置校验通过: 所有显式 =y 选项在 defconfig 后均保留。"
+        return 0
+    fi
+    log_warn "以下显式 =y 选项在 make defconfig 后丢失 (上游不存在/已改名/依赖不满足), 请核对 deconfig 片段:"
+    while IFS= read -r sym; do
+        echo "  - $sym"
+        if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+            echo "::warning title=defconfig 丢失选项::$sym"
+        fi
+    done <<<"$dropped"
+    return 0
+}
+
 REPO_URL=$(read_ini_by_key "REPO_URL")
 REPO_BRANCH=$(read_ini_by_key "REPO_BRANCH")
 REPO_BRANCH=${REPO_BRANCH:-main}
@@ -409,8 +433,12 @@ apply_config
 remove_uhttpd_dependency
 
 cd "$BASE_PATH/../$BUILD_DIR"
+REQUESTED_SYMBOLS_FILE=$(mktemp)
+snapshot_requested_symbols ".config" "$REQUESTED_SYMBOLS_FILE"
 log_info "执行 make defconfig..."
 make defconfig > /dev/null
+warn_dropped_symbols "$REQUESTED_SYMBOLS_FILE" ".config"
+\rm -f "$REQUESTED_SYMBOLS_FILE"
 group_end
 
 if grep -qE "^CONFIG_TARGET_x86_64=y" "$CONFIG_FILE"; then
