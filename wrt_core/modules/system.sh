@@ -171,31 +171,6 @@ apply_hash_fixes() {
     :
 }
 
-update_ath11k_fw() {
-    local makefile="$BUILD_DIR/package/firmware/ath11k-firmware/Makefile"
-    local new_mk="$BASE_PATH/patches/ath11k_fw.mk"
-    local url="https://raw.githubusercontent.com/VIKINGYFY/immortalwrt/4b85d5d6dd278016559238bbe5543f80d4983da1/package/firmware/ath11k-firmware/Makefile"
-
-    if [ -d "$(dirname "$makefile")" ]; then
-        echo "正在同步 ath11k-firmware Makefile (ddwrt 版固件: IPQ6018/QCN9074)..."
-        if ! curl -fsSL -o "$new_mk" "$url"; then
-            echo "警告：从 $url 下载 ath11k-firmware Makefile 失败，保留已有配置" >&2
-            return 0
-        fi
-        if [ ! -s "$new_mk" ]; then
-            echo "警告：下载的 ath11k-firmware Makefile 为空文件，保留已有配置" >&2
-            return 0
-        fi
-        mv -f "$new_mk" "$makefile"
-
-        # 同步 target.mk 默认固件包名 (官方版 -> ddwrt 版，与上面 ddwrt Makefile 保持一致)
-        local target_mk="$BUILD_DIR/target/linux/qualcommax/ipq60xx/target.mk"
-        if [ -f "$target_mk" ]; then
-            sed -i 's/ath11k-firmware-ipq6018$/ath11k-firmware-ipq6018-ddwrt/' "$target_mk"
-        fi
-    fi
-}
-
 fix_mkpkg_format_invalid() {
     if [[ $BUILD_DIR =~ "imm-nss" ]]; then
         if [ -f $BUILD_DIR/feeds/small8/v2ray-geodata/Makefile ]; then

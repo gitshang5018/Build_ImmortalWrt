@@ -61,6 +61,9 @@ done
 grep -Fxq 'CONFIG_PACKAGE_kmod-nss-wifi-drv=y' "$NSS" || fail "nss.config 缺少 kmod-nss-wifi-drv"
 grep -Fxq 'CONFIG_ATH11K_NSS_WIFI=y' "$NSS" || fail "nss.config 缺少 ATH11K_NSS_WIFI"
 
+echo "=== 不得再用旧提交的 ath11k-firmware Makefile 覆盖上游 (固件降级) ==="
+! grep -q 'update_ath11k_fw' wrt_core/update.sh wrt_core/modules/system.sh || fail "update_ath11k_fw 仍被调用/定义"
+
 echo "=== defconfig 后丢失 =y 选项时只警告、不中断 ==="
 (
     log_info() { echo "INFO $1"; }
