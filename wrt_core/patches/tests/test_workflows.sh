@@ -19,6 +19,20 @@ grep -Fq "gh api --method POST" "$WORKFLOW" \
 ! grep -A12 'name: 触发编译工作流' "$WORKFLOW" | grep -Fq '|| echo' \
     || fail "触发失败仍会被 || echo 转为成功"
 
+echo "=== 上游检查必须跟踪各 ini 实际编译的 REPO_URL/REPO_BRANCH ==="
+grep -Fq 'wrt_core/compilecfg/*.ini' "$WORKFLOW" \
+    || fail "check-upstream 未按各机型 ini 的 REPO_URL/REPO_BRANCH 检查上游"
+! grep -Fq 'git ls-remote https://github.com/immortalwrt/immortalwrt.git refs/heads/master' "$WORKFLOW" \
+    || fail "check-upstream 仍写死检查 immortalwrt/immortalwrt master (jdcloud 实际用 VIKINGYFY/immortalwrt main)"
+grep -Fxq 'REPO_URL=https://github.com/VIKINGYFY/immortalwrt.git' wrt_core/compilecfg/jdcloud_ipq60xx_immwrt.ini \
+    || fail "jdcloud_ipq60xx 的上游来源已变化, 请同步核对 check-upstream"
+# 有 PyYAML 时顺带校验 YAML 语法 (CI 镜像通常自带; 缺失时跳过, 不误报)
+if command -v python3 >/dev/null && python3 -c "import yaml" 2>/dev/null; then
+    for wf in .github/workflows/*.yml; do
+        python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1]))" "$wf" || fail "$wf 不是有效 YAML"
+    done
+fi
+
 echo "=== 缓存必须按源码与机型隔离 ==="
 BUILD_WRT=.github/workflows/build_wrt.yml
 RELEASE_WRT=.github/workflows/release_wrt.yml

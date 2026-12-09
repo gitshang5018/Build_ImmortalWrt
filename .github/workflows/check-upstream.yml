@@ -21,26 +21,70 @@ jobs:
       - name: 获取上游最新 commit
         id: upstream
         run: |
-          LATEST=$(git ls-remote https://github.com/immortalwrt/immortalwrt.git refs/heads/master | awk '{print $1}')
-          echo "latest=$LATEST" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          # 按各机型 ini 的 REPO_URL/REPO_BRANCH 检查实际编译的上游 (如 jdcloud_ipq60xx 跟踪
+          # VIKINGYFY/immortalwrt main), 而不是固定检查 immortalwrt/immortalwrt master。
+          # 结果每行一个来源: "<REPO_URL> <REPO_BRANCH> <commit>"; 分支缺省与 build.sh 一致为 main。
+          LATEST_FILE="$RUNNER_TEMP/upstream_latest.txt"
+          for ini in wrt_core/compilecfg/*.ini; do
+            url=$(awk -F"=" '$1 == "REPO_URL" {print $2}' "$ini" | tr -d '\r')
+            branch=$(awk -F"=" '$1 == "REPO_BRANCH" {print $2}' "$ini" | tr -d '\r')
+            echo "$url ${branch:-main}"
+          done | LC_ALL=C sort -u | while read -r url branch; do
+            sha=$(git ls-remote "$url" "refs/heads/$branch" | awk '{print $1}')
+            if [ -z "$sha" ]; then
+              echo "::error::无法获取上游 $url ($branch) 的最新 commit"
+              exit 1
+            fi
+            echo "$url $branch $sha"
+          done > "$LATEST_FILE"
+          cat "$LATEST_FILE"
+          echo "latest_file=$LATEST_FILE" >> $GITHUB_OUTPUT
 
       - name: 读取本地记录的 commit
         id: local
         run: |
+          # UPSTREAM_VERSION 记录各来源上次触发编译时的 commit (格式同上);
+          # 旧版只存一个 immortalwrt master 的 sha, 首次运行会视为全部有更新并触发一次。
           if [ -f UPSTREAM_VERSION ]; then
-            LOCAL=$(cat UPSTREAM_VERSION)
+            cat UPSTREAM_VERSION
           else
-            LOCAL="none"
+            echo "none"
           fi
-          echo "local=$LOCAL" >> $GITHUB_OUTPUT
 
       - name: 判断是否有更新
         id: compare
         run: |
-          if [ "${{ steps.upstream.outputs.latest }}" = "${{ steps.local.outputs.local }}" ]; then
+          set -euo pipefail
+          LATEST_FILE="${{ steps.upstream.outputs.latest_file }}"
+          [ -f UPSTREAM_VERSION ] || : > UPSTREAM_VERSION
+          # 逐机型比较其上游来源的 commit, 只触发来源有更新的机型
+          changed=""
+          total=0
+          for ini in wrt_core/compilecfg/*.ini; do
+            model=$(basename "$ini" .ini)
+            [ -f "wrt_core/deconfig/$model.config" ] || continue
+            total=$((total + 1))
+            url=$(awk -F"=" '$1 == "REPO_URL" {print $2}' "$ini" | tr -d '\r')
+            branch=$(awk -F"=" '$1 == "REPO_BRANCH" {print $2}' "$ini" | tr -d '\r')
+            branch=${branch:-main}
+            new=$(awk -v u="$url" -v b="$branch" '$1 == u && $2 == b {print $3}' "$LATEST_FILE")
+            old=$(awk -v u="$url" -v b="$branch" '$1 == u && $2 == b {print $3}' UPSTREAM_VERSION)
+            if [ "$new" != "$old" ]; then
+              echo "$model: ${old:-none} -> $new ($url $branch)"
+              changed="$changed $model"
+            fi
+          done
+          changed=$(echo $changed)
+          if [ -z "$changed" ]; then
             echo "updated=no" >> $GITHUB_OUTPUT
           else
             echo "updated=yes" >> $GITHUB_OUTPUT
+            if [ "$(echo "$changed" | wc -w)" -eq "$total" ]; then
+              echo "models=all" >> $GITHUB_OUTPUT
+            else
+              echo "models=$changed" >> $GITHUB_OUTPUT
+            fi
           fi
 
       - name: 退出（无更新）
@@ -51,11 +95,11 @@ jobs:
       - name: 更新本地 UPSTREAM_VERSION
         if: steps.compare.outputs.updated == 'yes'
         run: |
-          echo "${{ steps.upstream.outputs.latest }}" > UPSTREAM_VERSION
+          cp "${{ steps.upstream.outputs.latest_file }}" UPSTREAM_VERSION
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add UPSTREAM_VERSION
-          git commit -m "chore: update upstream version to ${{ steps.upstream.outputs.latest }}"
+          git commit -m "chore: update upstream version (${{ steps.compare.outputs.models }})" -m "$(cat UPSTREAM_VERSION)"
           git push
 
       - name: 触发编译工作流
@@ -63,7 +107,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api --method POST "repos/${{ github.repository }}/dispatches" \
-            -f event_type='build_wrt' \
-            -f 'client_payload[model]=all'
-          echo "✅ 成功触发 Release WRT 编译工作流"
+          # 只触发上游有更新的机型; 全部有更新时触发 all
+          for model in ${{ steps.compare.outputs.models }}; do
+            gh api --method POST "repos/${{ github.repository }}/dispatches" \
+              -f event_type='build_wrt' \
+              -f "client_payload[model]=$model"
+            echo "✅ 成功触发 Release WRT 编译工作流: $model"
+          done
