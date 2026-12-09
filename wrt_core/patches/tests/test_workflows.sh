@@ -46,6 +46,15 @@ grep -Fq 'key: ubuntu-24.04-${{ matrix.model }}-${{ hashFiles(' "$RELEASE_WRT" \
 grep -Fq 'gh cache list --key ubuntu-24.04-${{ matrix.model }}-${{ hashFiles(' "$RELEASE_WRT" \
     || fail "Release WRT 清理步骤会跨机型删除缓存"
 
+echo "=== 清理旧缓存必须在上传/发布成功之后 (失败时保留旧缓存) ==="
+step_line() { grep -n -- "- name: $2\$" "$1" | head -n 1 | cut -d: -f1; }
+for pair in "$BUILD_WRT:上传固件产物" "$RELEASE_WRT:发布固件至 Release"; do
+    wf=${pair%%:*}; publish=${pair#*:}
+    clean_at=$(step_line "$wf" "清理过期缓存"); publish_at=$(step_line "$wf" "$publish")
+    [ -n "$clean_at" ] && [ -n "$publish_at" ] || fail "$wf 找不到缓存清理或发布步骤"
+    [ "$clean_at" -gt "$publish_at" ] || fail "$wf 在发布/上传之前就删除旧缓存, 后续失败会丢失缓存"
+done
+
 echo "=== 无固件产物时上传必须失败 ==="
 grep -Fq 'if-no-files-found: error' "$BUILD_WRT" \
     || fail "Build WRT 在固件目录为空时仍可能报告上传成功"

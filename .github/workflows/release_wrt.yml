@@ -135,19 +135,6 @@ jobs:
           K_VER=$(grep -oP "^kernel.*" ./firmware/*.manifest | grep -oP "[0-9]+\.[0-9]+(\.[0-9]+)?" | head -n 1)
           echo "KVER=$K_VER" >> $GITHUB_ENV
 
-      - name: 清理过期缓存
-        run: |
-          echo "::group::正在管理 GitHub Actions 缓存"
-          # 获取缓存列表并删除
-          gh cache list --key ubuntu-24.04-${{ matrix.model }}-${{ hashFiles('**/repo_flag') }}- --json key --jq '.[] | .key' | while read -r key; do
-            gh cache delete "$key" || true
-          done
-          # 输出缓存状态
-          echo "======== 缓存状态 ========"
-          echo "ccache 占用: $(du -sh ./action_build/.ccache 2>/dev/null | cut -f 1 || echo "0")"
-          echo "dl 占用: $(du -sh ./action_build/dl 2>/dev/null | cut -f 1 || echo "0")"
-          echo "::endgroup::"
-
       - name: 硬件与环境信息 (编译后)
         run: |
           echo "::group::编译后环境详情"
@@ -198,3 +185,18 @@ jobs:
           tag_name: ${{ env.BUILD_DATE }}_${{ matrix.model }}
           files: ${{ matrix.model == 'n1_immwrt' && env.PACKAGED_OUTPUTPATH || './firmware' }}/*.*
           body_path: ./release_body.txt
+
+      - name: 清理过期缓存
+        # 放在上传/发布成功之后: 若编译或发布失败, 旧缓存仍保留给下次复用
+        # (本次的新缓存由 actions/cache 在作业结束的 post 步骤保存, 不会被这里删掉)
+        run: |
+          echo "::group::正在管理 GitHub Actions 缓存"
+          # 获取缓存列表并删除 (同机型同源码的旧缓存)
+          gh cache list --key ubuntu-24.04-${{ matrix.model }}-${{ hashFiles('**/repo_flag') }}- --json key --jq '.[] | .key' | while read -r key; do
+            gh cache delete "$key" || true
+          done
+          # 输出缓存状态
+          echo "======== 缓存状态 ========"
+          echo "ccache 占用: $(du -sh ./action_build/.ccache 2>/dev/null | cut -f 1 || echo "0")"
+          echo "dl 占用: $(du -sh ./action_build/dl 2>/dev/null | cut -f 1 || echo "0")"
+          echo "::endgroup::"
