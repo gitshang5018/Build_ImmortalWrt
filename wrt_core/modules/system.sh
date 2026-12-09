@@ -311,9 +311,47 @@ apply_passwall_tweaks() {
     fi
 }
 
+# 判断本次构建是否使用 APK 包管理 (CONFIG_USE_APK)。
+# 该函数在 update.sh 阶段运行, 此时 .config 尚未生成, 因此按 build.sh apply_config 的追加顺序
+# (设备配置 -> compile_base.config, 歌华链不追加 compile_base) 读取片段, 后出现者生效;
+# 均未设置时取上游 Config-build.in 的默认值 (default y)。上游没有 USE_APK 选项则只能是 opkg。
+# 注意: 上游虽已删除 include/package-ipkg.mk (并入 package-pack.mk), 但 USE_APK=n 时仍用 opkg 构建,
+# 所以不能用 package-ipkg.mk 是否存在来判断。
+build_uses_apk() {
+    local build_in="$BUILD_DIR/config/Config-build.in"
+    local result frag line
+    local frags=()
+
+    if [ ! -f "$build_in" ] || ! grep -q '^[[:space:]]*config USE_APK' "$build_in"; then
+        return 1
+    fi
+    result=y
+    if [ -n "${BUILD_DEVICE:-}" ]; then
+        frags+=("$BASE_PATH/deconfig/$BUILD_DEVICE.config")
+        if [ "$BUILD_DEVICE" != "gehua_ghl-r-001_immwrt" ]; then
+            frags+=("$BASE_PATH/deconfig/compile_base.config")
+        fi
+    fi
+    for frag in "${frags[@]}"; do
+        [ -f "$frag" ] || continue
+        line=$(grep -E '^(CONFIG_USE_APK=|# CONFIG_USE_APK is not set)' "$frag" | tail -n 1)
+        case "$line" in
+        "CONFIG_USE_APK=y") result=y ;;
+        "CONFIG_USE_APK=n" | "# CONFIG_USE_APK is not set") result=n ;;
+        esac
+    done
+    [ "$result" = "y" ]
+}
+
 install_opkg_distfeeds() {
     local emortal_def_dir="$BUILD_DIR/package/emortal/default-settings"
     local distfeeds_conf="$emortal_def_dir/files/99-distfeeds.conf"
+
+    # APK 固件没有 /etc/opkg, 写死的 24.10-SNAPSHOT opkg 源既用不上也会在首启 mv 失败
+    if build_uses_apk; then
+        echo "提示: 本次构建使用 APK (CONFIG_USE_APK=y), 跳过 opkg distfeeds 安装"
+        return 0
+    fi
 
     if [ -d "$emortal_def_dir" ] && [ ! -f "$distfeeds_conf" ]; then
         cat <<'EOF' >"$distfeeds_conf"
@@ -573,6 +611,11 @@ fix_openssl_ktls() {
 fix_opkg_check() {
     local patch_file="$BASE_PATH/patches/001-fix-provides-version-parsing.patch"
     local opkg_dir="$BUILD_DIR/package/system/opkg"
+    # opkg 自身的补丁, APK 构建用不到
+    if build_uses_apk; then
+        echo "提示: 本次构建使用 APK, 跳过 opkg 补丁"
+        return 0
+    fi
     if [ -f "$patch_file" ]; then
         install -Dm644 "$patch_file" "$opkg_dir/patches/001-fix-provides-version-parsing.patch"
     fi
@@ -761,6 +804,11 @@ fix_kmod_nf_ipt_file_clash() {
     # 修复 kmod-nf-ipt 与 kmod-iptables 在内核 6.18+ 中的文件冲突
     # 两个包都提供 ip_tables.ko 和 x_tables.ko，导致 opkg 安装失败 (Error 255)
     # 受影响的包链: kmod-oaf, kmod-nf-ipt6, kmod-nft-compat 等
+    # 仅 opkg 构建需要 (--force-overwrite 是 opkg 参数); APK 构建跳过
+    if build_uses_apk; then
+        echo "提示: 本次构建使用 APK, 跳过 opkg --force-overwrite 修正"
+        return 0
+    fi
     local ipkg_mk="$BUILD_DIR/include/package-ipkg.mk"
     if [ -f "$ipkg_mk" ]; then
         if ! grep -q 'force-overwrite' "$ipkg_mk"; then

@@ -94,4 +94,34 @@ echo "=== change_cpuusage 不得覆盖上游自带的 /sbin/cpuusage ==="
     cmp -s "$BUILD_DIR/target/linux/qualcommax/base-files/sbin/cpuusage" wrt_core/patches/cpuusage || exit 1
 ) || fail "change_cpuusage 覆盖了上游 cpuusage, 或上游缺失时未安装仓库版"
 
+echo "=== opkg 相关处理只在 opkg 构建时执行 (APK 固件不装 24.10 opkg 源) ==="
+(
+    source wrt_core/modules/system.sh
+    BASE_PATH="$REPO_ROOT/wrt_core"
+    BUILD_DIR="$TMP_DIR/apk"
+    mkdir -p "$BUILD_DIR/config" "$BUILD_DIR/package/emortal/default-settings/files"
+    printf 'config USE_APK\n\tbool "Use APK"\n\tdefault y\n' > "$BUILD_DIR/config/Config-build.in"
+    : > "$BUILD_DIR/package/emortal/default-settings/Makefile"
+    : > "$BUILD_DIR/package/emortal/default-settings/files/99-default-settings"
+
+    # 仓库 compile_base.config / 歌华链配置显式 CONFIG_USE_APK=n -> opkg 构建
+    BUILD_DEVICE=jdcloud_ipq60xx_immwrt; ! build_uses_apk || { echo "jdcloud 应判定为 opkg" >&2; exit 1; }
+    BUILD_DEVICE=gehua_ghl-r-001_immwrt; ! build_uses_apk || { echo "gehua 应判定为 opkg" >&2; exit 1; }
+    # 未指定设备时取上游默认 (USE_APK default y)
+    BUILD_DEVICE=; build_uses_apk || { echo "上游默认应判定为 APK" >&2; exit 1; }
+    install_opkg_distfeeds >/dev/null
+    [ ! -f "$BUILD_DIR/package/emortal/default-settings/files/99-distfeeds.conf" ] \
+        || { echo "APK 构建不应安装 opkg distfeeds" >&2; exit 1; }
+    fix_opkg_check >/dev/null
+    [ ! -d "$BUILD_DIR/package/system/opkg" ] || { echo "APK 构建不应安装 opkg 补丁" >&2; exit 1; }
+    # opkg 构建保持原行为
+    BUILD_DEVICE=jdcloud_ipq60xx_immwrt
+    install_opkg_distfeeds >/dev/null
+    [ -f "$BUILD_DIR/package/emortal/default-settings/files/99-distfeeds.conf" ] \
+        || { echo "opkg 构建应保持安装 distfeeds" >&2; exit 1; }
+    # 上游没有 USE_APK 选项 -> 只能是 opkg
+    : > "$BUILD_DIR/config/Config-build.in"; BUILD_DEVICE=
+    ! build_uses_apk || { echo "无 USE_APK 选项时应判定为 opkg" >&2; exit 1; }
+) || fail "opkg/APK 判定或跳过逻辑异常"
+
 echo "PASS: test_config_profiles"
