@@ -12,8 +12,12 @@ grep -q "GO_PKG_DEFAULT_LDFLAGS" "$PKG_DIR/Makefile" || { echo "FAIL: Makefile �
 [ -f "$PKG_DIR/files/aerowrt.config" ] || { echo "FAIL: aerowrt.config 缺失"; exit 1; }
 [ -f "$PKG_DIR/src/main.go" ] || { echo "FAIL: main.go 缺失"; exit 1; }
 [ -f "$PKG_DIR/src/web/dist/index.html" ] || { echo "FAIL: WebUI index.html 缺失"; exit 1; }
-[ -f "$PKG_DIR/src/web/dist/app.css" ] || { echo "FAIL: WebUI app.css 缺失"; exit 1; }
-[ -f "$PKG_DIR/src/web/dist/app.js" ] || { echo "FAIL: WebUI app.js 缺失"; exit 1; }
+[ -f "$PKG_DIR/src/web/dist/login.html" ] || { echo "FAIL: WebUI login.html 缺失"; exit 1; }
+# 新版 WebUI 是单文件构建 (React + vite-plugin-singlefile): JS/CSS 全部内联进 index.html,
+# 旧的 app.js/app.css 已删除; 若 index.html 引用了 dist/assets/ 下的文件, Go embed 不内嵌子目录,
+# 打包后会 404, 故此处直接拦截。
+! grep -q "/assets/" "$PKG_DIR/src/web/dist/index.html" || { echo "FAIL: WebUI index.html 引用了外部 asset (单文件构建失效)"; exit 1; }
+grep -q 'id="root"' "$PKG_DIR/src/web/dist/index.html" || { echo "FAIL: WebUI index.html 缺少 React 挂载点"; exit 1; }
 [ -f "$PKG_DIR/files/luci/menu.d/luci-app-aerowrt.json" ] || { echo "FAIL: LuCI menu.d 缺失"; exit 1; }
 [ -f "$PKG_DIR/files/luci/acl.d/luci-app-aerowrt.json" ] || { echo "FAIL: LuCI acl.d 缺失"; exit 1; }
 [ -f "$PKG_DIR/files/luci/view/overview.js" ] || { echo "FAIL: LuCI view 缺失"; exit 1; }
