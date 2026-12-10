@@ -32,6 +32,32 @@ func TestApplyProxy(t *testing.T) {
 	}
 }
 
+func TestFetchReleasePrefersPlainTarball(t *testing.T) {
+	// release 里 -glibc 包排在前面时也不能选它: OpenWrt 是 musl, glibc 包跑不起来,
+	// 必须选静态链接的 plain 包 sing-box-1.14.8-linux-amd64.tar.gz
+	mockRelease := map[string]interface{}{
+		"tag_name": "v1.14.8",
+		"assets": []map[string]interface{}{
+			{"name": "sing-box-1.14.8-linux-amd64-glibc.tar.gz", "browser_download_url": "https://example.com/glibc.tar.gz"},
+			{"name": "sing-box-1.14.8-linux-amd64-musl.tar.gz", "browser_download_url": "https://example.com/musl.tar.gz"},
+			{"name": "sing-box-1.14.8-linux-amd64.tar.gz", "browser_download_url": "https://example.com/plain.tar.gz"},
+		},
+	}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(mockRelease)
+	}))
+	defer ts.Close()
+
+	u := NewUpdater()
+	info, err := u.FetchReleaseFromURL(ts.URL, "linux", "amd64", "")
+	if err != nil {
+		t.Fatalf("FetchReleaseFromURL error: %v", err)
+	}
+	if info.AssetName != "sing-box-1.14.8-linux-amd64.tar.gz" {
+		t.Errorf("expected plain tarball, got %s (%s)", info.AssetName, info.DownloadURL)
+	}
+}
+
 func TestCheckRelease(t *testing.T) {
 	mockRelease := map[string]interface{}{
 		"tag_name": "v1.9.3",

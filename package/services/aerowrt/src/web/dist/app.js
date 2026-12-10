@@ -12,6 +12,7 @@ async function readJSON(res) {
 let currentNodes = [];
 let currentSubscriptions = [];
 let activeNodeId = '';
+let coreVersion = ''; // /api/status 返回的本机 sing-box 实际版本
 let currentThemeMode = 'system'; // 'system' | 'dark' | 'light'
 let currentImportTab = 'url';
 let logInterval = null;
@@ -100,6 +101,11 @@ async function loadStatus() {
     const data = await readJSON(res);
 
     activeNodeId = data.active_node || '';
+    coreVersion = data.core_version || '';
+
+    // 内核版本标签: 后端跑 `sing-box version` 实测, 不再写死 v1.9.3
+    const engineTag = document.getElementById('core-engine-tag');
+    if (engineTag) engineTag.textContent = `Sing-box ${coreVersion || '未知'}`;
 
     // 更新网关与状态卡片
     const gatewayStatus = document.getElementById('gateway-status');
@@ -635,6 +641,8 @@ async function deleteSubscription(subId, subUrl) {
 function openUpgradeModal() {
   const modal = document.getElementById('modal-upgrade');
   if (modal) modal.classList.add('open');
+  const currEl = document.getElementById('modal-curr-version');
+  if (currEl) currEl.textContent = `Sing-box ${coreVersion || '未知'}`;
   checkUpdateNow();
 }
 
@@ -671,8 +679,15 @@ async function checkUpdateNow() {
   try {
     const res = await fetch(`/api/core/check?core=sing-box&proxy=${encodeURIComponent(proxy)}`);
     const data = await readJSON(res);
+    if (data.current_version) {
+      coreVersion = data.current_version;
+      const currEl = document.getElementById('modal-curr-version');
+      if (currEl) currEl.textContent = `Sing-box ${coreVersion}`;
+      const engineTag = document.getElementById('core-engine-tag');
+      if (engineTag) engineTag.textContent = `Sing-box ${coreVersion}`;
+    }
     if (latestEl) {
-      latestEl.textContent = `${data.latest_version} (${data.has_update ? '发现更新' : '已是最新'})`;
+      latestEl.textContent = `${data.latest_version || '检测失败'} (${data.has_update ? '发现更新' : '已是最新'})`;
     }
     if (msgEl && data.download_url) {
       msgEl.textContent = `下载地址: ${data.download_url}`;
@@ -696,12 +711,20 @@ async function triggerCoreUpgrade() {
       body: JSON.stringify({ core: 'sing-box', proxy: proxy }),
     });
     const data = await readJSON(res);
+    if (!data.success) {
+      if (msgEl) {
+        msgEl.style.color = 'var(--danger)';
+        msgEl.textContent = '升级失败: ' + (data.message || '未知错误');
+      }
+      return;
+    }
     if (msgEl) {
       msgEl.style.color = 'var(--success)';
       msgEl.textContent = data.message || '升级成功！';
     }
     setTimeout(() => {
       closeUpgradeModal();
+      loadStatus();
       loadLogs();
     }, 1500);
   } catch (err) {

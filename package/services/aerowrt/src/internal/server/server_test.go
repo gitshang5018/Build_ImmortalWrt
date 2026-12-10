@@ -1,11 +1,16 @@
 package server
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+	"aerowrt/internal/core"
 	"aerowrt/internal/model"
 )
 
@@ -62,24 +67,51 @@ func TestNodesAndPingAPI(t *testing.T) {
 }
 
 func TestCoreCheckAndUpgradeAPI(t *testing.T) {
-	mockRelease := map[string]interface{}{
-		"tag_name": "v1.9.4",
-		"assets": []map[string]interface{}{
-			{
-				"name":                 "sing-box-1.9.4-linux-amd64.tar.gz",
-				"browser_download_url": "https://github.com/SagerNet/sing-box/releases/download/v1.9.4/sing-box-1.9.4-linux-amd64.tar.gz",
-			},
-		},
+	// 假的旧内核 (shell 脚本, 冒充 sing-box version 输出) 与假的新内核包
+	tmpDir := t.TempDir()
+	oldBin := filepath.Join(tmpDir, "sing-box")
+	oldScript := "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo \"sing-box version 1.9.3\"; fi\n"
+	if err := os.WriteFile(oldBin, []byte(oldScript), 0755); err != nil {
+		t.Fatalf("write fake old binary: %v", err)
 	}
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(mockRelease)
+	newScript := "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo \"sing-box version 1.9.4\"; fi\n"
+	var tarBuf bytes.Buffer
+	gz := gzip.NewWriter(&tarBuf)
+	tw := tar.NewWriter(gz)
+	if err := tw.WriteHeader(&tar.Header{Name: "sing-box-1.9.4-linux-amd64/sing-box", Mode: 0755, Size: int64(len(newScript))}); err != nil {
+		t.Fatalf("tar header: %v", err)
+	}
+	if _, err := tw.Write([]byte(newScript)); err != nil {
+		t.Fatalf("tar write: %v", err)
+	}
+	tw.Close()
+	gz.Close()
+	tarBytes := tarBuf.Bytes()
+
+	var ts *httptest.Server
+	ts = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download/sing-box-1.9.4-linux-amd64.tar.gz" {
+			w.Header().Set("Content-Type", "application/gzip")
+			w.Write(tarBytes)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"tag_name": "v1.9.4",
+			"assets": []map[string]interface{}{
+				{
+					"name":                 "sing-box-1.9.4-linux-amd64.tar.gz",
+					"browser_download_url": ts.URL + "/download/sing-box-1.9.4-linux-amd64.tar.gz",
+				},
+			},
+		})
 	}))
 	defer ts.Close()
 
 	srv := NewServer(model.SystemSettings{HttpPort: 9099})
-	srv.updater.BaseURL = ts.URL
+	srv.updater.BaseURL = ts.URL + "/releases/latest"
+	srv.SetSupervisor(core.NewSupervisor(oldBin, filepath.Join(tmpDir, "config.json")))
 
-	// 1. GET /api/core/check
+	// 1. GET /api/core/check: 应报出本机实测的当前版本 v1.9.3 与最新版 v1.9.4
 	reqCheck := httptest.NewRequest("GET", "/api/core/check?core=sing-box&proxy=https://ghproxy.net/", nil)
 	wCheck := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(wCheck, reqCheck)
@@ -95,18 +127,50 @@ func TestCoreCheckAndUpgradeAPI(t *testing.T) {
 	if checkResp["latest_version"] != "v1.9.4" {
 		t.Errorf("expected latest version v1.9.4, got %v", checkResp["latest_version"])
 	}
+	if checkResp["current_version"] != "v1.9.3" {
+		t.Errorf("expected current version v1.9.3, got %v", checkResp["current_version"])
+	}
+	if checkResp["has_update"] != true {
+		t.Errorf("expected has_update true, got %v", checkResp["has_update"])
+	}
 
-	// 2. POST /api/core/upgrade
+	// 2. POST /api/core/upgrade (直连 mock 服务器, 不走 ghproxy): 应真的换掉二进制
 	body, _ := json.Marshal(map[string]string{
 		"core":  "sing-box",
-		"proxy": "https://ghproxy.net/",
+		"proxy": "",
 	})
 	reqUpgrade := httptest.NewRequest("POST", "/api/core/upgrade", bytes.NewReader(body))
 	wUpgrade := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(wUpgrade, reqUpgrade)
 
 	if wUpgrade.Code != http.StatusOK {
-		t.Fatalf("expected 200 on upgrade, got %d", wUpgrade.Code)
+		t.Fatalf("expected 200 on upgrade, got %d: %s", wUpgrade.Code, wUpgrade.Body.String())
+	}
+	var upgradeResp map[string]interface{}
+	if err := json.NewDecoder(wUpgrade.Body).Decode(&upgradeResp); err != nil {
+		t.Fatalf("decode upgrade failed: %v", err)
+	}
+	if upgradeResp["success"] != true || upgradeResp["current_version"] != "v1.9.4" {
+		t.Errorf("unexpected upgrade response: %+v", upgradeResp)
+	}
+	// 二进制文件本身已被替换为新版脚本
+	replaced, err := os.ReadFile(oldBin)
+	if err != nil {
+		t.Fatalf("read replaced binary: %v", err)
+	}
+	if !bytes.Contains(replaced, []byte("1.9.4")) {
+		t.Errorf("binary was not replaced with new version, content: %s", replaced)
+	}
+
+	// 3. 再升一次: 已是最新, 应直接返回 up_to_date 且不再下载
+	wUpgrade2 := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(wUpgrade2, httptest.NewRequest("POST", "/api/core/upgrade", bytes.NewReader(body)))
+	var upgradeResp2 map[string]interface{}
+	if err := json.NewDecoder(wUpgrade2.Body).Decode(&upgradeResp2); err != nil {
+		t.Fatalf("decode second upgrade failed: %v", err)
+	}
+	if upgradeResp2["status"] != "up_to_date" {
+		t.Errorf("expected up_to_date on second upgrade, got %+v", upgradeResp2)
 	}
 }
 

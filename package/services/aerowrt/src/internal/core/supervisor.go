@@ -2,6 +2,7 @@ package core
 
 import (
 	"aerowrt/internal/model"
+	"aerowrt/internal/updater"
 	"bufio"
 	"bytes"
 	"context"
@@ -332,6 +333,31 @@ func (s *Supervisor) Restart() error {
 	s.failCount = 0
 	s.mu.Unlock()
 	return s.Start()
+}
+
+// BinPath 返回当前使用的 sing-box 二进制路径
+func (s *Supervisor) BinPath() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.binPath
+}
+
+// Version 运行 `sing-box version` 并解析本机内核的实际版本号, 如 v1.14.8;
+// 二进制不存在或解析失败返回 ""。之前这里是写死的 v1.9.3, 界面永远显示旧版。
+func (s *Supervisor) Version() string {
+	s.mu.RLock()
+	binPath := s.binPath
+	s.mu.RUnlock()
+	if _, err := os.Stat(binPath); err != nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, binPath, "version").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	return updater.ParseSingboxVersion(string(out))
 }
 
 // checkConfig 用 `sing-box check` 校验配置; 二进制不存在时跳过 (由 Start 报错)

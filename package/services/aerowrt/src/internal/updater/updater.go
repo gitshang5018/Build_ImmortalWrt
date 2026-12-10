@@ -1,9 +1,17 @@
 package updater
 
 import (
+	"archive/tar"
+	"compress/gzip"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -92,13 +100,25 @@ func (u *Updater) FetchReleaseFromURL(apiURL, targetOS, targetArch, proxy string
 	}
 
 	// 匹配最适合当前系统的 asset (如 sing-box-*-linux-amd64.tar.gz)
+	// 优先选静态链接的 plain 包: -glibc 包在 OpenWrt (musl) 上跑不起来, -musl 包次之;
+	// 之前按 release 顺序取第一个, amd64/mipsle 都会先命中 -glibc 包, 下下来也跑不了
 	var matchedURL, matchedName string
+	bestScore := 99
 	for _, asset := range ghRelease.Assets {
 		lower := strings.ToLower(asset.Name)
-		if strings.Contains(lower, targetOS) && strings.Contains(lower, targetArch) {
+		if !strings.Contains(lower, targetOS) || !strings.Contains(lower, targetArch) {
+			continue
+		}
+		score := 2
+		if strings.HasSuffix(lower, "-"+targetArch+".tar.gz") {
+			score = 0
+		} else if strings.Contains(lower, "-musl") {
+			score = 1
+		}
+		if score < bestScore {
+			bestScore = score
 			matchedURL = asset.BrowserDownloadURL
 			matchedName = asset.Name
-			break
 		}
 	}
 
@@ -131,4 +151,111 @@ func (u *Updater) CheckLatestRelease(coreType, proxy string) (*ReleaseInfo, erro
 	}
 	osName, arch := DetectSystemArch()
 	return u.FetchReleaseFromURL(apiURL, osName, arch, proxy)
+}
+
+var singboxVersionRe = regexp.MustCompile(`(?i)sing-box version\s+v?([0-9]+\.[0-9]+\.[0-9]+)`)
+
+// ParseSingboxVersion 从 `sing-box version` 输出里提取版本号, 如 v1.14.8;
+// 输出首行形如 "sing-box version 1.14.8 (go1.25.5, linux/amd64, ...)", 解析失败返回 ""
+func ParseSingboxVersion(output string) string {
+	if m := singboxVersionRe.FindStringSubmatch(output); len(m) == 2 {
+		return "v" + m[1]
+	}
+	return ""
+}
+
+// NormalizeVersion 统一版本号写法, 方便比较 ("1.14.8" 与 "v1.14.8" 视为相同)
+func NormalizeVersion(v string) string {
+	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(v)), "v")
+}
+
+// DownloadReleaseBinary 下载 release 的 tar.gz, 解出其中的 sing-box 二进制到 workDir,
+// 并用 `sing-box version` 校验版本与 release.Version 一致, 返回解出的二进制路径。
+// 下载用 180s 超时: 默认 client 的 15s 不够在路由器上下 10MB+ 的包。
+func (u *Updater) DownloadReleaseBinary(release *ReleaseInfo, workDir string) (string, error) {
+	if release == nil || release.DownloadURL == "" {
+		return "", fmt.Errorf("no release download URL")
+	}
+	if err := os.MkdirAll(workDir, 0755); err != nil {
+		return "", fmt.Errorf("create work dir: %w", err)
+	}
+	tarPath := filepath.Join(workDir, "sing-box-upgrade.tar.gz")
+	client := &http.Client{Timeout: 180 * time.Second}
+	req, err := http.NewRequest("GET", release.DownloadURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "aerowrt-updater")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("download release failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("download returned HTTP %d", resp.StatusCode)
+	}
+	f, err := os.Create(tarPath)
+	if err != nil {
+		return "", err
+	}
+	if _, err := io.Copy(f, io.LimitReader(resp.Body, 64<<20)); err != nil {
+		f.Close()
+		return "", fmt.Errorf("download write failed: %w", err)
+	}
+	f.Close()
+
+	binPath, err := extractSingboxBinary(tarPath, workDir)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, binPath, "version").CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("downloaded binary failed version check: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	if got := ParseSingboxVersion(string(out)); NormalizeVersion(got) != NormalizeVersion(release.Version) {
+		return "", fmt.Errorf("downloaded binary version %q != release %q", got, release.Version)
+	}
+	return binPath, nil
+}
+
+// extractSingboxBinary 从 tar.gz 里解出名为 sing-box 的文件 (release 包里路径形如
+// sing-box-1.14.8-linux-amd64/sing-box), 写到 destDir/sing-box 并加可执行权限
+func extractSingboxBinary(tarPath, destDir string) (string, error) {
+	f, err := os.Open(tarPath)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return "", fmt.Errorf("not a valid tar.gz: %w", err)
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		if hdr.Typeflag != tar.TypeReg || filepath.Base(hdr.Name) != "sing-box" {
+			continue
+		}
+		outPath := filepath.Join(destDir, "sing-box")
+		out, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+		if err != nil {
+			return "", err
+		}
+		if _, err := io.Copy(out, tr); err != nil {
+			out.Close()
+			return "", err
+		}
+		out.Close()
+		return outPath, nil
+	}
+	return "", fmt.Errorf("sing-box binary not found in archive")
 }

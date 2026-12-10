@@ -12,6 +12,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -158,14 +160,27 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
+// currentCoreVersion 返回本机 sing-box 的实际版本 (跑 `sing-box version` 解析),
+// 未安装或测不出时返回 ""。之前这里写死 v1.9.3, 界面永远显示旧版。
+func (s *Server) currentCoreVersion() string {
+	if s.supervisor == nil {
+		return ""
+	}
+	return s.supervisor.Version()
+}
+
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	coreVersion := s.currentCoreVersion()
+	if coreVersion == "" {
+		coreVersion = "未安装"
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":                "running",
 		"core":                  "sing-box",
-		"core_version":          "v1.9.3",
+		"core_version":          coreVersion,
 		"active_node":           s.settings.ActiveNodeID,
 		"routing_mode":          s.settings.RoutingMode,
 		"strategy_mode":         s.settings.StrategyMode,
@@ -576,28 +591,48 @@ func (s *Server) handleCoreCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	proxy := r.URL.Query().Get("proxy")
 
+	current := s.currentCoreVersion()
 	release, err := s.updater.CheckLatestRelease(coreType, proxy)
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"current_version": "v1.9.3",
-			"latest_version":  "v1.9.3",
+			"current_version": current,
+			"latest_version":  "",
 			"has_update":      false,
 			"download_url":    updater.ApplyProxy("https://github.com/SagerNet/sing-box/releases/latest", proxy),
 			"proxy_used":      proxy,
-			"note":            "当前已是最新版本或可通过配置 GitHub 代理重试",
+			"note":            "检测最新版本失败: " + err.Error(),
 		})
 		return
 	}
 
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"current_version": "v1.9.3",
+		"current_version": current,
 		"latest_version":  release.Version,
-		"has_update":      release.Version != "v1.9.3",
+		"has_update":      current == "" || updater.NormalizeVersion(current) != updater.NormalizeVersion(release.Version),
 		"download_url":    release.DownloadURL,
 		"asset_name":      release.AssetName,
 		"proxy_used":      proxy,
 	})
+}
+
+// copyFile 跨文件系统复制文件 (路由器上 /tmp 是 tmpfs, /usr/bin 在闪存 overlay 上,
+// os.Rename 跨盘会报 EXDEV, 所以升级换二进制必须用复制 + 同目录原子替换)
+func copyFile(src, dst string, perm os.FileMode) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 func (s *Server) handleCoreUpgrade(w http.ResponseWriter, r *http.Request) {
@@ -610,17 +645,117 @@ func (s *Server) handleCoreUpgrade(w http.ResponseWriter, r *http.Request) {
 		Proxy string `json:"proxy"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
-
-	if s.supervisor != nil {
-		s.supervisor.AddLog("INFO", fmt.Sprintf("Kernel upgrade triggered with proxy: %s", req.Proxy))
+	if req.Core == "" {
+		req.Core = "sing-box"
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	fail := func(msg string) {
+		if s.supervisor != nil {
+			s.supervisor.AddLog("ERROR", msg)
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": msg,
+			"status":  "failed",
+		})
+	}
+	if s.supervisor == nil {
+		fail("内核管理器未初始化")
+		return
+	}
+
+	// 1. 查最新版; 已是最新就直接返回, 不用下载
+	oldVersion := s.currentCoreVersion()
+	release, err := s.updater.CheckLatestRelease(req.Core, req.Proxy)
+	if err != nil {
+		fail("检测最新版本失败: " + err.Error())
+		return
+	}
+	if oldVersion != "" && updater.NormalizeVersion(oldVersion) == updater.NormalizeVersion(release.Version) {
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":         true,
+			"message":         "已是最新版本 " + release.Version,
+			"status":          "up_to_date",
+			"current_version": release.Version,
+			"latest_version":  release.Version,
+		})
+		return
+	}
+
+	// 2. 下载并校验新二进制 (版本不对直接失败, 不动现有的)
+	s.supervisor.AddLog("INFO", fmt.Sprintf("开始升级内核 %s -> %s (下载: %s)", oldVersion, release.Version, release.AssetName))
+	workDir := "/tmp/aerowrt-upgrade"
+	newBin, err := s.updater.DownloadReleaseBinary(release, workDir)
+	if err != nil {
+		fail("下载/校验新内核失败: " + err.Error())
+		return
+	}
+	defer os.RemoveAll(workDir)
+
+	// 3. 停核心, 备份旧二进制, 同目录复制替换 (跨盘不能 Rename)
+	binPath := s.supervisor.BinPath()
+	bakPath := binPath + ".bak"
+	wasRunning := s.supervisor.IsRunning()
+	s.supervisor.Stop()
+	if _, err := os.Stat(binPath); err == nil {
+		if err := copyFile(binPath, bakPath, 0755); err != nil {
+			if wasRunning {
+				_ = s.supervisor.Start()
+			}
+			fail("备份旧内核失败: " + err.Error())
+			return
+		}
+	}
+	tmpPath := binPath + ".new"
+	if err := copyFile(newBin, tmpPath, 0755); err != nil {
+		if wasRunning {
+			_ = s.supervisor.Start()
+		}
+		fail("写入新内核失败: " + err.Error())
+		return
+	}
+	if err := os.Rename(tmpPath, binPath); err != nil {
+		_ = os.Remove(tmpPath)
+		if wasRunning {
+			_ = s.supervisor.Start()
+		}
+		fail("替换内核失败: " + err.Error())
+		return
+	}
+	_ = os.Chmod(binPath, 0755)
+
+	// 4. 校验换上去的版本; 不对就回滚旧二进制并重启
+	newVersion := s.supervisor.Version()
+	if newVersion == "" || updater.NormalizeVersion(newVersion) != updater.NormalizeVersion(release.Version) {
+		_ = os.Remove(binPath)
+		if _, err := os.Stat(bakPath); err == nil {
+			_ = copyFile(bakPath, binPath, 0755)
+		}
+		if wasRunning {
+			_ = s.supervisor.Start()
+		}
+		fail(fmt.Sprintf("新内核版本校验失败 (期望 %s, 实际 %s), 已回滚旧内核", release.Version, newVersion))
+		return
+	}
+	_ = os.Remove(bakPath)
+
+	// 5. 之前在跑就拉起来
+	if wasRunning {
+		if err := s.supervisor.Start(); err != nil {
+			fail(fmt.Sprintf("内核已升级到 %s, 但核心启动失败: %v", newVersion, err))
+			return
+		}
+	}
+	s.supervisor.AddLog("SUCCESS", fmt.Sprintf("内核已升级 %s -> %s", oldVersion, newVersion))
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success": true,
-		"message": "内核升级指令已接收并开始拉取（已应用 GitHub 代理）",
-		"proxy":   req.Proxy,
-		"status":  "upgraded",
+		"success":         true,
+		"message":         fmt.Sprintf("内核已升级到 %s", newVersion),
+		"status":          "upgraded",
+		"old_version":     oldVersion,
+		"current_version": newVersion,
+		"latest_version":  release.Version,
 	})
 }
 
