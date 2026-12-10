@@ -40,6 +40,24 @@ start_service() {
 		/etc/init.d/firewall reload >/dev/null 2>&1 || true
 	fi
 
+	# TUN 网卡必须放进防火墙区域并允许 LAN 转发, 否则 fw4 默认拒绝 lan->tun0, 开启后全部断网
+	if ! uci -q get firewall.aerowrt_zone >/dev/null; then
+		uci -q batch <<-EOF
+			set firewall.aerowrt_zone=zone
+			set firewall.aerowrt_zone.name='aerowrt'
+			add_list firewall.aerowrt_zone.device='tun0'
+			set firewall.aerowrt_zone.input='ACCEPT'
+			set firewall.aerowrt_zone.output='ACCEPT'
+			set firewall.aerowrt_zone.forward='ACCEPT'
+			set firewall.aerowrt_zone.mtu_fix='1'
+			set firewall.aerowrt_fwd=forwarding
+			set firewall.aerowrt_fwd.src='lan'
+			set firewall.aerowrt_fwd.dest='aerowrt'
+			commit firewall
+		EOF
+		/etc/init.d/firewall reload >/dev/null 2>&1 || true
+	fi
+
 	# 确保系统启用宽松反向路径过滤 (Loose rp_filter = 2)，防止 Sing-box TUN 路由导致 WAN 入站流量被内核丢弃
 	sysctl -w net.ipv4.conf.all.rp_filter=2 >/dev/null 2>&1 || true
 	sysctl -w net.ipv4.conf.default.rp_filter=2 >/dev/null 2>&1 || true

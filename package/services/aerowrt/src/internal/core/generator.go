@@ -218,30 +218,12 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 	}
 
 	// 标签唯一性处理，避免因重复标签导致 sing-box 解析失败; 保留字也要避开
-	usedTags := map[string]int{"direct": 1, "proxy": 1, "auto-best": 1}
+	usedTags := reservedTags()
 	// 剔除参数不合法的节点 (如 Reality 公钥错误), 单个坏节点不能拖垮整个核心
-	processedNodes := make([]model.Node, 0, len(nodes))
-	for _, n := range nodes {
-		if err := sanitizeNode(&n); err != nil {
-			log.Printf("[WARN] 跳过节点 %q: %v", n.Tag, err)
-			continue
-		}
-		processedNodes = append(processedNodes, n)
-	}
-	nodeTagMap := make(map[string]string)
-
+	processedNodes := validNodes(nodes, true)
+	nodeTagMap := assignNodeTags(processedNodes, usedTags)
 	for i := range processedNodes {
-		tag := strings.TrimSpace(processedNodes[i].Tag)
-		if tag == "" {
-			tag = fmt.Sprintf("node-%d", i+1)
-		}
-		if count, exists := usedTags[tag]; exists {
-			usedTags[tag] = count + 1
-			tag = fmt.Sprintf("%s-%d", tag, count+1)
-		}
-		usedTags[tag] = 1
-		processedNodes[i].Tag = tag
-		nodeTagMap[processedNodes[i].ID] = tag
+		processedNodes[i].Tag = nodeTagMap[processedNodes[i].ID]
 	}
 
 	for _, n := range processedNodes {
@@ -595,7 +577,8 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool) map
 		}
 		return map[string]interface{}{
 			"servers": []map[string]interface{}{
-				{"type": "udp", "tag": dnsMosTag, "server": "127.0.0.1", "server_port": port},
+				// auto_detect_interface 会把出站绑到 WAN 网卡, 绑定后 127.0.0.1 不可达, 必须显式绑 lo
+				{"type": "udp", "tag": dnsMosTag, "server": "127.0.0.1", "server_port": port, "bind_interface": "lo"},
 				direct,
 			},
 			"final":    dnsMosTag,
@@ -686,4 +669,44 @@ func sanitizeNode(n *model.Node) error {
 		n.ShortID = sid
 	}
 	return nil
+}
+
+func reservedTags() map[string]int {
+	return map[string]int{"direct": 1, "proxy": 1, "auto-best": 1}
+}
+
+func validNodes(nodes []model.Node, logSkip bool) []model.Node {
+	out := make([]model.Node, 0, len(nodes))
+	for _, n := range nodes {
+		if err := sanitizeNode(&n); err != nil {
+			if logSkip {
+				log.Printf("[WARN] 跳过节点 %q: %v", n.Tag, err)
+			}
+			continue
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+func assignNodeTags(nodes []model.Node, used map[string]int) map[string]string {
+	m := make(map[string]string, len(nodes))
+	for i, n := range nodes {
+		tag := strings.TrimSpace(n.Tag)
+		if tag == "" {
+			tag = fmt.Sprintf("node-%d", i+1)
+		}
+		if count, exists := used[tag]; exists {
+			used[tag] = count + 1
+			tag = fmt.Sprintf("%s-%d", tag, count+1)
+		}
+		used[tag] = 1
+		m[n.ID] = tag
+	}
+	return m
+}
+
+// NodeTags 返回节点 ID 到 sing-box 出站标签的映射 (与生成的配置完全一致), 供测速通过 Clash API 定位节点
+func NodeTags(nodes []model.Node) map[string]string {
+	return assignNodeTags(validNodes(nodes, false), reservedTags())
 }

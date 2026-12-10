@@ -1,6 +1,7 @@
 package pinger
 
 import (
+	"aerowrt/internal/model"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -9,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"aerowrt/internal/model"
 )
 
 type Pinger struct {
@@ -103,12 +103,19 @@ func (p *Pinger) pingViaClashWithURL(tag string, testURL string) (int64, error) 
 		if err := json.NewDecoder(resp.Body).Decode(&data); err == nil && data.Delay > 0 {
 			return data.Delay, nil
 		}
+	} else if resp.StatusCode == http.StatusGatewayTimeout || resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode == http.StatusServiceUnavailable {
+		// 内核已找到该节点但真实请求超时/失败: 这是确定结果, 不再退回 TCP 掩盖问题
+		return -1, nil
 	}
 
-	return -1, nil
+	return -1, fmt.Errorf("clash api status %d", resp.StatusCode)
 }
 
 func (p *Pinger) tcpPing(node model.Node) int64 {
+	// Hysteria2/TUIC 基于 UDP (QUIC), TCP 握手必然失败, 只能靠内核 URL-Test
+	if node.Protocol == model.ProtocolHysteria2 {
+		return -1
+	}
 	target := fmt.Sprintf("%s:%d", node.Server, node.Port)
 	start := time.Now()
 	conn, err := net.DialTimeout("tcp", target, p.Timeout)

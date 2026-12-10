@@ -1,19 +1,20 @@
 package server
 
 import (
-	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
-	"strings"
-	"sync"
-	"time"
 	"aerowrt/internal/core"
 	"aerowrt/internal/model"
 	"aerowrt/internal/parser"
 	"aerowrt/internal/pinger"
 	"aerowrt/internal/storage"
 	"aerowrt/internal/updater"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
 )
 
 type Server struct {
@@ -215,29 +216,55 @@ func (s *Server) handlePing(w http.ResponseWriter, r *http.Request) {
 		s.mu.RLock()
 		_ = s.supervisor.ApplyConfigWithGroups(s.settings, s.nodes, s.groups)
 		s.mu.RUnlock()
-		time.Sleep(500 * time.Millisecond) // 等待 Sing-box 内核及 Clash API (9090) 就绪
+		// 等待 Sing-box 内核及 Clash API (9090) 就绪, 最多 6 秒
+		for i := 0; i < 30; i++ {
+			if c, err := net.DialTimeout("tcp", "127.0.0.1:9090", 200*time.Millisecond); err == nil {
+				c.Close()
+				break
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
 	}
 
 	results := make(map[string]int64)
 	var urlTestCount int
 	var tcpCount int
 
+	// 测速必须使用生成配置里的真实出站标签 (去空格/去重/剔除坏节点后), 否则 Clash API 找不到节点
+	s.mu.RLock()
+	tags := core.NodeTags(s.nodes)
+	s.mu.RUnlock()
+
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 8)
 	for _, n := range targetNodes {
-		var delay int64
-		var mode string
-		if req.TestURL != "" && req.ID != "" {
-			// 单节点 + 自定义测速 URL：临时使用指定 URL，不污染 Pinger 全局 TestURL
-			delay, mode = s.pinger.PingNodeWithURL(n, req.TestURL)
-		} else {
-			delay, mode = s.pinger.PingNodeWithDetail(n)
+		if t, ok := tags[n.ID]; ok {
+			n.Tag = t
 		}
-		results[n.ID] = delay
-		if mode == "URL-Test" {
-			urlTestCount++
-		} else {
-			tcpCount++
-		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(n model.Node) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			var delay int64
+			var mode string
+			if req.TestURL != "" && req.ID != "" {
+				delay, mode = s.pinger.PingNodeWithURL(n, req.TestURL)
+			} else {
+				delay, mode = s.pinger.PingNodeWithDetail(n)
+			}
+			mu.Lock()
+			results[n.ID] = delay
+			if mode == "URL-Test" {
+				urlTestCount++
+			} else {
+				tcpCount++
+			}
+			mu.Unlock()
+		}(n)
 	}
+	wg.Wait()
 
 	s.mu.Lock()
 	for i := range s.nodes {
@@ -1011,9 +1038,9 @@ func (s *Server) handleDeleteSubscription(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var req struct {
-		ID         string `json:"id"`
-		URL        string `json:"url"`
-		AlsoDeleteNodes bool `json:"also_delete_nodes"`
+		ID              string `json:"id"`
+		URL             string `json:"url"`
+		AlsoDeleteNodes bool   `json:"also_delete_nodes"`
 	}
 	if r.Body != nil {
 		_ = json.NewDecoder(r.Body).Decode(&req)
@@ -1060,11 +1087,11 @@ func (s *Server) handleDeleteSubscription(w http.ResponseWriter, r *http.Request
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":        true,
-		"removed_id":     removedSub.ID,
-		"removed_url":    removedSub.URL,
-		"deleted_nodes":  deletedNodeCount,
-		"note":           "仅删除订阅记录；该订阅历史导入的节点未级联清理（如需清理请使用节点管理页删除）",
+		"success":       true,
+		"removed_id":    removedSub.ID,
+		"removed_url":   removedSub.URL,
+		"deleted_nodes": deletedNodeCount,
+		"note":          "仅删除订阅记录；该订阅历史导入的节点未级联清理（如需清理请使用节点管理页删除）",
 	})
 }
 
@@ -1139,7 +1166,6 @@ func (s *Server) autoUpdateSubscriptions() {
 		}
 	}
 }
-
 
 // GetGroups 返回自定义出站分组的副本
 func (s *Server) GetGroups() []model.OutboundGroup {
