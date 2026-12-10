@@ -1,0 +1,76 @@
+# MosDNS v5 配置: 配合 AeroWrt 使用 (dnsmasq -> MosDNS -> 国内直连 / 国外经 AeroWrt socks5 代理)
+# 启用: cp /etc/aerowrt/mosdns.yaml /etc/mosdns/config_custom.yaml, 在 MosDNS 中选"自定义配置"并重启;
+#       dnsmasq 上游设为 127.0.0.1#5335。
+# 分流列表由 AeroWrt 每 7 天自动更新到 /etc/aerowrt/rules/
+log:
+  level: warn
+
+plugins:
+  - tag: direct_domain
+    type: domain_set
+    args:
+      files: ["/etc/aerowrt/rules/direct-list.txt"]
+
+  - tag: cn_ip
+    type: ip_set
+    args:
+      files: ["/etc/aerowrt/rules/cn-ip.txt"]
+
+  - tag: cache
+    type: cache
+    args:
+      size: 4096
+      lazy_cache_ttl: 86400
+
+  # 国内上游: 直连
+  - tag: forward_cn
+    type: forward
+    args:
+      concurrent: 2
+      upstreams:
+        - addr: "udp://223.5.5.5"
+        - addr: "udp://119.29.29.29"
+
+  # 国外上游: 经 AeroWrt socks5 (127.0.0.1:1080) 走代理, socks5 只支持 TCP/DoT/DoH
+  - tag: forward_remote
+    type: forward
+    args:
+      concurrent: 2
+      upstreams:
+        - addr: "https://1.1.1.1/dns-query"
+          socks5: "127.0.0.1:1080"
+        - addr: "https://8.8.8.8/dns-query"
+          socks5: "127.0.0.1:1080"
+
+  # 未命中列表的域名: 先问国外, 结果不是国内 IP 就采用; 是国内 IP 则改问国内拿就近解析
+  - tag: remote_then_check
+    type: sequence
+    args:
+      - exec: $forward_remote
+      - matches: "resp_ip $cn_ip"
+        exec: $forward_cn
+
+  - tag: main
+    type: sequence
+    args:
+      - exec: $cache
+      - matches: has_resp
+        exec: accept
+      - matches: "qtype 65"
+        exec: reject 0
+      - matches: "qname $direct_domain"
+        exec: $forward_cn
+      - matches: "!has_resp"
+        exec: $remote_then_check
+
+  - tag: udp_server
+    type: udp_server
+    args:
+      entry: main
+      listen: "127.0.0.1:5335"
+
+  - tag: tcp_server
+    type: tcp_server
+    args:
+      entry: main
+      listen: "127.0.0.1:5335"

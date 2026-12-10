@@ -144,6 +144,13 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				},
 			},
 			{
+				// 给 MosDNS 用的 socks5 入口: MosDNS 国外上游 (DoH/DoT/TCP) 经此走代理, 强制走 proxy 不受分流影响
+				"type":        "socks",
+				"tag":         mosdnsInTag,
+				"listen":      "127.0.0.1",
+				"listen_port": MosDNSSocksPort,
+			},
+			{
 				"type":        "mixed",
 				"tag":         "mixed-in",
 				"listen":      "127.0.0.1",
@@ -442,6 +449,11 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 	return outbounds
 }
 
+const mosdnsInTag = "mosdns-in"
+
+// MosDNSSocksPort 为提供给 MosDNS 国外上游使用的本地 socks5 端口
+var MosDNSSocksPort = 1080
+
 // tunAddr 为 TUN 网卡地址; 路由器本机进程 (如 MosDNS) 发出、被 auto_route 送进 TUN 的包以它为源地址
 const tunAddr = "172.19.0.1/30"
 
@@ -471,6 +483,7 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	rules := []map[string]interface{}{
 		{"action": "sniff"},
 		hijack,
+		{"inbound": []string{mosdnsInTag}, "outbound": finalOutbound(settings)},
 		{"ip_is_private": true, "outbound": "direct"},
 		{"source_port": srcPorts, "outbound": "direct"},
 	}

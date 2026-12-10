@@ -59,6 +59,9 @@ define Package/aerowrt/install
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_CONF) ./files/aerowrt.config $(1)/etc/config/aerowrt
 
+	$(INSTALL_DIR) $(1)/etc/aerowrt
+	$(INSTALL_DATA) ./files/mosdns/aerowrt.yaml $(1)/etc/aerowrt/mosdns.yaml
+
 	$(INSTALL_DIR) $(1)/www/aerowrt
 	$(INSTALL_DATA) ./src/web/dist/* $(1)/www/aerowrt/
 

@@ -7,20 +7,32 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
 // 规则集镜像: jsDelivr 在国内可直连, 放在 GitHub raw 之前
 var ruleSetSources = map[string][]string{
-	"geoip-cn": {
+	"geoip-cn.srs": {
 		"https://testingcf.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
 		"https://fastly.jsdelivr.net/gh/SagerNet/sing-geoip@rule-set/geoip-cn.srs",
 		"https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs",
 	},
-	"geosite-cn": {
+	"geosite-cn.srs": {
 		"https://testingcf.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
 		"https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs",
 		"https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs",
+	},
+	// 供 MosDNS 分流使用的纯文本列表 (domain_set / ip_set 格式)
+	"direct-list.txt": {
+		"https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/direct-list.txt",
+		"https://fastly.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/direct-list.txt",
+		"https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/direct-list.txt",
+	},
+	"cn-ip.txt": {
+		"https://testingcf.jsdelivr.net/gh/Loyalsoldier/geoip@release/text/cn.txt",
+		"https://fastly.jsdelivr.net/gh/Loyalsoldier/geoip@release/text/cn.txt",
+		"https://raw.githubusercontent.com/Loyalsoldier/geoip/release/text/cn.txt",
 	},
 }
 
@@ -36,7 +48,7 @@ func (u *Updater) EnsureRuleSets(dir, proxy string) (bool, error) {
 	changed := false
 	var lastErr error
 	for name, urls := range ruleSetSources {
-		dst := filepath.Join(dir, name+".srs")
+		dst := filepath.Join(dir, name)
 		if st, err := os.Stat(dst); err == nil && st.Size() > 0 && time.Since(st.ModTime()) < RuleSetMaxAge {
 			continue
 		}
@@ -76,7 +88,8 @@ func (u *Updater) downloadRuleSet(url, dst string) error {
 	if err != nil {
 		return err
 	}
-	if len(data) < 1024 || !bytes.HasPrefix(data, []byte("SRS")) {
+	isSRS := strings.HasSuffix(dst, ".srs")
+	if len(data) < 1024 || (isSRS && !bytes.HasPrefix(data, []byte("SRS"))) || (!isSRS && !bytes.Contains(data, []byte("\n"))) {
 		return fmt.Errorf("invalid rule-set file (%d bytes)", len(data))
 	}
 	tmp := dst + ".tmp"

@@ -94,6 +94,8 @@ jobs:
             chmod 755 "$WORK_DIR/data/etc/init.d/aerowrt"
 
             cp "$SRC_DIR/files/aerowrt.config" "$WORK_DIR/data/etc/config/aerowrt"
+            mkdir -p "$WORK_DIR/data/etc/aerowrt"
+            cp "$SRC_DIR/files/mosdns/aerowrt.yaml" "$WORK_DIR/data/etc/aerowrt/mosdns.yaml"
 
             # 组装 LuCI 服务菜单、ACL 权限与 JS 视图 (不再安装 Lua controller/cbi, 避免与 menu.d 重复注册且依赖 luci-compat)
             mkdir -p "$WORK_DIR/data/usr/share/luci/menu.d"
