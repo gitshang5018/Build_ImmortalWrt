@@ -18,7 +18,7 @@ set_sysctl() {
     echo "${key} = ${value}" >> /etc/sysctl.conf
 }
 
-set_sysctl net.core.default_qdisc fq
+set_sysctl net.core.default_qdisc fq_codel
 set_sysctl net.ipv4.tcp_congestion_control bbr
 set_sysctl net.ipv4.tcp_fastopen 3
 

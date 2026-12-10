@@ -146,7 +146,7 @@ MEMINFO_FILE="$TMP_DIR/proc7/meminfo" SYSCTL_CONF="$TMP_DIR/etc7/sysctl.conf" TA
 
 grep -q "set nss_freq.settings.level=high" "$UCI_OUT" || { echo "FAIL: 存在 nss_freq 时应设为 high"; exit 1; }
 [ "$(cat "$TMP_DIR/ecm_debug/accel_delay_pkts")" = "1" ] || { echo "FAIL: accel_delay_pkts 未被收敛为 1"; exit 1; }
-grep -q "vm.swappiness = 60" "$TMP_DIR/etc7/sysctl.conf" || { echo "FAIL: swappiness 应设为 60"; exit 1; }
+grep -q "vm.swappiness = 100" "$TMP_DIR/etc7/sysctl.conf" || { echo "FAIL: swappiness 应设为 100"; exit 1; }
 
 echo "=== 测试 8: custom_task 每次开机设置 performance 调速器 (无 cpufreq 时安全跳过) ==="
 sed -n '/cat <<'"'"'EOF'"'"' >"\$sh_dir\/custom_task"/,/^EOF$/p' wrt_core/modules/system.sh | sed '1d;$d' > "$TMP_DIR/custom_task"

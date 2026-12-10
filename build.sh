@@ -467,10 +467,17 @@ log_info "使用多核编译: -j$(($(nproc) + 1))"
 if make -j$(($(nproc) + 1)); then
     log_success "固件编译成功！"
 else
-    log_warn "多核编译失败，尝试单核详细输出模式..."
-    if ! make -j1 V=s; then
-        dump_build_failure_logs
-        exit 1
+    # 并行编译偶发失败多为依赖竞态, 先多核重试一次; 仍失败才用 -j1 V=s 定位,
+    # 避免剩余所有包单线程编译拖到 Actions 6 小时超时
+    log_warn "多核编译失败，先多核重试一次..."
+    if make -j$(nproc); then
+        log_success "重试编译成功！"
+    else
+        log_warn "重试仍失败，切换单核详细输出模式定位错误..."
+        if ! make -j1 V=s; then
+            dump_build_failure_logs
+            exit 1
+        fi
     fi
 fi
 group_end

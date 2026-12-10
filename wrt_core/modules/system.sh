@@ -259,8 +259,9 @@ set_cpu_governor() {
 boot() {
     set_cpu_governor
 
+    # 移除旧版每日 drop_caches 定时任务: 清空页缓存/dentry 只会导致缓存重新预热, 对性能无益
     sed -i '/drop_caches/d' /etc/crontabs/root
-    echo "15 3 * * * sync && echo 3 > /proc/sys/vm/drop_caches" >>/etc/crontabs/root
+
 
     sed -i '/wireguard_watchdog/d' /etc/crontabs/root
 
@@ -588,9 +589,46 @@ fix_shadowsocksr_libev_gcc15() {
 }
 
 fix_rust_compile_error() {
-    if [ -f "$BUILD_DIR/feeds/packages/lang/rust/Makefile" ]; then
+    # 默认保留上游 download-ci-llvm=true (下载预编译 LLVM), 避免从源码编译整套 LLVM (1~2 小时 + 大量磁盘)。
+    # 仅当 CI 版 LLVM 下载/链接失败时, 设置环境变量 RUST_BUILD_LLVM=1 回退到源码编译。
+    if [[ "${RUST_BUILD_LLVM:-0}" == "1" ]] && [ -f "$BUILD_DIR/feeds/packages/lang/rust/Makefile" ]; then
+        log_warn "RUST_BUILD_LLVM=1: Rust 将从源码编译 LLVM, 编译时间会显著增加。"
         sed -i 's/download-ci-llvm=true/download-ci-llvm=false/g' "$BUILD_DIR/feeds/packages/lang/rust/Makefile"
     fi
+}
+
+inject_gomem_procd_env() {
+    # procd 直接托管的 Go 服务不继承 init 脚本 shell 的环境变量, 必须经 procd_set_param env 传入。
+    # rc.common 已 source /etc/gomem.conf, 这里把变量写进各服务的 procd env (亚瑟 512MB 上 OOM 主要来源)。
+    local f
+    local gomem_env='GOMEMLIMIT="$GOMEMLIMIT" GOGC="$GOGC"'
+    while IFS= read -r f; do
+        grep -q 'USE_PROCD=1' "$f" || continue
+        grep -q 'GOMEMLIMIT' "$f" && continue
+        if grep -qE '^[[:space:]]*procd_set_param env ' "$f"; then
+            sed -i -E "0,/^([[:space:]]*procd_set_param env .*)$/s//\\1 ${gomem_env}/" "$f"
+        elif grep -qE '^[[:space:]]*procd_set_param command' "$f"; then
+            sed -i -E "0,/^([[:space:]]*)(procd_set_param command.*)$/s//\\1\\2\\n\\1procd_set_param env ${gomem_env}/" "$f"
+        else
+            continue
+        fi
+        log_info "已为 procd 服务注入 GOMEMLIMIT: ${f#$BUILD_DIR/}"
+    done < <(find "$BUILD_DIR/package" "$BUILD_DIR/feeds" -type f \( \
+        -path '*/init.d/mosdns' -o -name 'mosdns.init' -o \
+        -path '*/init.d/lucky' -o -name 'lucky.init' -o \
+        -path '*/init.d/sing-box' -o -name 'sing-box.init' -o \
+        -path '*/init.d/xray' -o -name 'xray.init' -o \
+        -path '*/init.d/adguardhome' -o -name 'adguardhome.init' \) 2>/dev/null)
+}
+
+export_gomem_for_services() {
+    # /etc/environment 与 /etc/profile 不会被 procd 启动的服务读取。
+    # 在 rc.common 开头导出 GOMEMLIMIT/GOGC, 让 init 脚本 shell 拉起的 Go 进程
+    # (PassWall/SSR-Plus/OpenClash 启动的 xray、sing-box、mihomo 等) 继承内存上限。
+    local rc_common="$BUILD_DIR/package/base-files/files/etc/rc.common"
+    [ -f "$rc_common" ] || return 0
+    grep -q "gomem.conf" "$rc_common" && return 0
+    sed -i '1a [ -f /etc/gomem.conf ] && . /etc/gomem.conf && export GOMEMLIMIT GOGC' "$rc_common"
 }
 
 fix_easytier_lua() {

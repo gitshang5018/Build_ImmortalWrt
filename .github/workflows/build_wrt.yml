@@ -32,6 +32,15 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
+      - name: 释放磁盘空间
+        run: |
+          echo "::group::删除 Runner 预装但编译用不到的大型工具链"
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
+          echo "::endgroup::"
+
       - name: 编译环境准备
         run: |
           echo "::group::正在初始化编译环境"
@@ -69,6 +78,26 @@ jobs:
           key: ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}-${{ env.BUILD_DATE }}
           restore-keys: |
             ${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('**/repo_flag') }}-
+
+      - name: 缓存工具链与 host 工具
+        uses: actions/cache@v5.0.2
+        with:
+          path: |
+            ./action_build/staging_dir/host
+            ./action_build/staging_dir/hostpkg
+            ./action_build/staging_dir/toolchain-*
+            ./action_build/build_dir/host
+            ./action_build/build_dir/toolchain-*
+          key: toolchain-${{ matrix.os }}-${{ inputs.model }}-${{ hashFiles('action_build/toolchain/**', 'action_build/tools/**', 'action_build/include/toolchain-build.mk') }}
+
+      - name: 刷新工具链时间戳
+        run: |
+          # 缓存恢复后源码树是新 clone 的, mtime 更新会让 make 误判工具链过期而重编; touch stamp 让其直接复用
+          if [ -d ./action_build/staging_dir ]; then
+            find ./action_build/staging_dir ./action_build/build_dir -maxdepth 3 -type d -name stamp -exec touch {} + 2>/dev/null || true
+            find ./action_build/staging_dir ./action_build/build_dir -path '*/stamp/*' -exec touch {} + 2>/dev/null || true
+            find ./action_build/build_dir/host ./action_build/build_dir/toolchain-* -maxdepth 2 -name '.built' -exec touch {} + 2>/dev/null || true
+          fi
 
       - name: 硬件与环境信息 (编译前)
         run: |

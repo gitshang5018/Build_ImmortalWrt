@@ -86,6 +86,7 @@ main() {
     fix_trojan_plus
     fix_rust_compile_error
     fix_shadowsocksr_libev_gcc15
+    export_gomem_for_services
     update_smartdns
     update_openclash
     update_diskman
@@ -133,6 +134,7 @@ main() {
     fix_pbr_ip_forward
     fix_ath11k_nss_timer_api
     add_ath11k_csa_group_keys_fix
+    inject_gomem_procd_env
     if [ -d "$BASE_PATH/../package" ]; then
         log_info "正在同步本地自定义软件包 (aerowrt 等) 至构建树: $BUILD_DIR/package"
         mkdir -p "$BUILD_DIR/package"

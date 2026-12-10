@@ -41,3 +41,6 @@ android_app/local.properties
 
 # 本地 AI 助手工作目录
 .workbuddy-ai/
+
+# Visual Studio 本地缓存
+.vs/

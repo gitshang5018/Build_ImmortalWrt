@@ -117,6 +117,13 @@ else
     go_gc=50
 fi
 
+# 是否为硬件转发卸载机型 (IPQ60xx NSS/ECM 或 MT7621 HNAT)
+hw_offload=0
+if [ -f "$TARGET_ETC/init.d/qca-nss-ecm" ] || ls /lib/modules/*/ecm.ko >/dev/null 2>&1 || \
+   grep -qi "mt7621" "$CPUINFO_FILE" 2>/dev/null || grep -qi "mt7621\|ghl-r-001" "$BOARD_NAME_FILE" 2>/dev/null; then
+    hw_offload=1
+fi
+
 # 应用自适应 Conntrack 与内存策略
 set_sysctl "net.netfilter.nf_conntrack_max" "$conntrack_max"
 
@@ -151,19 +158,29 @@ set_sysctl "net.core.rmem_max" "8388608"
 set_sysctl "net.core.wmem_max" "8388608"
 
 # NSS 已接管 L3 硬件转发，bridge 层旁路 iptables 节省 CPU
-set_sysctl "net.bridge.bridge-nf-call-iptables" "0"
-set_sysctl "net.bridge.bridge-nf-call-ip6tables" "0"
+# 仅对有硬件卸载的机型旁路; x64 等纯软路由保留桥接防火墙/旁路由规则能力
+if [ "$hw_offload" -eq 1 ]; then
+    set_sysctl "net.bridge.bridge-nf-call-iptables" "0"
+    set_sysctl "net.bridge.bridge-nf-call-ip6tables" "0"
+fi
 
 # 启用 BBR 拥塞控制算法与 FQ 队列调度
 modprobe tcp_bbr 2>/dev/null
 modprobe sch_fq 2>/dev/null
-set_sysctl "net.core.default_qdisc" "fq"
+# 有硬件转发卸载 (NSS/HNAT) 的机型, 转发流量不经过 qdisc, 用 fq 服务本机代理流量;
+# 纯软转发机型 (IPQ40xx 等) 保留 OpenWrt 默认 fq_codel, 保持 AQM 防止 bufferbloat
+if [ "$hw_offload" -eq 1 ]; then
+    set_sysctl "net.core.default_qdisc" "fq"
+else
+    set_sysctl "net.core.default_qdisc" "fq_codel"
+fi
 set_sysctl "net.ipv4.tcp_congestion_control" "bbr"
 
 
 # ZRAM swappiness 调优（sysctl -p 之前写入，本次启动即生效）
 sed -i "/vm.swappiness/d" "$SYSCTL_CONF" 2>/dev/null
-echo "vm.swappiness = 60" >> "$SYSCTL_CONF"
+# zram 为内存内压缩交换, 换出代价远低于磁盘, 提高 swappiness 让其更早接手
+echo "vm.swappiness = 100" >> "$SYSCTL_CONF"
 
 if command -v sysctl >/dev/null 2>&1; then
     sysctl -p "$SYSCTL_CONF" >/dev/null 2>&1
@@ -212,6 +229,12 @@ touch "$env_file" 2>/dev/null
 sed -i '/GOMEMLIMIT/d; /GOGC/d' "$env_file" 2>/dev/null
 echo "GOMEMLIMIT=${go_memlimit}" >> "$env_file"
 echo "GOGC=${go_gc}" >> "$env_file"
+
+# 1b. 写入 /etc/gomem.conf, 由 /etc/rc.common 导出给 init 脚本拉起的服务
+cat <<EOF > "$TARGET_ETC/gomem.conf"
+GOMEMLIMIT=${go_memlimit}
+GOGC=${go_gc}
+EOF
 
 # 2. 写入 /etc/profile.d/gomem.sh (Shell 交互终端)
 mkdir -p "$TARGET_ETC/profile.d" 2>/dev/null
