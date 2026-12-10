@@ -67,7 +67,7 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		Host:        q.Get("host"),
 		Flow:        q.Get("flow"),
 		Fingerprint: q.Get("fp"),
-		Insecure:    isTrue(q.Get("allowInsecure")) || isTrue(q.Get("insecure")),
+		Insecure:    linkInsecure(q),
 		ALPN:        splitList(q.Get("alpn")),
 	}
 
@@ -239,4 +239,21 @@ func splitList(v string) []string {
 		}
 	}
 	return out
+}
+
+// linkInsecure 兼容各家客户端的"跳过证书校验"写法。
+// Hysteria2 的 pinSHA256 (证书指纹锁定) 在 sing-box 中没有等价字段, 按惯例退化为跳过校验,
+// 否则自签证书节点会报 "x509: certificate signed by unknown authority"。
+func linkInsecure(q url.Values) bool {
+	for _, k := range []string{"allowInsecure", "allow_insecure", "insecure", "skip-cert-verify", "skip_cert_verify", "allowinsecure"} {
+		if isTrue(q.Get(k)) {
+			return true
+		}
+	}
+	for _, k := range []string{"pinSHA256", "pinsha256", "pin-sha256"} {
+		if strings.TrimSpace(q.Get(k)) != "" {
+			return true
+		}
+	}
+	return false
 }

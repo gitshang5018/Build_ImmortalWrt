@@ -301,7 +301,9 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 		case model.ProtocolHysteria2:
 			ob["type"] = "hysteria2"
 			ob["password"] = n.Password
-			ob["tls"] = tlsBlock(n, sni)
+			t := tlsBlock(n, sni)
+			delete(t, "utls") // QUIC 不支持 uTLS 指纹
+			ob["tls"] = t
 			if n.Obfs != "" && n.ObfsPassword != "" {
 				ob["obfs"] = map[string]interface{}{"type": n.Obfs, "password": n.ObfsPassword}
 			}
