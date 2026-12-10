@@ -196,7 +196,15 @@ func transportBlock(n model.Node, sni string) map[string]interface{} {
 		if path == "" {
 			path = "/"
 		}
-		t := map[string]interface{}{"type": "ws", "path": path}
+		t := map[string]interface{}{"type": "ws"}
+		// v2rayN/Xray 习惯把 0-RTT 早期数据写进路径 (如 /ws?ed=2048), sing-box 不解析这种写法,
+		// 会把 "?ed=2048" 原样发给服务端导致路径不匹配 (HTTP 404), 这里拆成 sing-box 的专用字段。
+		path, ed, edHeader := splitEarlyData(path)
+		t["path"] = path
+		if ed > 0 {
+			t["max_early_data"] = ed
+			t["early_data_header_name"] = edHeader
+		}
 		if host != "" {
 			t["headers"] = map[string]string{"Host": host}
 		}
@@ -724,4 +732,34 @@ func assignNodeTags(nodes []model.Node, used map[string]int) map[string]string {
 // NodeTags 返回节点 ID 到 sing-box 出站标签的映射 (与生成的配置完全一致), 供测速通过 Clash API 定位节点
 func NodeTags(nodes []model.Node) map[string]string {
 	return assignNodeTags(validNodes(nodes, false), reservedTags())
+}
+
+// splitEarlyData 从 ws 路径中取出 ed (早期数据长度) / eh (头名) 参数, 返回剩余路径。
+func splitEarlyData(path string) (string, int, string) {
+	i := strings.Index(path, "?")
+	if i < 0 {
+		return path, 0, ""
+	}
+	q, err := url.ParseQuery(path[i+1:])
+	if err != nil {
+		return path, 0, ""
+	}
+	ed, _ := strconv.Atoi(q.Get("ed"))
+	if ed <= 0 {
+		return path, 0, ""
+	}
+	header := q.Get("eh")
+	if header == "" {
+		header = "Sec-WebSocket-Protocol"
+	}
+	q.Del("ed")
+	q.Del("eh")
+	rest := path[:i]
+	if enc := q.Encode(); enc != "" {
+		rest += "?" + enc
+	}
+	if rest == "" {
+		rest = "/"
+	}
+	return rest, ed, header
 }
