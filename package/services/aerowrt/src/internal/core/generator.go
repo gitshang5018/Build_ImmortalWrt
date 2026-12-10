@@ -125,10 +125,11 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"type":           "tun",
 				"tag":            "tun-in",
 				"interface_name": "tun0",
-				"address":        []string{tunAddr},
-				"mtu":            9000,
-				"auto_route":     true,
-				"strict_route":   false,
+				// 必须同时配 IPv6 地址, 否则 auto_route 只接管 IPv4, IPv6 流量绕过代理直连
+				"address":      []string{tunAddr, tunAddr6},
+				"mtu":          9000,
+				"auto_route":   true,
+				"strict_route": false,
 				// mixed 栈: TCP 走 system 栈, UDP 走 gvisor; 路由器上 CPU 与内存占用最低
 				"stack": "mixed",
 				"route_exclude_address": []string{
@@ -139,8 +140,10 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 					"100.64.0.0/10",
 					"169.254.0.0/16",
 					"224.0.0.0/4",
+					"::1/128",
 					"fc00::/7",
 					"fe80::/10",
+					"ff00::/8",
 				},
 			},
 			{
@@ -467,6 +470,9 @@ var MosDNSSocksPort = 1080
 // tunAddr 为 TUN 网卡地址; 路由器本机进程 (如 MosDNS) 发出、被 auto_route 送进 TUN 的包以它为源地址
 const tunAddr = "172.19.0.1/30"
 
+// tunAddr6 为 TUN 网卡 IPv6 地址 (ULA), 作用同 tunAddr
+const tunAddr6 = "fdfe:dcba:9876::1/126"
+
 func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool) []map[string]interface{} {
 	// 只按"源端口"放行路由器自身服务的回包 (LuCI/SSH/控制台被外网访问时)。
 	// 注意不能按目的端口放行 80/443: 那样所有网页流量都会直连, 代理形同虚设。
@@ -485,7 +491,7 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 			"mode": "and",
 			"rules": []map[string]interface{}{
 				{"protocol": "dns"},
-				{"source_ip_cidr": []string{tunAddr}, "invert": true},
+				{"source_ip_cidr": []string{tunAddr, tunAddr6}, "invert": true},
 			},
 			"action": "hijack-dns",
 		}
