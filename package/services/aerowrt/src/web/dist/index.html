@@ -287,6 +287,32 @@
                 </div>
               </div>
 
+              <div class="form-group">
+                <label class="form-label">AdGuard Home 上游端口 (其他设备上的 ADG 连这里)</label>
+                <input type="number" class="form-input" id="setting-adg-port" value="" placeholder="留空为关闭，建议 5353">
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">
+                  填 5353 后，AdGuard Home 的上游填 路由器IP:5353 (如 192.168.1.1:5353)；查询走当前 DNS 模式 (MosDNS/smart/自定义)。不要填 53，dnsmasq 已占用。仅局域网可达，WAN 默认被防火墙拦截。
+                </div>
+              </div>
+
+              <div class="form-group" style="grid-column: 1 / -1;">
+                <label class="form-label">可选 DNS 功能 (默认全关，与 MosDNS 共存)</label>
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+                  <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px;">
+                    <input type="checkbox" id="setting-dns-optimistic-cache" style="margin-top: 2px;">
+                    <span>乐观 DNS 缓存 <span class="text-muted">— 命中缓存立即返回、后台刷新；仅智能/自定义 DNS 模式生效，MosDNS 模式下由 MosDNS 自身缓存接管</span></span>
+                  </label>
+                  <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px;">
+                    <input type="checkbox" id="setting-fake-ip" style="margin-top: 2px;">
+                    <span>Fake-IP (仅 IPv4) <span class="text-muted">— 非国内域名返回 198.18.0.0/15 假 IP，路由层按 IP 段走代理；仅智能/自定义模式，与 MosDNS 真实 IP 分流互斥</span></span>
+                  </label>
+                  <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px;">
+                    <input type="checkbox" id="setting-adblock" style="margin-top: 2px;">
+                    <span>广告拦截 <span class="text-muted">— geosite-category-ads-all 规则集，DNS 层 + 路由层拦截；全部 DNS 模式生效，首次开启后自动下载规则集</span></span>
+                  </label>
+                </div>
+              </div>
+
               <div class="form-group" id="group-custom-dns" style="display:none; grid-column: 1 / -1;">
                 <label class="form-label">自定义上游 DNS 服务器 (每行一条)</label>
                 <textarea class="form-textarea" id="setting-custom-dns" rows="3" placeholder="支持格式：&#10;8.8.8.8                    (纯 IP，自动用 UDP/53)&#10;udp://8.8.4.4&#10;tls://1.1.1.1            (DoT)&#10;https://dns.google/dns-query (DoH)"></textarea>

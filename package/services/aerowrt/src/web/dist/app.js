@@ -840,6 +840,18 @@ async function loadSettings() {
     const mosdnsPort = document.getElementById('setting-mosdns-port');
     if (mosdnsPort && data.mosdns_port) mosdnsPort.value = data.mosdns_port;
 
+    const adgPort = document.getElementById('setting-adg-port');
+    if (adgPort) adgPort.value = data.adg_port ? String(data.adg_port) : '';
+
+    const optimisticCache = document.getElementById('setting-dns-optimistic-cache');
+    if (optimisticCache) optimisticCache.checked = !!data.dns_optimistic_cache;
+
+    const fakeIp = document.getElementById('setting-fake-ip');
+    if (fakeIp) fakeIp.checked = !!data.fake_ip;
+
+    const adblock = document.getElementById('setting-adblock');
+    if (adblock) adblock.checked = !!data.adblock;
+
     const testUrl = document.getElementById('setting-test-url');
     if (testUrl && data.test_url) testUrl.value = data.test_url;
 
@@ -886,6 +898,10 @@ async function saveSettings() {
     strategy_mode: document.getElementById('setting-strategy-mode')?.value || 'manual',
     dns_mode: document.getElementById('setting-dns-mode')?.value || 'mosdns',
     mosdns_port: parseInt(document.getElementById('setting-mosdns-port')?.value || '5335', 10),
+    adg_port: parseInt(document.getElementById('setting-adg-port')?.value || '0', 10),
+    dns_optimistic_cache: document.getElementById('setting-dns-optimistic-cache')?.checked || false,
+    fake_ip: document.getElementById('setting-fake-ip')?.checked || false,
+    adblock: document.getElementById('setting-adblock')?.checked || false,
     test_url: document.getElementById('setting-test-url')?.value?.trim() || 'https://www.gstatic.com/generate_204',
     urltest_interval_mins: parseInt(document.getElementById('setting-urltest-interval')?.value || '10', 10),
     auto_update_sub_hours: parseInt(document.getElementById('setting-sub-auto-update')?.value || '0', 10),
@@ -935,6 +951,13 @@ function handleDnsModeChange() {
   const customGroup = document.getElementById('group-custom-dns');
   if (customGroup) {
     customGroup.style.display = (mode === 'custom') ? 'flex' : 'none';
+  }
+  // 乐观缓存与 Fake-IP 只在 sing-box 自己做解析的模式下生效; MosDNS 模式下由 MosDNS 接管,
+  // 勾选框置灰 (值仍保存, 切回 smart/custom 即生效); 广告拦截全部模式生效, 不置灰
+  const mosdnsMode = mode === 'mosdns';
+  for (const id of ['setting-dns-optimistic-cache', 'setting-fake-ip']) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = mosdnsMode;
   }
 }
 

@@ -57,17 +57,28 @@ func main() {
 		}
 	}
 
-	// 后台维护国内分流规则集 (geoip-cn / geosite-cn, 合计约 100KB): 缺失时立即下载, 之后每天检查一次 (7 天过期)
+	// 后台维护国内分流规则集 (geoip-cn / geosite-cn, 合计约 100KB): 缺失时立即下载, 之后每天检查一次 (7 天过期);
+	// 广告拦截开启时, 同步维护 geosite-category-ads-all.srs
+	ruleDir := filepath.Join(filepath.Dir(*storePath), "rules")
+	apiServer.SetRulesDir(ruleDir)
 	stopRulesCh := make(chan struct{})
 	go func() {
-		ruleDir := filepath.Join(filepath.Dir(*storePath), "rules")
 		for {
 			changed, err := apiServer.Updater().EnsureRuleSets(ruleDir, "")
+			if apiServer.GetSettings().AdBlock {
+				adsChanged, adsErr := apiServer.Updater().EnsureAdBlockRuleSet(ruleDir, "")
+				if adsChanged {
+					changed = true
+				}
+				if adsErr != nil && err == nil {
+					err = adsErr
+				}
+			}
 			if err != nil {
 				supervisor.AddLog("WARN", fmt.Sprintf("Rule-set update incomplete: %v", err))
 			}
 			if changed {
-				supervisor.AddLog("SUCCESS", "CN rule-sets downloaded, reloading core")
+				supervisor.AddLog("SUCCESS", "Rule-sets updated, reloading core")
 				_ = apiServer.Reapply()
 				restartMosDNSIfUsingRules(ruleDir)
 			}

@@ -103,6 +103,91 @@ func TestRuleSetsUsedWhenPresent(t *testing.T) {
 	}
 }
 
+func TestOptionalDnsFeatures(t *testing.T) {
+	// 默认全关: 不出现任何可选功能, 行为与旧版一致
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	for _, s := range []string{"dns-fakeip", "geosite-ads", `"optimistic"`, "dns-adg"} {
+		if strings.Contains(string(raw), s) {
+			t.Fatalf("optional feature %s must be off by default: %s", s, raw)
+		}
+	}
+
+	// Fake-IP + 乐观缓存 (smart 模式): fakeip 服务器 + final=fakeip + 假 IP 段走代理 + optimistic;
+	// 只做 IPv4 (TUN 排除了 fc00::/7, IPv6 假 IP 进不了 TUN)
+	MosDNSAvailable = func(int) bool { return false }
+	defer func() { MosDNSAvailable = func(int) bool { return true } }()
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, FakeIP: true, DnsOptimisticCache: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if !strings.Contains(string(raw), `"type":"fakeip"`) || !strings.Contains(string(raw), `"tag":"dns-fakeip"`) {
+		t.Fatalf("expected fakeip dns server: %s", raw)
+	}
+	if strings.Contains(string(raw), "inet6_range") {
+		t.Fatalf("fake-ip must be IPv4-only (TUN excludes fc00::/7): %s", raw)
+	}
+	if m["dns"].(map[string]interface{})["final"] != "dns-fakeip" {
+		t.Fatalf("expected dns final=fakeip, got %v", m["dns"].(map[string]interface{})["final"])
+	}
+	if !strings.Contains(string(raw), `"ip_cidr":["198.18.0.0/15"]`) {
+		t.Fatalf("expected fake-ip range routed to proxy: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"optimistic":{"enabled":true}`) {
+		t.Fatalf("expected optimistic dns cache: %s", raw)
+	}
+
+	// Fake-IP + 乐观缓存在 MosDNS 模式下必须被忽略 (MosDNS 做真实 IP 分流 + 自身缓存)
+	MosDNSAvailable = func(int) bool { return true }
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeMosDNS, MosDNSPort: 5335, FakeIP: true, DnsOptimisticCache: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if strings.Contains(string(raw), "dns-fakeip") || strings.Contains(string(raw), `"optimistic"`) {
+		t.Fatalf("fake-ip/optimistic cache must be ignored in mosdns mode: %s", raw)
+	}
+
+	// 广告拦截: 文件不存在时静默不启用; 文件存在时 DNS 层 + 路由层同时拦截
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdBlock: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if strings.Contains(string(raw), "geosite-ads") {
+		t.Fatalf("adblock must stay off when the rule-set file is missing: %s", raw)
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "geosite-category-ads-all.srs"), []byte("SRS\x01data"), 0644)
+	old := RuleSetDirs
+	RuleSetDirs = []string{dir}
+	defer func() { RuleSetDirs = old }()
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdBlock: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if !strings.Contains(string(raw), `"tag":"geosite-ads"`) {
+		t.Fatalf("expected ads rule-set registered: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"rule_set":["geosite-ads"]`) || strings.Count(string(raw), `"action":"reject"`) < 2 {
+		t.Fatalf("expected ads reject in both dns and route rules: %s", raw)
+	}
+}
+
+func TestAdgUpstreamPort(t *testing.T) {
+	// 默认关闭: 没有 dns-adg 入站
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if strings.Contains(string(raw), "dns-adg") {
+		t.Fatalf("adg inbound must be off by default: %s", raw)
+	}
+	// 5353: direct 入站 (TCP+UDP) + 专属 hijack-dns 规则
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdgPort: 5353}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if !strings.Contains(string(raw), `"tag":"dns-adg"`) || !strings.Contains(string(raw), `"listen_port":5353`) {
+		t.Fatalf("expected dns-adg inbound on 5353: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"inbound":["dns-adg"]`) || !strings.Contains(string(raw), `"action":"hijack-dns"`) {
+		t.Fatalf("expected hijack-dns rule for dns-adg: %s", raw)
+	}
+	// 53 被 dnsmasq 占用: 生成器绝不监听
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdgPort: 53}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if strings.Contains(string(raw), "dns-adg") {
+		t.Fatalf("adg inbound must never bind port 53: %s", raw)
+	}
+}
+
 func TestCustomDNSParse(t *testing.T) {
 	s := parseDNSServer("https://dns.google/dns-query", "x")
 	if s["type"] != "https" || s["server"] != "dns.google" || s["domain_resolver"] != dnsDirectTag {

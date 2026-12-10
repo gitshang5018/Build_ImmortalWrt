@@ -36,6 +36,41 @@ var ruleSetSources = map[string][]string{
 	},
 }
 
+// 广告拦截规则集 (仅开启广告拦截时下载, 与 geoip/geosite-cn 分开, 避免所有安装都多下一份);
+// 源站为 SagerNet sing-geosite 的 rule-set 分支, 与 geosite-cn 同源。
+// 2026-12-11 实测 testingcf 镜像返回 200。
+const AdBlockRuleSetName = "geosite-category-ads-all.srs"
+
+var adBlockRuleSetSources = []string{
+	"https://testingcf.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs",
+	"https://fastly.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-category-ads-all.srs",
+	"https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-category-ads-all.srs",
+}
+
+// EnsureAdBlockRuleSet 确保 dir 下存在广告拦截规则集, 返回是否有文件被新增或更新。
+// 已存在且未过期 (7 天) 时直接返回 false; 校验与原子替换逻辑与 downloadRuleSet 共用。
+func (u *Updater) EnsureAdBlockRuleSet(dir, proxy string) (bool, error) {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return false, err
+	}
+	dst := filepath.Join(dir, AdBlockRuleSetName)
+	if st, err := os.Stat(dst); err == nil && st.Size() > 0 && time.Since(st.ModTime()) < RuleSetMaxAge {
+		return false, nil
+	}
+	var lastErr error
+	for _, raw := range adBlockRuleSetSources {
+		if err := u.downloadRuleSet(ApplyProxy(raw, proxy), dst); err != nil {
+			lastErr = fmt.Errorf("%s: %w", AdBlockRuleSetName, err)
+			continue
+		}
+		return true, nil
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("%s: all mirrors failed", AdBlockRuleSetName)
+	}
+	return false, lastErr
+}
+
 // RuleSetMaxAge 超过该时长的规则集会尝试刷新 (刷新失败继续用旧文件)
 var RuleSetMaxAge = 7 * 24 * time.Hour
 

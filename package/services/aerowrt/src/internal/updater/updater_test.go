@@ -4,8 +4,37 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
+
+func TestEnsureAdBlockRuleSet(t *testing.T) {
+	body := append([]byte("SRS"), make([]byte, 2048)...)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(body)
+	}))
+	defer ts.Close()
+
+	old := adBlockRuleSetSources
+	adBlockRuleSetSources = []string{ts.URL + "/geosite-category-ads-all.srs"}
+	defer func() { adBlockRuleSetSources = old }()
+
+	u := NewUpdater()
+	dir := t.TempDir()
+	changed, err := u.EnsureAdBlockRuleSet(dir, "")
+	if err != nil || !changed {
+		t.Fatalf("expected download, changed=%v err=%v", changed, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, AdBlockRuleSetName)); err != nil {
+		t.Fatalf("expected ads rule-set file: %v", err)
+	}
+	// 第二次: 未过期, 不重复下载
+	changed, err = u.EnsureAdBlockRuleSet(dir, "")
+	if err != nil || changed {
+		t.Fatalf("expected no re-download, changed=%v err=%v", changed, err)
+	}
+}
 
 func TestApplyProxy(t *testing.T) {
 	rawUrl := "https://github.com/SagerNet/sing-box/releases/download/v1.9.3/sing-box-1.9.3-linux-amd64.tar.gz"

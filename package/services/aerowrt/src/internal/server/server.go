@@ -35,6 +35,9 @@ type Server struct {
 	// 控制中心登录会话: token -> 过期时间 (只存内存, 重启后需重新登录)
 	sessions   map[string]time.Time
 	sessionsMu sync.Mutex
+
+	// 规则集目录 (/etc/aerowrt/rules), 由 main.go 注入; 广告拦截开启时用于即时下载规则集
+	rulesDir string
 }
 
 func NewServer(settings model.SystemSettings) *Server {
@@ -60,6 +63,13 @@ func (s *Server) SetSupervisor(sup *core.Supervisor) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.supervisor = sup
+}
+
+// SetRulesDir 注入规则集目录, 供广告拦截规则集的即时下载使用
+func (s *Server) SetRulesDir(dir string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rulesDir = dir
 }
 
 func (s *Server) LoadFromStorage() error {
@@ -120,6 +130,12 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.DirectIPs = data.Settings.DirectIPs
 	s.settings.ProxyIPs = data.Settings.ProxyIPs
 	s.settings.ConsolePasswordHash = data.Settings.ConsolePasswordHash
+	// 可选 DNS 功能开关: 布尔值直接覆盖, 默认 false 即保持旧行为
+	s.settings.DnsOptimisticCache = data.Settings.DnsOptimisticCache
+	s.settings.FakeIP = data.Settings.FakeIP
+	s.settings.AdBlock = data.Settings.AdBlock
+	// ADG 上游端口: 直接覆盖, 0 为关闭
+	s.settings.AdgPort = data.Settings.AdgPort
 
 	// 自定义出站分组（可为空）
 	s.groups = append([]model.OutboundGroup{}, data.Groups...)
@@ -416,6 +432,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"routing_mode":          s.settings.RoutingMode,
 		"strategy_mode":         s.settings.StrategyMode,
 		"mosdns_port":           s.settings.MosDNSPort,
+		"adg_port":              s.settings.AdgPort,
 		"test_url":              s.settings.TestURL,
 		"urltest_interval_mins": s.settings.UrlTestIntervalMins,
 		"auto_update_sub_hours": s.settings.AutoUpdateSubHours,
@@ -1031,6 +1048,12 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ADG 上游端口不能用 53: OpenWrt 的 dnsmasq 已占用 53, 抢了会让全网 DNS 起不来
+	if req.AdgPort == 53 {
+		http.Error(w, "AdGuard 上游端口不能用 53 (已被 dnsmasq 占用), 请用 5353", http.StatusBadRequest)
+		return
+	}
+
 	s.mu.Lock()
 	if req.RoutingMode != "" {
 		s.settings.RoutingMode = req.RoutingMode
@@ -1065,6 +1088,15 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.ProxyDomains = req.ProxyDomains
 	s.settings.DirectIPs = req.DirectIPs
 	s.settings.ProxyIPs = req.ProxyIPs
+	// 可选 DNS 功能开关: 布尔值直接覆盖 (关闭即恢复旧行为)
+	s.settings.DnsOptimisticCache = req.DnsOptimisticCache
+	s.settings.FakeIP = req.FakeIP
+	s.settings.AdBlock = req.AdBlock
+	// ADG 上游端口: 0 为关闭; 负数当 0 处理
+	if req.AdgPort < 0 {
+		req.AdgPort = 0
+	}
+	s.settings.AdgPort = req.AdgPort
 
 	s.saveToStorageLocked()
 
@@ -1075,6 +1107,15 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 	if s.supervisor != nil {
 		go func() {
+			// 广告拦截刚打开且规则集文件还没下好时, 先下载再应用配置, 否则这次重载里拦截规则是缺失的;
+			// 下载失败也不阻塞配置应用, 后台维护循环会继续重试。
+			if settingsCopy.AdBlock && s.rulesDir != "" {
+				if changed, err := s.updater.EnsureAdBlockRuleSet(s.rulesDir, ""); err != nil {
+					s.supervisor.AddLog("WARN", fmt.Sprintf("Ad-block rule-set download failed, retrying later: %v", err))
+				} else if changed {
+					s.supervisor.AddLog("SUCCESS", "Ad-block rule-set downloaded")
+				}
+			}
 			if err := s.supervisor.ApplyConfigWithGroups(settingsCopy, nodesCopy, s.groups); err != nil {
 				s.supervisor.AddLog("ERROR", fmt.Sprintf("Failed to apply new settings: %v", err))
 			} else {

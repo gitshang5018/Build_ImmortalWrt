@@ -21,10 +21,17 @@ import (
 // 不依赖任何 ENABLE_DEPRECATED_* 开关, 已用 sing-box 1.12.25 / 1.14.8 的 `sing-box check` 校验。
 
 const (
-	dnsDirectTag = "dns-direct" // 直连国内 DNS, 同时作为节点域名解析器, 避免"解析节点要先走节点"的死循环
-	dnsRemoteTag = "dns-remote" // 经代理的海外 DoH
-	dnsMosTag    = "dns-upstream"
+	dnsDirectTag  = "dns-direct" // 直连国内 DNS, 同时作为节点域名解析器, 避免"解析节点要先走节点"的死循环
+	dnsRemoteTag  = "dns-remote" // 经代理的海外 DoH
+	dnsMosTag     = "dns-upstream"
+	dnsFakeIPTag  = "dns-fakeip" // Fake-IP 服务器
+	adsRuleSetTag = "geosite-ads" // 广告拦截规则集 (geosite-category-ads-all.srs)
 )
+
+// fakeIPv4Range 为 Fake-IP 的 IPv4 段 (CGNAT 保留段, 与真实公网 IP 不冲突)。
+// 只做 IPv4: TUN 的 route_exclude_address 排除了整个 fc00::/7, IPv6 假 IP 无法进入 TUN,
+// 所以不开 inet6_range, IPv6 查询仍走真实解析 (strategy 已是 prefer_ipv4)。
+const fakeIPv4Range = "198.18.0.0/15"
 
 // RuleSetDirs 为本地 .srs 规则集的查找目录 (可在测试中覆盖)。
 // AeroWrt 不在 sing-box 中使用 remote rule_set: 首次下载失败会让 sing-box 直接启动失败。
@@ -94,6 +101,15 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 	if geoipCN != "" {
 		ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": "geoip-cn", "format": "binary", "path": geoipCN})
 	}
+	// 广告拦截规则集: 开关打开且文件已下载才注册, 文件缺失时静默不启用 (后台会继续下载),
+	// 绝不因规则集缺失让 sing-box 启动失败。
+	adsSRS := ""
+	if settings.AdBlock {
+		adsSRS = findRuleSet("geosite-category-ads-all")
+	}
+	if adsSRS != "" {
+		ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": adsRuleSetTag, "format": "binary", "path": adsSRS})
+	}
 
 	route := map[string]interface{}{
 		"default_domain_resolver": dnsDirectTag,
@@ -101,7 +117,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		// 否则节点连接和 dns-direct 查询会被路由回 tun0 形成自环, 表现为"开了就断网"
 		"auto_detect_interface": true,
 		"final":                 finalOutbound(settings),
-		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != ""),
+		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", adsSRS != "", settings.FakeIP),
 	}
 	if len(ruleSets) > 0 {
 		route["rule_set"] = ruleSets
@@ -119,8 +135,8 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"default_mode":        "rule",
 			},
 		},
-		"dns": g.buildDNS(settings, geositeCN != ""),
-		"inbounds": []map[string]interface{}{
+		"dns": g.buildDNS(settings, geositeCN != "", adsSRS != "", settings.FakeIP),
+		"inbounds": append([]map[string]interface{}{
 			{
 				"type":           "tun",
 				"tag":            "tun-in",
@@ -159,7 +175,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"listen":      "127.0.0.1",
 				"listen_port": 2080,
 			},
-		},
+		}, adgInbound(settings)...),
 		"outbounds": g.buildOutbounds(settings, nodes, effectiveGroups),
 		"route":     route,
 	}
@@ -479,6 +495,31 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 
 const mosdnsInTag = "mosdns-in"
 
+// adgInboundTag 为供其他设备上的 AdGuard Home 做上游的 DNS 入口
+const adgInboundTag = "dns-adg"
+
+// adgPortEnabled 返回 ADG 上游端口是否生效: 0 为关闭; 53 已被 dnsmasq 占用, 绝不监听。
+func adgPortEnabled(settings model.SystemSettings) bool {
+	return settings.AdgPort > 0 && settings.AdgPort != 53
+}
+
+// adgInbound 生成供 AdGuard Home 做上游的 DNS 入口: direct 入站同时收 TCP/UDP,
+// 查询由路由层的 hijack-dns 接到 sing-box DNS (走当前 DNS 模式: MosDNS/smart/custom)。
+// 未开启时返回空, 不改变现有入站列表。
+func adgInbound(settings model.SystemSettings) []map[string]interface{} {
+	if !adgPortEnabled(settings) {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"type":        "direct",
+			"tag":         adgInboundTag,
+			"listen":      "0.0.0.0",
+			"listen_port": settings.AdgPort,
+		},
+	}
+}
+
 // MosDNSSocksPort 为提供给 MosDNS 国外上游使用的本地 socks5 端口
 var MosDNSSocksPort = 1080
 
@@ -488,7 +529,7 @@ const tunAddr = "172.19.0.1/30"
 // tunAddr6 为 TUN 网卡 IPv6 地址 (ULA), 作用同 tunAddr
 const tunAddr6 = "fdfe:dcba:9876::1/126"
 
-func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool) []map[string]interface{} {
+func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip, hasAds, fakeIP bool) []map[string]interface{} {
 	// 只按"源端口"放行路由器自身服务的回包 (LuCI/SSH/控制台被外网访问时)。
 	// 注意不能按目的端口放行 80/443: 那样所有网页流量都会直连, 代理形同虚设。
 	srcPorts := []int{22, 80, 443}
@@ -513,11 +554,17 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	}
 	rules := []map[string]interface{}{
 		{"action": "sniff"},
+	}
+	if adgPortEnabled(settings) {
+		// AdGuard Home 上游入口的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
+		rules = append(rules, map[string]interface{}{"inbound": []string{adgInboundTag}, "action": "hijack-dns"})
+	}
+	rules = append(rules,
 		hijack,
 		{"inbound": []string{mosdnsInTag}, "outbound": finalOutbound(settings)},
 		{"ip_is_private": true, "outbound": "direct"},
 		{"source_port": srcPorts, "outbound": "direct"},
-	}
+	)
 
 	if directDomains := cleanRuleList(settings.DirectDomains); len(directDomains) > 0 {
 		rules = append(rules, map[string]interface{}{"domain_suffix": directDomains, "outbound": "direct"})
@@ -530,6 +577,17 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	}
 	if proxyIPs := cleanRuleList(settings.ProxyIPs); len(proxyIPs) > 0 {
 		rules = append(rules, map[string]interface{}{"ip_cidr": proxyIPs, "outbound": "proxy"})
+	}
+
+	if hasAds {
+		// 广告拦截: 放在自定义规则之后 (用户显式规则优先)、分流规则之前;
+		// no_drop: 避免触发 50 次/30 秒后自动改静默丢弃, 广告拦截要稳定拒绝而不是时有时无。
+		rules = append(rules, map[string]interface{}{"rule_set": []string{adsRuleSetTag}, "action": "reject", "no_drop": true})
+	}
+	if fakeIP && dnsMode != model.DNSModeMosDNS && settings.RoutingMode != "direct" {
+		// Fake-IP: 命中假 IP 段的连接走代理。放在广告拦截之后 (sniff 出的广告域名先被拦截),
+		// 分流规则之前 (假 IP 不在 geoip-cn 里, 但顺序上必须先于直连规则)。
+		rules = append(rules, map[string]interface{}{"ip_cidr": []string{fakeIPv4Range}, "outbound": "proxy"})
 	}
 
 	switch settings.RoutingMode {
@@ -605,21 +663,46 @@ func parseDNSServer(raw, tag string) map[string]interface{} {
 }
 
 // buildDNS 生成 sing-box DNS 配置:
-//   - mosdns: 全部请求交给本机 MosDNS (MosDNS 未运行时自动回退 smart)
+//   - mosdns: 全部请求交给本机 MosDNS (MosDNS 未运行时自动回退 smart);
+//     乐观缓存与 Fake-IP 在此模式下不生效 (MosDNS 自身有 cache 插件, 且做真实 IP 分流)。
 //   - smart:  国内域名走 223.5.5.5 直连, 其余走 1.1.1.1 DoH (经代理)
 //   - custom: 用户自定义上游
 //
 // 所有模式都保留 dns-direct, 作为节点域名的解析器 (route.default_domain_resolver)。
-func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool) map[string]interface{} {
+// 广告拦截 (hasAds) 在所有模式的 DNS 层先生效: 命中规则集的查询直接 REFUSED, 不再发给上游。
+func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite, hasAds, fakeIP bool) map[string]interface{} {
 	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5"}
+	mode := EffectiveDNSMode(settings)
+	// Fake-IP 与 MosDNS 互斥: MosDNS 的 remote_then_check 依赖真实 IP, 假 IP 会让它误判;
+	// 全局直连模式下开 Fake-IP 也没有意义 (最终全部直连)。
+	useFakeIP := fakeIP && mode != model.DNSModeMosDNS && settings.RoutingMode != "direct"
 
-	switch EffectiveDNSMode(settings) {
+	// 在 DNS 规则最前面插入广告拦截 (sing-box 1.14: {"action": "reject"} 默认回 REFUSED,
+	// no_drop 避免触发限流后改静默丢弃)。
+	prependAdsReject := func(cfg map[string]interface{}) map[string]interface{} {
+		if !hasAds {
+			return cfg
+		}
+		rules, _ := cfg["rules"].([]map[string]interface{})
+		rules = append([]map[string]interface{}{{"rule_set": []string{adsRuleSetTag}, "action": "reject", "no_drop": true}}, rules...)
+		cfg["rules"] = rules
+		return cfg
+	}
+	// 乐观缓存只在 sing-box 自己做解析的模式下生效; MosDNS 模式由 MosDNS 的 cache 插件接管。
+	applyOptimisticCache := func(cfg map[string]interface{}) map[string]interface{} {
+		if settings.DnsOptimisticCache && mode != model.DNSModeMosDNS {
+			cfg["optimistic"] = map[string]interface{}{"enabled": true}
+		}
+		return cfg
+	}
+
+	switch mode {
 	case model.DNSModeMosDNS:
 		port := settings.MosDNSPort
 		if port <= 0 {
 			port = 5335
 		}
-		return map[string]interface{}{
+		return prependAdsReject(map[string]interface{}{
 			"servers": []map[string]interface{}{
 				// auto_detect_interface 会把出站绑到 WAN 网卡, 绑定后 127.0.0.1 不可达, 必须显式绑 lo
 				{"type": "udp", "tag": dnsMosTag, "server": "127.0.0.1", "server_port": port, "bind_interface": "lo"},
@@ -627,7 +710,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool) map
 			},
 			"final":    dnsMosTag,
 			"strategy": "prefer_ipv4",
-		}
+		})
 
 	case model.DNSModeCustom:
 		servers := []map[string]interface{}{direct}
@@ -646,26 +729,46 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool) map
 			servers = append(servers, parseDNSServer("8.8.8.8", "dns-custom-0"))
 			first = "dns-custom-0"
 		}
-		return map[string]interface{}{
+		final := first
+		if useFakeIP {
+			servers = append(servers, map[string]interface{}{"type": "fakeip", "tag": dnsFakeIPTag, "inet4_range": fakeIPv4Range})
+			final = dnsFakeIPTag
+		}
+		dnsCfg := map[string]interface{}{
 			"servers":  servers,
-			"final":    first,
+			"final":    final,
 			"strategy": "prefer_ipv4",
 		}
+		if useFakeIP && hasGeosite {
+			// Fake-IP 下国内域名仍走真实解析, 用用户自定义的第一个上游
+			dnsCfg["rules"] = []map[string]interface{}{
+				{"rule_set": []string{"geosite-cn"}, "server": first},
+			}
+		}
+		return applyOptimisticCache(prependAdsReject(dnsCfg))
 
 	default: // smart
 		if settings.RoutingMode == "direct" {
-			return map[string]interface{}{
+			return prependAdsReject(map[string]interface{}{
 				"servers":  []map[string]interface{}{direct},
 				"final":    dnsDirectTag,
 				"strategy": "prefer_ipv4",
-			}
+			})
+		}
+		servers := []map[string]interface{}{
+			direct,
+			{"type": "https", "tag": dnsRemoteTag, "server": "1.1.1.1", "detour": "proxy"},
+		}
+		final := dnsRemoteTag
+		if useFakeIP {
+			// 仅 IPv4: TUN 的 route_exclude_address 排除了整个 fc00::/7, IPv6 假 IP 进不了 TUN;
+			// 不开 inet6_range, IPv6 查询仍走真实解析。
+			servers = append(servers, map[string]interface{}{"type": "fakeip", "tag": dnsFakeIPTag, "inet4_range": fakeIPv4Range})
+			final = dnsFakeIPTag
 		}
 		dnsCfg := map[string]interface{}{
-			"servers": []map[string]interface{}{
-				direct,
-				{"type": "https", "tag": dnsRemoteTag, "server": "1.1.1.1", "detour": "proxy"},
-			},
-			"final":    dnsRemoteTag,
+			"servers":  servers,
+			"final":    final,
 			"strategy": "prefer_ipv4",
 		}
 		if hasGeosite {
@@ -673,7 +776,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool) map
 				{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag},
 			}
 		}
-		return dnsCfg
+		return applyOptimisticCache(prependAdsReject(dnsCfg))
 	}
 }
 

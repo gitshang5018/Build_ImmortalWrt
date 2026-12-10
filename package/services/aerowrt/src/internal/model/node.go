@@ -83,6 +83,10 @@ type SystemSettings struct {
 	ProxyDomains        []string `json:"proxy_domains"`         // 自定义代理域名后缀
 	DirectIPs           []string `json:"direct_ips"`            // 自定义直连 IP/CIDR
 	ProxyIPs            []string `json:"proxy_ips"`             // 自定义代理 IP/CIDR
+	DnsOptimisticCache bool     `json:"dns_optimistic_cache"`  // sing-box 乐观 DNS 缓存 (1.14+): 命中缓存立即返回、后台刷新; 仅 smart/custom 模式生效, MosDNS 模式由 MosDNS 自身缓存接管
+	FakeIP              bool     `json:"fake_ip"`               // Fake-IP (仅 IPv4): 非国内域名返回 198.18.0.0/15 假 IP, 路由层按 IP 段走代理; 仅 smart/custom 模式, 与 MosDNS 真实 IP 分流互斥
+	AdBlock             bool     `json:"adblock"`               // 广告拦截: geosite-category-ads-all 规则集, DNS 层 + 路由层拦截; 全部 DNS 模式生效
+	AdgPort             int      `json:"adg_port"`              // 供其他设备上的 AdGuard Home 做上游的 DNS 端口: 0 为关闭, 建议 5353 (53 已被 dnsmasq 占用不可用); 监听 0.0.0.0, 局域网可达, WAN 默认被防火墙拦截
 	ConsolePasswordHash string   `json:"console_password_hash,omitempty"` // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)
 }
 
