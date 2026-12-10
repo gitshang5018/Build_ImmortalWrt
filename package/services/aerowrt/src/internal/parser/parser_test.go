@@ -59,3 +59,20 @@ func TestParseVMessAndSSLink(t *testing.T) {
 	}
 }
 
+
+func TestParseVlessVisionAndVmessHost(t *testing.T) {
+	n, err := ParseNodeLink("vless://uuid@a.com:443?security=reality&flow=xtls-rprx-vision&pbk=k&sid=1&sni=www.apple.com&fp=safari&type=tcp#HK")
+	if err != nil || n.Flow != "xtls-rprx-vision" || n.Fingerprint != "safari" || n.Network != "" {
+		t.Fatalf("vless parse: %+v %v", n, err)
+	}
+	// vmess ws 非 TLS 节点: host 只是 Host 头, 不能被当成开启 TLS
+	raw := base64.StdEncoding.EncodeToString([]byte(`{"ps":"x","add":"v.com","port":"80","id":"u","net":"ws","host":"cdn.com","path":"/p","tls":""}`))
+	n, err = ParseNodeLink("vmess://" + raw)
+	if err != nil || n.Security != "" || n.Host != "cdn.com" {
+		t.Fatalf("vmess parse: %+v %v", n, err)
+	}
+	n, err = ParseNodeLink("hysteria2://pw@h.com:443?insecure=1&obfs=salamander&obfs-password=o#H")
+	if err != nil || !n.Insecure || n.ObfsPassword != "o" {
+		t.Fatalf("hy2 parse: %+v %v", n, err)
+	}
+}

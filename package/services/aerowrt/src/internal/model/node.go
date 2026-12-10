@@ -11,22 +11,29 @@ const (
 )
 
 type Node struct {
-	ID        string       `json:"id"`
-	Tag       string       `json:"tag"`
-	Protocol  ProtocolType `json:"protocol"`
-	Server    string       `json:"server"`
-	Port      int          `json:"port"`
-	UUID      string       `json:"uuid,omitempty"`
-	Password  string       `json:"password,omitempty"`
-	Method    string       `json:"method,omitempty"`
-	Network   string       `json:"network,omitempty"`
-	Path      string       `json:"path,omitempty"`
-	Security  string       `json:"security,omitempty"`
-	SNI       string       `json:"sni,omitempty"`
-	PublicKey string       `json:"public_key,omitempty"`
-	ShortID   string       `json:"short_id,omitempty"`
-	DelayMs   int64        `json:"delay_ms"`
-	ChainNode string       `json:"chain_node,omitempty"` // 前置链式代理节点ID
+	ID           string       `json:"id"`
+	Tag          string       `json:"tag"`
+	Protocol     ProtocolType `json:"protocol"`
+	Server       string       `json:"server"`
+	Port         int          `json:"port"`
+	UUID         string       `json:"uuid,omitempty"`
+	Password     string       `json:"password,omitempty"`
+	Method       string       `json:"method,omitempty"`
+	Network      string       `json:"network,omitempty"`
+	Path         string       `json:"path,omitempty"`
+	Security     string       `json:"security,omitempty"`
+	SNI          string       `json:"sni,omitempty"`
+	PublicKey    string       `json:"public_key,omitempty"`
+	ShortID      string       `json:"short_id,omitempty"`
+	Flow         string       `json:"flow,omitempty"`        // VLESS 流控, 如 xtls-rprx-vision
+	Host         string       `json:"host,omitempty"`        // ws/http 传输的 Host 头
+	Insecure     bool         `json:"insecure,omitempty"`    // 跳过证书校验 (allowInsecure)
+	ALPN         []string     `json:"alpn,omitempty"`        // TLS ALPN
+	Fingerprint  string       `json:"fingerprint,omitempty"` // uTLS 指纹
+	Obfs         string       `json:"obfs,omitempty"`        // hysteria2 混淆类型 (salamander)
+	ObfsPassword string       `json:"obfs_password,omitempty"`
+	DelayMs      int64        `json:"delay_ms"`
+	ChainNode    string       `json:"chain_node,omitempty"` // 前置链式代理节点ID
 }
 
 type GroupType string
@@ -81,4 +88,3 @@ type Subscription struct {
 	UpdatedAt string `json:"updated_at"`
 	NodeCount int    `json:"node_count"`
 }
-

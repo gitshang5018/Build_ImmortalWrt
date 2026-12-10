@@ -1,6 +1,7 @@
 package core
 
 import (
+	"aerowrt/internal/model"
 	"bufio"
 	"bytes"
 	"context"
@@ -16,8 +17,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
-	"aerowrt/internal/model"
 )
 
 type Supervisor struct {
@@ -31,6 +32,9 @@ type Supervisor struct {
 	cancel      context.CancelFunc
 	isRunning   bool
 	userStopped bool
+	// 看门狗退避: 配置错误或核心反复崩溃时避免每 2 秒重启一次把 CPU 和日志打满
+	failCount int
+	startedAt time.Time
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -114,11 +118,26 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 		return err
 	}
 
-	if err := os.WriteFile(s.configPath, []byte(configJSON), 0644); err != nil {
-		s.AddLog("ERROR", fmt.Sprintf("Failed to write config file %s: %v", s.configPath, err))
+	// 先写临时文件并用 `sing-box check` 校验, 通过后再原子替换。
+	// 校验失败时保留旧配置和正在运行的核心, 不会因为一次错误的设置把网络断掉。
+	tmpPath := s.configPath + ".new"
+	if err := os.WriteFile(tmpPath, []byte(configJSON), 0600); err != nil {
+		s.AddLog("ERROR", fmt.Sprintf("Failed to write config file %s: %v", tmpPath, err))
+		return err
+	}
+	if err := s.checkConfig(tmpPath); err != nil {
+		_ = os.Remove(tmpPath)
+		s.AddLog("ERROR", fmt.Sprintf("Sing-box rejected generated config, keeping previous one: %v", err))
+		return err
+	}
+	if err := os.Rename(tmpPath, s.configPath); err != nil {
+		s.AddLog("ERROR", fmt.Sprintf("Failed to replace config file %s: %v", s.configPath, err))
 		return err
 	}
 
+	if mode := EffectiveDNSMode(settings); settings.DNSMode == model.DNSModeMosDNS && mode != model.DNSModeMosDNS {
+		s.AddLog("WARN", fmt.Sprintf("MosDNS (127.0.0.1:%d) is not running, falling back to built-in smart DNS", settings.MosDNSPort))
+	}
 	s.AddLog("SUCCESS", fmt.Sprintf("Sing-box configuration generated (%d nodes, active: %s)", len(nodes), settings.ActiveNodeID))
 
 	// 如果有可用节点，尝试启动或平滑重载 Sing-box 核心
@@ -166,18 +185,15 @@ func (s *Supervisor) Start() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
 
-	cmd := exec.CommandContext(ctx, s.binPath, "run", "-c", s.configPath)
-	// Go runtime 内存约束（sing-box 也是 Go 程序）：约束内存峰值并降低 GC 触发阈值
-	// 路由器典型 RAM 256~512MB，sing-box gvisor 栈默认 GOGC=100 极易吃光内存
-	cmd.Env = append(os.Environ(),
-		"ENABLE_DEPRECATED_LEGACY_DNS_SERVERS=true",
-		"ENABLE_DEPRECATED_SPECIAL_OUTBOUNDS=true",
-		"ENABLE_DEPRECATED_LEGACY_INBOUND_OPTIONS=true",
-		"ENABLE_DEPRECATED_MISSING_DOMAIN_RESOLVER=true",
-		"GOMEMLIMIT=96MiB",
-		"GOGC=30",
-		"GOMAXPROCS=2",
-	)
+	cmd := exec.CommandContext(ctx, s.binPath, "run", "-D", filepath.Dir(s.configPath), "-c", s.configPath)
+	// CommandContext 取消时默认 SIGKILL, sing-box 来不及清理 ip rule / nft 规则; 改为 SIGTERM, 3 秒后再强杀
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 3 * time.Second
+	setChildAttrs(cmd)
+	// Go runtime 内存约束 (sing-box 也是 Go 程序), 按设备内存分档。
+	// 必须覆盖从 aerowrt 继承的 GOMEMLIMIT=48MiB, 那是给控制台进程的, 对转发核心过小会导致频繁 GC 卡顿
+	memLimit, gogc := singboxMemProfile()
+	cmd.Env = setEnv(os.Environ(), "GOMEMLIMIT="+memLimit, "GOGC="+gogc)
 
 	stdoutPipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -201,6 +217,7 @@ func (s *Supervisor) Start() error {
 
 	s.cmd = cmd
 	s.isRunning = true
+	s.startedAt = time.Now()
 	if cmd.Process != nil {
 		s.addLogLocked("SUCCESS", fmt.Sprintf("Sing-box core process started (PID: %d)", cmd.Process.Pid))
 	}
@@ -227,9 +244,20 @@ func (s *Supervisor) Start() error {
 		}
 		s.mu.Unlock()
 
-		// 核心守护自愈机制 (Watchdog): 若非主动停止或新进程替换，在 2 秒后自动重新拉起
+		// 核心守护自愈机制 (Watchdog): 若非主动停止或新进程替换, 按指数退避自动重新拉起 (2s, 4s ... 最长 5 分钟)
 		if wasCurrent && !userStopped {
-			time.Sleep(2 * time.Second)
+			s.mu.Lock()
+			if time.Since(s.startedAt) > 2*time.Minute {
+				s.failCount = 0
+			}
+			s.failCount++
+			delay := 2 * time.Second << uint(min(s.failCount-1, 8))
+			if delay > 5*time.Minute {
+				delay = 5 * time.Minute
+			}
+			s.addLogLocked("INFO", fmt.Sprintf("Sing-box watchdog: restarting in %s (attempt %d)", delay, s.failCount))
+			s.mu.Unlock()
+			time.Sleep(delay)
 			s.mu.Lock()
 			if !s.isRunning && !s.userStopped && s.cmd == nil {
 				s.addLogLocked("INFO", "Sing-box watchdog: unexpected termination detected, auto-restarting core...")
@@ -270,7 +298,21 @@ func (s *Supervisor) stopProcessLocked() {
 		s.cancel = nil
 	}
 	if s.cmd != nil && s.cmd.Process != nil {
-		_ = s.cmd.Process.Kill()
+		// cancel 已发 SIGTERM; 给 sing-box 最多 3 秒清理 TUN 路由, 超时后强杀
+		proc := s.cmd.Process
+		done := make(chan struct{})
+		go func() {
+			for i := 0; i < 30; i++ {
+				if proc.Signal(syscall.Signal(0)) != nil {
+					close(done)
+					return
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			_ = proc.Kill()
+			close(done)
+		}()
+		<-done
 		s.cmd = nil
 	}
 	s.isRunning = false
@@ -280,12 +322,72 @@ func (s *Supervisor) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.userStopped = true
+	s.failCount = 0
 	s.stopProcessLocked()
 	s.addLogLocked("INFO", "Sing-box stopped by user.")
 }
 
 func (s *Supervisor) Restart() error {
+	s.mu.Lock()
+	s.failCount = 0
+	s.mu.Unlock()
 	return s.Start()
+}
+
+// checkConfig 用 `sing-box check` 校验配置; 二进制不存在时跳过 (由 Start 报错)
+func (s *Supervisor) checkConfig(path string) error {
+	if _, err := os.Stat(s.binPath); err != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, s.binPath, "check", "-c", path).CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if len(msg) > 400 {
+			msg = msg[:400]
+		}
+		return fmt.Errorf("%v: %s", err, msg)
+	}
+	return nil
+}
+
+// singboxMemProfile 按 MemTotal 分档给 sing-box 设置 GOMEMLIMIT/GOGC
+func singboxMemProfile() (string, string) {
+	totalKB := 0
+	if data, err := os.ReadFile("/proc/meminfo"); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			if strings.HasPrefix(line, "MemTotal:") {
+				fmt.Sscanf(strings.TrimPrefix(line, "MemTotal:"), "%d", &totalKB)
+				break
+			}
+		}
+	}
+	switch {
+	case totalKB > 0 && totalKB < 300*1024:
+		return "48MiB", "30"
+	case totalKB > 0 && totalKB < 700*1024:
+		return "96MiB", "40"
+	default:
+		return "160MiB", "50"
+	}
+}
+
+func setEnv(env []string, kvs ...string) []string {
+	out := make([]string, 0, len(env)+len(kvs))
+	for _, e := range env {
+		keep := true
+		for _, kv := range kvs {
+			if strings.HasPrefix(e, kv[:strings.Index(kv, "=")+1]) {
+				keep = false
+				break
+			}
+		}
+		if keep {
+			out = append(out, e)
+		}
+	}
+	return append(out, kvs...)
 }
 
 // SwitchViaClash 尝试通过 Sing-box 的 Clash API 动态切换当前代理节点 (1毫秒无感切换)

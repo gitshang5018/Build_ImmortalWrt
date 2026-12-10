@@ -1140,3 +1140,29 @@ func (s *Server) autoUpdateSubscriptions() {
 	}
 }
 
+
+// GetGroups 返回自定义出站分组的副本
+func (s *Server) GetGroups() []model.OutboundGroup {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return append([]model.OutboundGroup{}, s.groups...)
+}
+
+// Reapply 用当前节点/分组/设置重新生成配置并重载核心 (规则集更新后调用)
+func (s *Server) Reapply() error {
+	s.mu.RLock()
+	settings := s.settings
+	nodes := append([]model.Node{}, s.nodes...)
+	groups := append([]model.OutboundGroup{}, s.groups...)
+	sup := s.supervisor
+	s.mu.RUnlock()
+	if sup == nil || len(nodes) == 0 {
+		return nil
+	}
+	return sup.ApplyConfigWithGroups(settings, nodes, groups)
+}
+
+// Updater 暴露内部 updater 供后台任务使用
+func (s *Server) Updater() *updater.Updater {
+	return s.updater
+}

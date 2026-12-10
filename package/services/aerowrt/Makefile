@@ -6,7 +6,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=aerowrt
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=AeroWrt Developers
@@ -70,12 +70,6 @@ define Package/aerowrt/install
 
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/aerowrt
 	$(INSTALL_DATA) ./files/luci/view/overview.js $(1)/www/luci-static/resources/view/aerowrt/overview.js
-
-	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller
-	$(INSTALL_DATA) ./files/luci/controller/aerowrt.lua $(1)/usr/lib/lua/luci/controller/aerowrt.lua
-
-	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/model/cbi
-	$(INSTALL_DATA) ./files/luci/cbi/aerowrt.lua $(1)/usr/lib/lua/luci/model/cbi/aerowrt.lua
 endef
 
 $(eval $(call GoPackage/GoSubMenuAnnotation,aerowrt))

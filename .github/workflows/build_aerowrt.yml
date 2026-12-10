@@ -95,12 +95,10 @@ jobs:
 
             cp "$SRC_DIR/files/aerowrt.config" "$WORK_DIR/data/etc/config/aerowrt"
 
-            # 组装 LuCI 服务菜单、ACL 权限、JS 视图及 Lua 控制器
+            # 组装 LuCI 服务菜单、ACL 权限与 JS 视图 (不再安装 Lua controller/cbi, 避免与 menu.d 重复注册且依赖 luci-compat)
             mkdir -p "$WORK_DIR/data/usr/share/luci/menu.d"
             mkdir -p "$WORK_DIR/data/usr/share/rpcd/acl.d"
             mkdir -p "$WORK_DIR/data/www/luci-static/resources/view/aerowrt"
-            mkdir -p "$WORK_DIR/data/usr/lib/lua/luci/controller"
-            mkdir -p "$WORK_DIR/data/usr/lib/lua/luci/model/cbi"
 
             mkdir -p "$WORK_DIR/data/www/aerowrt"
             cp -r "$SRC_DIR/src/web/dist/"* "$WORK_DIR/data/www/aerowrt/"
@@ -108,13 +106,11 @@ jobs:
             cp -r "$SRC_DIR/files/luci/menu.d/"* "$WORK_DIR/data/usr/share/luci/menu.d/"
             cp -r "$SRC_DIR/files/luci/acl.d/"* "$WORK_DIR/data/usr/share/rpcd/acl.d/"
             cp "$SRC_DIR/files/luci/view/overview.js" "$WORK_DIR/data/www/luci-static/resources/view/aerowrt/overview.js"
-            cp "$SRC_DIR/files/luci/controller/aerowrt.lua" "$WORK_DIR/data/usr/lib/lua/luci/controller/aerowrt.lua"
-            cp "$SRC_DIR/files/luci/cbi/aerowrt.lua" "$WORK_DIR/data/usr/lib/lua/luci/model/cbi/aerowrt.lua"
 
             # 3. 构造 control 控制信息
             {
               echo "Package: aerowrt"
-              echo "Version: ${PKG_VERSION}-2"
+              echo "Version: ${PKG_VERSION}-3"
               echo "Depends: libc, ca-bundle, sing-box, kmod-tun, mosdns"
               echo "Section: net"
               echo "Category: Network"
@@ -152,7 +148,7 @@ jobs:
             echo "2.0" > "$WORK_DIR/debian-binary"
 
             # 6. 生成标准 IPK 安装包
-            IPK_NAME="aerowrt_${PKG_VERSION}-2_${IPK_ARCH}.ipk"
+            IPK_NAME="aerowrt_${PKG_VERSION}-3_${IPK_ARCH}.ipk"
             tar -czf "bin/packages/$IPK_NAME" -C "$WORK_DIR" debian-binary control.tar.gz data.tar.gz
 
             # 7. 生成独立免包解压版 (Standalone Tarball)
@@ -183,10 +179,10 @@ jobs:
             ---
 
             #### 📦 架构适配指南：
-            * **x86_64**：`aerowrt_${{ env.PKG_VERSION }}-1_x86_64.ipk`（软路由、虚拟机、通用 PC）
-            * **aarch64**：`aerowrt_${{ env.PKG_VERSION }}-1_aarch64_cortex-a53.ipk`（京东云 亚瑟/雅典娜、红米 AX6000、斐讯 N1 等）
-            * **mipsel_24kc**：`aerowrt_${{ env.PKG_VERSION }}-1_mipsel_24kc.ipk`（歌华链 GHL-R-001、MT7621 路由）
-            * **arm_cortex-a7**：`aerowrt_${{ env.PKG_VERSION }}-1_arm_cortex-a7_neon-vfpv4.ipk`（ARM 32位路由）
+            * **x86_64**：`aerowrt_${{ env.PKG_VERSION }}-3_x86_64.ipk`（软路由、虚拟机、通用 PC）
+            * **aarch64**：`aerowrt_${{ env.PKG_VERSION }}-3_aarch64_cortex-a53.ipk`（京东云 亚瑟/雅典娜、红米 AX6000、斐讯 N1 等）
+            * **mipsel_24kc**：`aerowrt_${{ env.PKG_VERSION }}-3_mipsel_24kc.ipk`（歌华链 GHL-R-001、MT7621 路由）
+            * **arm_cortex-a7**：`aerowrt_${{ env.PKG_VERSION }}-3_arm_cortex-a7_neon-vfpv4.ipk`（ARM 32位路由）
 
             ---
 
@@ -196,7 +192,7 @@ jobs:
             上传对应架构的 `.ipk` 到路由器的 `/tmp/` 目录，执行命令：
             ```bash
             opkg update
-            opkg install /tmp/aerowrt_${{ env.PKG_VERSION }}-1_<你的架构>.ipk
+            opkg install /tmp/aerowrt_${{ env.PKG_VERSION }}-3_<你的架构>.ipk
             ```
             安装完成后服务会自动启用并启动！
 

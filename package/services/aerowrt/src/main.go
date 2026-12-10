@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -31,7 +32,8 @@ func main() {
 		HttpPort:     *httpPort,
 		MosDNSPort:   *mosdnsPort,
 		RoutingMode:  "bypass_cn",
-		DNSMode:      model.DNSModeMosDNS,
+		// 默认接入本机 MosDNS 分流; MosDNS 未运行时自动回退到内置分流, 不会断解析
+		DNSMode: model.DNSModeMosDNS,
 	}
 
 	apiServer := server.NewServer(settings)
@@ -48,10 +50,35 @@ func main() {
 	// 启动时如果已有保存的节点，自动拉起 Sing-box 核心进程与透明代理
 	initialNodes := apiServer.GetNodes()
 	if len(initialNodes) > 0 {
-		if err := supervisor.ApplyConfig(apiServer.GetSettings(), initialNodes); err != nil {
+		if err := supervisor.ApplyConfigWithGroups(apiServer.GetSettings(), initialNodes, apiServer.GetGroups()); err != nil {
 			log.Printf("[WARN] Failed to start Sing-box core: %v", err)
 		}
 	}
+
+	// 后台维护国内分流规则集 (geoip-cn / geosite-cn, 合计约 100KB): 缺失时立即下载, 之后每天检查一次 (7 天过期)
+	stopRulesCh := make(chan struct{})
+	go func() {
+		ruleDir := filepath.Join(filepath.Dir(*storePath), "rules")
+		for {
+			changed, err := apiServer.Updater().EnsureRuleSets(ruleDir, "")
+			if err != nil {
+				supervisor.AddLog("WARN", fmt.Sprintf("Rule-set update incomplete: %v", err))
+			}
+			if changed {
+				supervisor.AddLog("SUCCESS", "CN rule-sets downloaded, reloading core")
+				_ = apiServer.Reapply()
+			}
+			wait := 24 * time.Hour
+			if err != nil {
+				wait = 10 * time.Minute
+			}
+			select {
+			case <-stopRulesCh:
+				return
+			case <-time.After(wait):
+			}
+		}
+	}()
 
 	mux := http.NewServeMux()
 
@@ -83,6 +110,7 @@ func main() {
 		sig := <-sigChan
 		log.Printf("[INFO] Received signal %v, gracefully shutting down AeroWrt...", sig)
 		close(stopWorkerCh)
+		close(stopRulesCh)
 		supervisor.Stop()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

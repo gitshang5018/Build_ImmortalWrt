@@ -17,8 +17,9 @@ grep -q "GO_PKG_DEFAULT_LDFLAGS" "$PKG_DIR/Makefile" || { echo "FAIL: Makefile �
 [ -f "$PKG_DIR/files/luci/menu.d/luci-app-aerowrt.json" ] || { echo "FAIL: LuCI menu.d 缺失"; exit 1; }
 [ -f "$PKG_DIR/files/luci/acl.d/luci-app-aerowrt.json" ] || { echo "FAIL: LuCI acl.d 缺失"; exit 1; }
 [ -f "$PKG_DIR/files/luci/view/overview.js" ] || { echo "FAIL: LuCI view 缺失"; exit 1; }
-[ -f "$PKG_DIR/files/luci/controller/aerowrt.lua" ] || { echo "FAIL: LuCI controller 缺失"; exit 1; }
-[ -f "$PKG_DIR/files/luci/cbi/aerowrt.lua" ] || { echo "FAIL: LuCI cbi 缺失"; exit 1; }
+[ ! -e "$PKG_DIR/files/luci/controller/aerowrt.lua" ] || { echo "FAIL: 不应再安装 Lua controller (与 menu.d 重复)"; exit 1; }
+! grep -q "firewall.aerowrt_wan=rule" "$PKG_DIR/files/aerowrt.init" || { echo "FAIL: 控制台不得对 WAN 开放"; exit 1; }
+! grep -q "ENABLE_DEPRECATED" "$PKG_DIR/files/aerowrt.init" || { echo "FAIL: 不应依赖 sing-box 已移除的 deprecated 开关"; exit 1; }
 
 echo "=== 2. 运行 Go 自动化单元测试 ==="
 pushd "$PKG_DIR/src" >/dev/null

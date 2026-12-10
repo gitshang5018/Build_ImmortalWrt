@@ -1,28 +1,24 @@
 package parser
 
 import (
+	"aerowrt/internal/model"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
-	"aerowrt/internal/model"
 )
 
 func ParseSubscriptionContent(content string) ([]model.Node, error) {
 	trimmed := strings.TrimSpace(content)
-	decodedBytes, err := base64.StdEncoding.DecodeString(trimmed)
-	if err != nil {
-		decodedBytes, err = base64.RawStdEncoding.DecodeString(trimmed)
-	}
 	rawText := trimmed
-	if err == nil {
-		rawText = string(decodedBytes)
+	if decoded, ok := decodeBase64(strings.ReplaceAll(strings.ReplaceAll(trimmed, "\r", ""), "\n", "")); ok {
+		rawText = string(decoded)
 	}
 
 	var nodes []model.Node
-	lines := strings.Split(rawText, "\n")
+	lines := strings.Split(strings.ReplaceAll(rawText, "\r", ""), "\n")
 	for i, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -61,20 +57,32 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		port = p
 	}
 
+	q := u.Query()
 	node := &model.Node{
-		Tag:      tag,
-		Server:   host,
-		Port:     port,
-		Security: u.Query().Get("security"),
-		SNI:      u.Query().Get("sni"),
+		Tag:         tag,
+		Server:      host,
+		Port:        port,
+		Security:    q.Get("security"),
+		SNI:         firstNonEmpty(q.Get("sni"), q.Get("peer")),
+		Host:        q.Get("host"),
+		Flow:        q.Get("flow"),
+		Fingerprint: q.Get("fp"),
+		Insecure:    isTrue(q.Get("allowInsecure")) || isTrue(q.Get("insecure")),
+		ALPN:        splitList(q.Get("alpn")),
 	}
 
-	network := u.Query().Get("type")
+	network := q.Get("type")
 	if network == "" {
-		network = u.Query().Get("network")
+		network = q.Get("network")
+	}
+	if network == "tcp" || network == "raw" {
+		network = ""
 	}
 	node.Network = network
-	node.Path = u.Query().Get("path")
+	node.Path = q.Get("path")
+	if network == "grpc" {
+		node.Path = firstNonEmpty(q.Get("serviceName"), q.Get("path"))
+	}
 
 	switch u.Scheme {
 	case "vless":
@@ -82,8 +90,8 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		if u.User != nil {
 			node.UUID = u.User.Username()
 		}
-		node.PublicKey = u.Query().Get("pbk")
-		node.ShortID = u.Query().Get("sid")
+		node.PublicKey = q.Get("pbk")
+		node.ShortID = q.Get("sid")
 		return node, nil
 	case "trojan":
 		node.Protocol = model.ProtocolTrojan
@@ -102,11 +110,7 @@ func ParseNodeLink(link string) (*model.Node, error) {
 				parts := strings.SplitN(rawInfo, ":", 2)
 				node.Method = parts[0]
 				node.Password = parts[1]
-			} else if dec, err := base64.StdEncoding.DecodeString(rawInfo); err == nil && strings.Contains(string(dec), ":") {
-				parts := strings.SplitN(string(dec), ":", 2)
-				node.Method = parts[0]
-				node.Password = parts[1]
-			} else if dec, err := base64.RawStdEncoding.DecodeString(rawInfo); err == nil && strings.Contains(string(dec), ":") {
+			} else if dec, ok := decodeBase64(rawInfo); ok && strings.Contains(string(dec), ":") {
 				parts := strings.SplitN(string(dec), ":", 2)
 				node.Method = parts[0]
 				node.Password = parts[1]
@@ -123,7 +127,14 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		node.Protocol = model.ProtocolHysteria2
 		if u.User != nil {
 			node.Password = u.User.Username()
+			// 兼容 hy2://user:pass@ 形式
+			if pwd, ok := u.User.Password(); ok && pwd != "" {
+				node.Password = u.User.Username() + ":" + pwd
+			}
 		}
+		node.Obfs = q.Get("obfs")
+		node.ObfsPassword = q.Get("obfs-password")
+		node.Network = ""
 		return node, nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", u.Scheme)
@@ -132,12 +143,9 @@ func ParseNodeLink(link string) (*model.Node, error) {
 
 func parseVMessLink(link string) (*model.Node, error) {
 	b64 := strings.TrimPrefix(link, "vmess://")
-	decoded, err := base64.StdEncoding.DecodeString(b64)
-	if err != nil {
-		decoded, err = base64.RawStdEncoding.DecodeString(b64)
-		if err != nil {
-			return nil, err
-		}
+	decoded, ok := decodeBase64(strings.TrimSpace(b64))
+	if !ok {
+		return nil, fmt.Errorf("invalid vmess base64")
 	}
 	var data struct {
 		V    interface{} `json:"v"`
@@ -151,6 +159,8 @@ func parseVMessLink(link string) (*model.Node, error) {
 		Path string      `json:"path"`
 		TLS  string      `json:"tls"`
 		SNI  string      `json:"sni"`
+		ALPN string      `json:"alpn"`
+		FP   string      `json:"fp"`
 	}
 	if err := json.Unmarshal(decoded, &data); err != nil {
 		return nil, err
@@ -168,23 +178,65 @@ func parseVMessLink(link string) (*model.Node, error) {
 	if tag == "" {
 		tag = data.Add
 	}
-	sni := data.SNI
-	if sni == "" {
-		sni = data.Host
-	}
-	sec := data.TLS
-	if sec == "" && data.Host != "" {
+	// 注意: host 是 ws/h2 的 Host 头, 不代表启用 TLS; 只有 tls 字段为 "tls" 时才开 TLS
+	sec := ""
+	if strings.EqualFold(data.TLS, "tls") {
 		sec = "tls"
 	}
+	sni := data.SNI
+	if sni == "" && sec == "tls" {
+		sni = data.Host
+	}
+	network := data.Net
+	if network == "tcp" {
+		network = ""
+	}
 	return &model.Node{
-		Tag:      tag,
-		Protocol: model.ProtocolVMess,
-		Server:   data.Add,
-		Port:     port,
-		UUID:     data.ID,
-		Network:  data.Net,
-		Path:     data.Path,
-		Security: sec,
-		SNI:      sni,
+		Tag:         tag,
+		Protocol:    model.ProtocolVMess,
+		Server:      data.Add,
+		Port:        port,
+		UUID:        data.ID,
+		Network:     network,
+		Path:        data.Path,
+		Host:        data.Host,
+		Security:    sec,
+		SNI:         sni,
+		ALPN:        splitList(data.ALPN),
+		Fingerprint: data.FP,
 	}, nil
+}
+
+// decodeBase64 依次尝试标准/无填充/URL 安全编码 (订阅常见的三种写法)
+func decodeBase64(s string) ([]byte, bool) {
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if b, err := enc.DecodeString(s); err == nil {
+			return b, true
+		}
+	}
+	return nil, false
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func isTrue(v string) bool {
+	v = strings.ToLower(strings.TrimSpace(v))
+	return v == "1" || v == "true" || v == "yes"
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
