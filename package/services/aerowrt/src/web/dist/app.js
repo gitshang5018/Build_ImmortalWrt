@@ -1,3 +1,13 @@
+// 统一解析接口响应: 后端出错时可能返回纯文本, 避免 "Unexpected token" 掩盖真实错误
+async function readJSON(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    return { success: false, error: (text || '').trim() || ('HTTP ' + res.status) };
+  }
+}
+
 // AeroWrt WebUI Client Engine
 let currentNodes = [];
 let currentSubscriptions = [];
@@ -87,7 +97,7 @@ function switchTab(tabId) {
 async function loadStatus() {
   try {
     const res = await fetch('/api/status');
-    const data = await res.json();
+    const data = await readJSON(res);
 
     activeNodeId = data.active_node || '';
 
@@ -165,7 +175,7 @@ async function loadStatus() {
 async function loadNodes() {
   try {
     const res = await fetch('/api/nodes');
-    currentNodes = await res.json();
+    currentNodes = await readJSON(res);
     renderQuickNodes();
     renderNodesTable();
     updateActiveNodeDisplay();
@@ -261,7 +271,7 @@ function renderNodesTable() {
   tbody.innerHTML = '';
 
   if (currentNodes.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--text-muted);">暂无节点，请点击上方「+ 手动添加节点」或「导入订阅/文本」</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 24px; color: var(--text-muted);">暂无节点，请点击上方「+ 手动添加节点」或「导入订阅/文本」</td></tr>';
     return;
   }
 
@@ -277,7 +287,8 @@ function renderNodesTable() {
     }
 
     tr.innerHTML = `
-      <td><strong>${escapeHtml(node.tag || node.server)}</strong></td>
+      <td><input type="checkbox" class="node-select" value="${escapeHtml(node.id)}"></td>
+      <td><strong>${escapeHtml(node.tag || node.server)}</strong>${node.sub_id ? ' <span class="text-muted" style="font-size: 11px;" title="来自订阅">📡</span>' : ''}</td>
       <td><span class="pill">${(node.protocol || 'vless').toUpperCase()}</span></td>
       <td><code>${escapeHtml(node.server)}</code></td>
       <td>${node.port}</td>
@@ -299,7 +310,7 @@ function renderNodesTable() {
 async function loadSubscriptions() {
   try {
     const res = await fetch('/api/subscriptions');
-    currentSubscriptions = await res.json();
+    currentSubscriptions = await readJSON(res);
     const tbody = document.getElementById('subs-table-body');
     if (!tbody) return;
     tbody.innerHTML = '';
@@ -331,7 +342,7 @@ async function loadSubscriptions() {
 async function loadLogs() {
   try {
     const res = await fetch('/api/logs');
-    const data = await res.json();
+    const data = await readJSON(res);
     const logs = data.logs || [];
 
     const miniConsole = document.getElementById('log-console-mini');
@@ -369,7 +380,7 @@ async function switchNode(nodeId) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ node_id: nodeId }),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       activeNodeId = nodeId;
       renderQuickNodes();
@@ -390,7 +401,7 @@ async function deleteNode(nodeId) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: nodeId }),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       currentNodes = currentNodes.filter(n => n.id !== nodeId);
       renderQuickNodes();
@@ -423,7 +434,7 @@ async function pingSingleNode(nodeId, btn) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    const results = await res.json();
+    const results = await readJSON(res);
     if (results[nodeId] !== undefined) {
       const node = currentNodes.find(n => n.id === nodeId);
       if (node) {
@@ -452,7 +463,7 @@ async function pingAllNodes() {
 
   try {
     const res = await fetch('/api/nodes/ping', { method: 'POST' });
-    const results = await res.json();
+    const results = await readJSON(res);
     currentNodes.forEach(node => {
       if (results[node.id] !== undefined) {
         node.delay_ms = results[node.id];
@@ -550,7 +561,7 @@ async function doImportSubscription() {
       throw new Error(errText);
     }
 
-    const data = await res.json();
+    const data = await readJSON(res);
     if (msgEl) {
       msgEl.style.color = 'var(--success)';
       msgEl.textContent = `✅ 成功解析并导入 ${data.imported} 个节点！`;
@@ -580,9 +591,13 @@ async function updateSubscription(subUrl) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: subUrl }),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
+    if (!data.success) {
+      alert('更新失败: ' + (data.error || '未知错误'));
+      return;
+    }
     if (data.success) {
-      alert(`订阅更新成功！已同步 ${data.imported} 个节点。`);
+      alert(`订阅更新成功！新增 ${data.imported || 0} 个，更新 ${data.updated || 0} 个，移除 ${data.removed || 0} 个。`);
       loadNodes();
       loadStatus();
       loadSubscriptions();
@@ -595,16 +610,18 @@ async function updateSubscription(subUrl) {
 async function deleteSubscription(subId, subUrl) {
   const sub = (currentSubscriptions || []).find(s => s.id === subId);
   const displayName = sub ? `${sub.name} (${sub.node_count} 个节点)` : (subUrl || subId);
-  if (!confirm(`确定要删除订阅源「${displayName}」吗？\n\n注意：仅删除订阅记录。该订阅此前导入的节点将保留在节点管理列表中，如需清理请到节点管理页手动删除。`)) return;
+  if (!confirm(`确定要删除订阅源「${displayName}」吗？`)) return;
+  const alsoDeleteNodes = confirm('是否同时删除该订阅导入的所有节点？\n\n确定 = 一并删除；取消 = 保留节点（转为手动节点）');
   try {
     const res = await fetch('/api/subscriptions/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: subId, url: subUrl }),
+      body: JSON.stringify({ id: subId, url: subUrl, also_delete_nodes: alsoDeleteNodes }),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       loadSubscriptions();
+      loadNodes();
       loadStatus();
     } else {
       alert('删除失败: ' + (data.error || '未知错误'));
@@ -653,7 +670,7 @@ async function checkUpdateNow() {
   const proxy = getSelectedProxy();
   try {
     const res = await fetch(`/api/core/check?core=sing-box&proxy=${encodeURIComponent(proxy)}`);
-    const data = await res.json();
+    const data = await readJSON(res);
     if (latestEl) {
       latestEl.textContent = `${data.latest_version} (${data.has_update ? '发现更新' : '已是最新'})`;
     }
@@ -678,7 +695,7 @@ async function triggerCoreUpgrade() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ core: 'sing-box', proxy: proxy }),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (msgEl) {
       msgEl.style.color = 'var(--success)';
       msgEl.textContent = data.message || '升级成功！';
@@ -702,7 +719,7 @@ async function restartCoreProcess() {
   if (gatewayStatus) gatewayStatus.textContent = '⏳ 启动内核中...';
   try {
     const res = await fetch('/api/core/restart', { method: 'POST' });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       loadStatus();
       loadLogs();
@@ -720,7 +737,7 @@ async function restartCoreProcess() {
 async function loadSettings() {
   try {
     const res = await fetch('/api/settings');
-    const data = await res.json();
+    const data = await readJSON(res);
 
     const routingMode = document.getElementById('setting-routing-mode');
     if (routingMode && data.routing_mode) routingMode.value = data.routing_mode;
@@ -802,7 +819,7 @@ async function saveSettings() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       if (statusMsg) {
         statusMsg.style.color = 'var(--success)';
@@ -901,7 +918,7 @@ async function doSaveChainProxy() {
         chain_node_id: parentId,
       }),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       if (msgEl) {
         msgEl.style.color = 'var(--success)';
@@ -949,6 +966,14 @@ function openNodeEditorModal(nodeId = '') {
   const pubkeyInput = document.getElementById('node-edit-publickey');
   const shortidInput = document.getElementById('node-edit-shortid');
   const chainSel = document.getElementById('node-edit-chain');
+  const hostInput = document.getElementById('node-edit-host');
+  const flowSel = document.getElementById('node-edit-flow');
+  const alpnInput = document.getElementById('node-edit-alpn');
+  const fpSel = document.getElementById('node-edit-fp');
+  const insecureChk = document.getElementById('node-edit-insecure');
+  const obfsSel = document.getElementById('node-edit-obfs');
+  const obfsPwdInput = document.getElementById('node-edit-obfs-password');
+  const subHint = document.getElementById('node-edit-subhint');
 
   if (chainSel) {
     chainSel.innerHTML = '<option value="">(直连 - 无前置跳板)</option>';
@@ -974,9 +999,18 @@ function openNodeEditorModal(nodeId = '') {
     if (uuidInput) uuidInput.value = node.uuid || '';
     if (pwdInput) pwdInput.value = node.password || '';
     if (methodSel && node.method) methodSel.value = node.method;
-    if (netSel && node.network) netSel.value = node.network;
-    if (pathInput) pathInput.value = node.path || '/';
-    if (secSel && node.security) secSel.value = node.security;
+    if (methodSel && !node.method) methodSel.selectedIndex = 0;
+    if (netSel) netSel.value = node.network || 'tcp';
+    if (pathInput) pathInput.value = node.path || '';
+    if (secSel) secSel.value = node.security || 'none';
+    if (hostInput) hostInput.value = node.host || '';
+    if (flowSel) flowSel.value = node.flow || '';
+    if (alpnInput) alpnInput.value = (node.alpn || []).join(',');
+    if (fpSel) fpSel.value = node.fingerprint || '';
+    if (insecureChk) insecureChk.checked = !!node.insecure;
+    if (obfsSel) obfsSel.value = node.obfs || '';
+    if (obfsPwdInput) obfsPwdInput.value = node.obfs_password || '';
+    if (subHint) subHint.style.display = node.sub_id ? 'block' : 'none';
     if (sniInput) sniInput.value = node.sni || '';
     if (pubkeyInput) pubkeyInput.value = node.public_key || '';
     if (shortidInput) shortidInput.value = node.short_id || '';
@@ -990,8 +1024,17 @@ function openNodeEditorModal(nodeId = '') {
     if (portInput) portInput.value = 443;
     if (uuidInput) uuidInput.value = '';
     if (pwdInput) pwdInput.value = '';
-    if (pathInput) pathInput.value = '/';
+    if (pathInput) pathInput.value = '';
+    if (netSel) netSel.value = 'tcp';
     if (secSel) secSel.value = 'none';
+    if (hostInput) hostInput.value = '';
+    if (flowSel) flowSel.value = '';
+    if (alpnInput) alpnInput.value = '';
+    if (fpSel) fpSel.value = '';
+    if (insecureChk) insecureChk.checked = false;
+    if (obfsSel) obfsSel.value = '';
+    if (obfsPwdInput) obfsPwdInput.value = '';
+    if (subHint) subHint.style.display = 'none';
     if (sniInput) sniInput.value = '';
     if (pubkeyInput) pubkeyInput.value = '';
     if (shortidInput) shortidInput.value = '';
@@ -1029,13 +1072,31 @@ function handleProtocolChange() {
   } else {
     if (groupMethod) groupMethod.style.display = 'none';
   }
+
+  const show = (id, on) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = on ? '' : 'none';
+  };
+  const isHy2 = proto === 'hysteria2';
+  const isSS = proto === 'shadowsocks';
+  show('group-node-transport', !isHy2 && !isSS);
+  show('group-node-host', !isHy2 && !isSS);
+  show('group-node-flow', proto === 'vless');
+  show('group-node-security', !isHy2 && !isSS);
+  show('group-node-security-row', !isSS);
+  show('group-node-tlsopts', !isSS);
+  show('group-node-fp', !isHy2);
+  show('group-node-insecure', !isSS);
+  show('group-node-hy2', isHy2);
+  handleSecurityChange();
 }
 
 function handleSecurityChange() {
   const sec = document.getElementById('node-edit-security')?.value || 'none';
+  const proto = document.getElementById('node-edit-proto')?.value || 'vless';
   const groupReality = document.getElementById('group-node-reality');
   if (groupReality) {
-    groupReality.style.display = sec === 'reality' ? 'flex' : 'none';
+    groupReality.style.display = (sec === 'reality' && proto !== 'hysteria2' && proto !== 'shadowsocks') ? 'flex' : 'none';
   }
 }
 
@@ -1049,7 +1110,14 @@ async function doSaveNode() {
   const password = document.getElementById('node-edit-password')?.value?.trim() || '';
   const method = document.getElementById('node-edit-method')?.value || '';
   const network = document.getElementById('node-edit-network')?.value || 'tcp';
-  const path = document.getElementById('node-edit-path')?.value?.trim() || '/';
+  const path = document.getElementById('node-edit-path')?.value?.trim() || '';
+  const host = document.getElementById('node-edit-host')?.value?.trim() || '';
+  const flow = document.getElementById('node-edit-flow')?.value || '';
+  const alpn = (document.getElementById('node-edit-alpn')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+  const fingerprint = document.getElementById('node-edit-fp')?.value || '';
+  const insecure = !!document.getElementById('node-edit-insecure')?.checked;
+  const obfs = document.getElementById('node-edit-obfs')?.value || '';
+  const obfsPassword = document.getElementById('node-edit-obfs-password')?.value?.trim() || '';
   const security = document.getElementById('node-edit-security')?.value || 'none';
   const sni = document.getElementById('node-edit-sni')?.value?.trim() || '';
   const publicKey = document.getElementById('node-edit-publickey')?.value?.trim() || '';
@@ -1083,6 +1151,13 @@ async function doSaveNode() {
     public_key: publicKey,
     short_id: shortId,
     chain_node: chainNode,
+    host: host,
+    flow: proto === 'vless' ? flow : '',
+    alpn: alpn,
+    fingerprint: fingerprint,
+    insecure: insecure,
+    obfs: obfs,
+    obfs_password: obfsPassword,
   };
 
   const endpoint = id ? '/api/nodes/edit' : '/api/nodes/add';
@@ -1099,7 +1174,7 @@ async function doSaveNode() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       if (msgEl) {
         msgEl.style.color = 'var(--success)';
@@ -1142,7 +1217,7 @@ let currentGroups = [];
 async function loadGroups() {
   try {
     const res = await fetch('/api/groups');
-    currentGroups = await res.json() || [];
+    currentGroups = await readJSON(res) || [];
     renderGroupsTable();
   } catch (err) {
     console.error('Failed to load groups:', err);
@@ -1279,7 +1354,7 @@ async function doSaveGroup() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       if (msgEl) { msgEl.style.color = 'var(--success)'; msgEl.textContent = '✅ 分组已保存，sing-box 配置已重载！'; }
       setTimeout(() => {
@@ -1305,7 +1380,7 @@ async function deleteGroup(groupId, groupTag) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: groupId }),
     });
-    const data = await res.json();
+    const data = await readJSON(res);
     if (data.success) {
       loadGroups();
       loadLogs();
@@ -1329,3 +1404,34 @@ window.addEventListener('DOMContentLoaded', () => {
   // 周期性拉取日志流
   logInterval = setInterval(loadLogs, 3000);
 });
+
+function toggleSelectAllNodes(checked) {
+  document.querySelectorAll('.node-select').forEach(cb => { cb.checked = checked; });
+}
+
+async function deleteSelectedNodes() {
+  const ids = Array.from(document.querySelectorAll('.node-select:checked')).map(cb => cb.value);
+  if (ids.length === 0) {
+    alert('请先勾选要删除的节点');
+    return;
+  }
+  if (!confirm(`确定删除选中的 ${ids.length} 个节点吗？`)) return;
+  try {
+    const res = await fetch('/api/nodes/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: ids }),
+    });
+    const data = await readJSON(res);
+    if (!data.success) {
+      alert('删除失败: ' + (data.error || '未知错误'));
+      return;
+    }
+    const all = document.getElementById('nodes-select-all');
+    if (all) all.checked = false;
+    loadNodes();
+    loadStatus();
+  } catch (err) {
+    alert('删除请求失败: ' + err.message);
+  }
+}

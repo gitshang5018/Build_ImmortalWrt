@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AeroWrt - OpenWrt 现代透明代理管理台</title>
-  <link rel="stylesheet" href="/app.css?v=1.0.1">
+  <link rel="stylesheet" href="/app.css?v=1.1.0">
 </head>
 <body>
   <div class="app-layout">
@@ -174,12 +174,14 @@
                 <button class="btn btn-primary btn-sm" onclick="openNodeEditorModal()">+ 手动添加节点</button>
                 <button class="btn btn-secondary btn-sm" onclick="openImportModal()">📥 导入订阅/文本</button>
                 <button class="btn btn-secondary btn-sm" onclick="pingAllNodes()">⚡ 批量测速</button>
+                <button class="btn btn-secondary btn-sm" style="color: var(--danger);" onclick="deleteSelectedNodes()">🗑️ 删除选中</button>
               </div>
             </div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th style="width: 28px;"><input type="checkbox" id="nodes-select-all" onchange="toggleSelectAllNodes(this.checked)"></th>
                     <th>节点名称</th>
                     <th>协议</th>
                     <th>服务器地址</th>
@@ -599,23 +601,39 @@
           </select>
         </div>
 
-        <div class="form-row">
+        <div class="form-row" id="group-node-transport">
           <div class="form-group">
             <label class="form-label">传输协议 (Network)</label>
             <select class="form-select" id="node-edit-network">
               <option value="tcp">TCP</option>
               <option value="ws">WebSocket (ws)</option>
               <option value="grpc">gRPC</option>
+              <option value="httpupgrade">HTTPUpgrade</option>
+              <option value="http">HTTP/2 (h2)</option>
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">WS / gRPC 路径 (Path)</label>
+            <label class="form-label">路径 (Path) / gRPC 服务名</label>
             <input type="text" class="form-input" id="node-edit-path" placeholder="/">
           </div>
         </div>
 
-        <div class="form-row">
+        <div class="form-row" id="group-node-host">
           <div class="form-group">
+            <label class="form-label">伪装 Host (ws/h2/httpupgrade)</label>
+            <input type="text" class="form-input" id="node-edit-host" placeholder="留空则使用 SNI">
+          </div>
+          <div class="form-group" id="group-node-flow">
+            <label class="form-label">流控 (Flow, 仅 VLESS)</label>
+            <select class="form-select" id="node-edit-flow">
+              <option value="">无</option>
+              <option value="xtls-rprx-vision">xtls-rprx-vision</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row" id="group-node-security-row">
+          <div class="form-group" id="group-node-security">
             <label class="form-label">安全类型 (Security / TLS)</label>
             <select class="form-select" id="node-edit-security" onchange="handleSecurityChange()">
               <option value="none">None (不加密)</option>
@@ -627,6 +645,48 @@
             <label class="form-label">SNI / 伪装域名</label>
             <input type="text" class="form-input" id="node-edit-sni" placeholder="例如: www.microsoft.com">
           </div>
+        </div>
+
+        <div class="form-row" id="group-node-tlsopts">
+          <div class="form-group">
+            <label class="form-label">ALPN (逗号分隔)</label>
+            <input type="text" class="form-input" id="node-edit-alpn" placeholder="例如: h2,http/1.1 或 h3">
+          </div>
+          <div class="form-group" id="group-node-fp">
+            <label class="form-label">uTLS 指纹</label>
+            <select class="form-select" id="node-edit-fp">
+              <option value="">不使用</option>
+              <option value="chrome">chrome</option>
+              <option value="firefox">firefox</option>
+              <option value="safari">safari</option>
+              <option value="ios">ios</option>
+              <option value="edge">edge</option>
+              <option value="random">random</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" id="group-node-insecure">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+            <input type="checkbox" id="node-edit-insecure"> 跳过证书校验 (自签证书节点需勾选)
+          </label>
+        </div>
+
+        <!-- Hysteria2 Fields -->
+        <div class="form-row" id="group-node-hy2" style="display: none;">
+          <div class="form-group">
+            <label class="form-label">混淆类型 (Obfs)</label>
+            <select class="form-select" id="node-edit-obfs">
+              <option value="">不混淆</option>
+              <option value="salamander">salamander</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">混淆密码</label>
+            <input type="text" class="form-input" id="node-edit-obfs-password" placeholder="obfs-password">
+          </div>
+        </div>
+        <div id="node-edit-subhint" style="display: none; font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
+          ⚠️ 该节点来自订阅，订阅更新时会被订阅内容覆盖。
         </div>
 
         <!-- Reality Fields -->
@@ -714,6 +774,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=1.0.1"></script>
+  <script src="/app.js?v=1.1.0"></script>
 </body>
 </html>

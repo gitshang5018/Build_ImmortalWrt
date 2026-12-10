@@ -424,27 +424,53 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	nowStr := time.Now().Format("2006-01-02 15:04:05")
-	for i := range parsedNodes {
-		parsedNodes[i].ID = fmt.Sprintf("node-%d-%d", time.Now().Unix(), i+1)
-		parsedNodes[i].Tag = strings.TrimSpace(parsedNodes[i].Tag)
-		if parsedNodes[i].Tag == "" {
-			parsedNodes[i].Tag = fmt.Sprintf("node-%d", len(s.nodes)+i+1)
-		}
-		s.nodes = append(s.nodes, parsedNodes[i])
-	}
-
+	added, kept, removed := 0, 0, 0
 	if req.URL != "" {
-		subName := req.Name
-		if subName == "" {
-			subName = fmt.Sprintf("订阅源 %d", len(s.subscriptions)+1)
+		// 同一订阅地址再次导入 = 更新订阅: 替换该订阅的节点而不是重复追加
+		subIdx := -1
+		for i, sub := range s.subscriptions {
+			if sub.URL == req.URL {
+				subIdx = i
+				break
+			}
 		}
-		s.subscriptions = append(s.subscriptions, model.Subscription{
-			ID:        fmt.Sprintf("sub-%d", time.Now().Unix()),
-			Name:      subName,
-			URL:       req.URL,
-			UpdatedAt: nowStr,
-			NodeCount: len(parsedNodes),
-		})
+		if subIdx < 0 {
+			subName := req.Name
+			if subName == "" {
+				subName = fmt.Sprintf("订阅源 %d", len(s.subscriptions)+1)
+			}
+			s.subscriptions = append(s.subscriptions, model.Subscription{
+				ID:   fmt.Sprintf("sub-%d", time.Now().UnixNano()/1e6),
+				Name: subName,
+				URL:  req.URL,
+			})
+			subIdx = len(s.subscriptions) - 1
+		} else if req.Name != "" {
+			s.subscriptions[subIdx].Name = req.Name
+		}
+		added, kept, removed = s.replaceSubscriptionNodesLocked(s.subscriptions[subIdx].ID, parsedNodes)
+		s.subscriptions[subIdx].UpdatedAt = nowStr
+		s.subscriptions[subIdx].NodeCount = added + kept
+	} else {
+		// 文本导入: 与已有节点 (同协议/地址/端口/凭据) 重复的跳过
+		existing := map[string]bool{}
+		for _, n := range s.nodes {
+			existing[nodeConnKey(n)] = true
+		}
+		base := time.Now().UnixNano() / 1e6
+		for i := range parsedNodes {
+			if existing[nodeConnKey(parsedNodes[i])] {
+				continue
+			}
+			existing[nodeConnKey(parsedNodes[i])] = true
+			parsedNodes[i].ID = fmt.Sprintf("node-%d-%d", base, i+1)
+			parsedNodes[i].Tag = strings.TrimSpace(parsedNodes[i].Tag)
+			if parsedNodes[i].Tag == "" {
+				parsedNodes[i].Tag = fmt.Sprintf("%s:%d", parsedNodes[i].Server, parsedNodes[i].Port)
+			}
+			s.nodes = append(s.nodes, parsedNodes[i])
+			added++
+		}
 	}
 
 	if s.settings.ActiveNodeID == "" && len(s.nodes) > 0 {
@@ -456,14 +482,16 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	if s.supervisor != nil {
 		s.mu.RLock()
 		_ = s.supervisor.ApplyConfigWithGroups(s.settings, s.nodes, s.groups)
-		s.supervisor.AddLog("SUCCESS", fmt.Sprintf("Imported %d new proxy nodes successfully", len(parsedNodes)))
+		s.supervisor.AddLog("SUCCESS", fmt.Sprintf("Imported nodes: %d new, %d updated, %d removed", added, kept, removed))
 		s.mu.RUnlock()
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success":  true,
-		"imported": len(parsedNodes),
+		"imported": added,
+		"updated":  kept,
+		"removed":  removed,
 		"total":    len(s.nodes),
 	})
 }
@@ -474,55 +502,29 @@ func (s *Server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		ID string `json:"id"`
+		ID  string   `json:"id"`
+		IDs []string `json:"ids"` // 批量删除
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	if req.ID == "" {
 		req.ID = r.URL.Query().Get("id")
 	}
 
+	ids := map[string]bool{}
+	for _, id := range append(req.IDs, req.ID) {
+		if id != "" {
+			ids[id] = true
+		}
+	}
 	s.mu.Lock()
-	newNodes := make([]model.Node, 0, len(s.nodes))
-	for _, n := range s.nodes {
-		if n.ID != req.ID {
-			newNodes = append(newNodes, n)
-		}
-	}
-	s.nodes = newNodes
-	// 清除其他节点指向被删节点的 detour（链式代理）
-	for i := range s.nodes {
-		if s.nodes[i].ChainNode == req.ID {
-			s.nodes[i].ChainNode = ""
-		}
-	}
-	if s.settings.ActiveNodeID == req.ID {
-		if len(s.nodes) > 0 {
-			s.settings.ActiveNodeID = s.nodes[0].ID
-		} else {
-			s.settings.ActiveNodeID = ""
-		}
-	}
-	// 同步把该节点从所有出站分组中移除，并保持 group.Selected 不失效
-	for gi := range s.groups {
-		g := &s.groups[gi]
-		newGroupNodes := make([]string, 0, len(g.Nodes))
-		for _, nid := range g.Nodes {
-			if nid != req.ID {
-				newGroupNodes = append(newGroupNodes, nid)
-			}
-		}
-		g.Nodes = newGroupNodes
-		if g.Selected == req.ID {
-			g.Selected = ""
-		}
-	}
+	s.removeNodesLocked(func(n model.Node) bool { return ids[n.ID] })
 	s.saveToStorageLocked()
 	s.mu.Unlock()
 
 	if s.supervisor != nil {
 		s.mu.RLock()
 		_ = s.supervisor.ApplyConfigWithGroups(s.settings, s.nodes, s.groups)
-		s.supervisor.AddLog("INFO", fmt.Sprintf("Node %s removed", req.ID))
+		s.supervisor.AddLog("INFO", fmt.Sprintf("%d node(s) removed", len(ids)))
 		s.mu.RUnlock()
 	}
 
@@ -823,6 +825,8 @@ func (s *Server) handleNodeAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	node.SubID = ""
+	normalizeEditedNode(&node)
 	node.Tag = strings.TrimSpace(node.Tag)
 	if node.Tag == "" {
 		node.Tag = fmt.Sprintf("%s-%s:%d", node.Protocol, node.Server, node.Port)
@@ -863,16 +867,23 @@ func (s *Server) handleNodeEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var node model.Node
-	if err := json.NewDecoder(r.Body).Decode(&node); err != nil {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var probe struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &probe); err != nil {
 		http.Error(w, "Invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-
-	if node.ID == "" {
+	if probe.ID == "" {
 		http.Error(w, "node id is required", http.StatusBadRequest)
 		return
 	}
+	node := model.Node{ID: probe.ID}
 
 	s.mu.Lock()
 	idx := -1
@@ -888,7 +899,22 @@ func (s *Server) handleNodeEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 保留原有测速值
+	// 在原节点基础上合并: 请求里没带的字段 (订阅来源、混淆参数等) 保持原值
+	node = s.nodes[idx]
+	if err := json.Unmarshal(body, &node); err != nil {
+		s.mu.Unlock()
+		http.Error(w, "Invalid JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	node.ID = s.nodes[idx].ID
+	node.SubID = s.nodes[idx].SubID
+	node.Server = strings.TrimSpace(node.Server)
+	if node.Server == "" || node.Port <= 0 || node.Port > 65535 {
+		s.mu.Unlock()
+		http.Error(w, "Server and a valid Port are required", http.StatusBadRequest)
+		return
+	}
+	normalizeEditedNode(&node)
 	node.DelayMs = s.nodes[idx].DelayMs
 	if node.Tag == "" {
 		node.Tag = s.nodes[idx].Tag
@@ -1070,10 +1096,17 @@ func (s *Server) handleDeleteSubscription(w http.ResponseWriter, r *http.Request
 	// 保守策略：默认仅删除订阅记录不级联节点，前端通过 also_delete_nodes=true 显式触发
 	deletedNodeCount := 0
 	if removedSub != nil && req.AlsoDeleteNodes {
-		// 节点的 ID 是导入时基于时间戳批量分配的 (node-<unix>-<idx>)，无法精准回滚
-		// // 仅靠订阅 URL 信息无法准确识别节点归属，需要扩展 model.Subscription.Nodes 字段
-		// // 当前实现仅删除订阅记录，节点保留并提示用户手动清理
+		subID := removedSub.ID
+		deletedNodeCount = s.removeNodesLocked(func(n model.Node) bool { return n.SubID == subID })
+	} else if removedSub != nil {
+		// 节点保留, 转为手动节点
+		for i := range s.nodes {
+			if s.nodes[i].SubID == removedSub.ID {
+				s.nodes[i].SubID = ""
+			}
+		}
 	}
+	settingsCopy, nodesCopy, groupsCopy := s.settings, append([]model.Node(nil), s.nodes...), append([]model.OutboundGroup(nil), s.groups...)
 	s.saveToStorageLocked()
 	s.mu.Unlock()
 
@@ -1091,8 +1124,10 @@ func (s *Server) handleDeleteSubscription(w http.ResponseWriter, r *http.Request
 		"removed_id":    removedSub.ID,
 		"removed_url":   removedSub.URL,
 		"deleted_nodes": deletedNodeCount,
-		"note":          "仅删除订阅记录；该订阅历史导入的节点未级联清理（如需清理请使用节点管理页删除）",
 	})
+	if deletedNodeCount > 0 && s.supervisor != nil {
+		go func() { _ = s.supervisor.ApplyConfigWithGroups(settingsCopy, nodesCopy, groupsCopy) }()
+	}
 }
 
 func (s *Server) StartAutoUpdateWorker(stopCh <-chan struct{}) {
@@ -1151,15 +1186,20 @@ func (s *Server) autoUpdateSubscriptions() {
 
 		s.mu.Lock()
 		nowStr := time.Now().Format("2006-01-02 15:04:05")
+		added, kept, _ := s.replaceSubscriptionNodesLocked(sub.ID, parsedNodes)
 		for si := range s.subscriptions {
 			if s.subscriptions[si].ID == sub.ID {
 				s.subscriptions[si].UpdatedAt = nowStr
-				s.subscriptions[si].NodeCount = len(parsedNodes)
+				s.subscriptions[si].NodeCount = added + kept
 				break
 			}
 		}
 		s.saveToStorageLocked()
+		settingsCopy, nodesCopy, groupsCopy := s.settings, append([]model.Node(nil), s.nodes...), append([]model.OutboundGroup(nil), s.groups...)
 		s.mu.Unlock()
+		if s.supervisor != nil {
+			_ = s.supervisor.ApplyConfigWithGroups(settingsCopy, nodesCopy, groupsCopy)
+		}
 
 		if s.supervisor != nil {
 			s.supervisor.AddLog("INFO", fmt.Sprintf("Cron: Subscription [%s] auto-updated (%d nodes)", sub.Name, len(parsedNodes)))
@@ -1191,4 +1231,32 @@ func (s *Server) Reapply() error {
 // Updater 暴露内部 updater 供后台任务使用
 func (s *Server) Updater() *updater.Updater {
 	return s.updater
+}
+
+// normalizeEditedNode 统一前端表单的取值: "tcp"/"none" 等占位值转为生成器使用的空值
+func normalizeEditedNode(n *model.Node) {
+	n.Tag = strings.TrimSpace(n.Tag)
+	if n.Network == "tcp" || n.Network == "raw" {
+		n.Network = ""
+	}
+	if n.Security == "none" {
+		n.Security = ""
+	}
+	if n.Protocol == model.ProtocolHysteria2 {
+		n.Network = ""
+		n.Security = "tls"
+	}
+	if n.Security != "reality" {
+		n.PublicKey, n.ShortID = "", ""
+	}
+	if n.Protocol != model.ProtocolHysteria2 {
+		n.Obfs, n.ObfsPassword = "", ""
+	}
+	alpn := n.ALPN[:0:0]
+	for _, a := range n.ALPN {
+		if a = strings.TrimSpace(a); a != "" {
+			alpn = append(alpn, a)
+		}
+	}
+	n.ALPN = alpn
 }

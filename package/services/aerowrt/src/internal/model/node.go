@@ -34,6 +34,7 @@ type Node struct {
 	ObfsPassword string       `json:"obfs_password,omitempty"`
 	DelayMs      int64        `json:"delay_ms"`
 	ChainNode    string       `json:"chain_node,omitempty"` // 前置链式代理节点ID
+	SubID        string       `json:"sub_id,omitempty"`     // 来源订阅 ID, 手动添加/文本导入的节点为空
 }
 
 type GroupType string
