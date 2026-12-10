@@ -113,3 +113,21 @@ func TestCustomDNSParse(t *testing.T) {
 		t.Fatalf("bad dot parse: %v", s)
 	}
 }
+
+func TestRealityKeyNormalizeAndSkip(t *testing.T) {
+	good := "Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw"
+	for _, in := range []string{good, good + "=", strings.NewReplacer("-", "+", "_", "/").Replace(good) + "=", "%20" + good} {
+		if k, err := NormalizeRealityKey(in); err != nil || k != good {
+			t.Fatalf("%q -> %q %v", in, k, err)
+		}
+	}
+	nodes := []model.Node{
+		{ID: "bad", Tag: "BAD", Protocol: model.ProtocolVLESS, Server: "x.com", Port: 443, UUID: "u", Security: "reality", PublicKey: "abc"},
+		twoNodes[1],
+	}
+	m := gen(t, model.SystemSettings{ActiveNodeID: "bad"}, nodes, nil)
+	raw, _ := json.Marshal(m["outbounds"])
+	if strings.Contains(string(raw), "BAD") {
+		t.Fatal("invalid reality node must be skipped")
+	}
+}

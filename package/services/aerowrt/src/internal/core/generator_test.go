@@ -65,8 +65,8 @@ func TestGenerateSingboxTrojanAndReality(t *testing.T) {
 			Port:      443,
 			UUID:      "v-uuid",
 			Security:  "reality",
-			PublicKey: "pbk123",
-			ShortID:   "sid123",
+			PublicKey: "Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw",
+			ShortID:   "a1b2",
 		},
 	}
 
@@ -82,7 +82,7 @@ func TestGenerateSingboxTrojanAndReality(t *testing.T) {
 	}
 
 	// Reality 必须包含 reality 结构
-	if !strings.Contains(configJSON, `"public_key": "pbk123"`) || !strings.Contains(configJSON, `"short_id": "sid123"`) {
+	if !strings.Contains(configJSON, `"public_key": "Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw"`) || !strings.Contains(configJSON, `"short_id": "a1b2"`) {
 		t.Errorf("expected reality block in vless outbound: %s", configJSON)
 	}
 

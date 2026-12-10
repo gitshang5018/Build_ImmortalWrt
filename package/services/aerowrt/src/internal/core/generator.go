@@ -1,8 +1,11 @@
 package core
 
 import (
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/url"
 	"os"
@@ -216,8 +219,15 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 
 	// 标签唯一性处理，避免因重复标签导致 sing-box 解析失败; 保留字也要避开
 	usedTags := map[string]int{"direct": 1, "proxy": 1, "auto-best": 1}
-	processedNodes := make([]model.Node, len(nodes))
-	copy(processedNodes, nodes)
+	// 剔除参数不合法的节点 (如 Reality 公钥错误), 单个坏节点不能拖垮整个核心
+	processedNodes := make([]model.Node, 0, len(nodes))
+	for _, n := range nodes {
+		if err := sanitizeNode(&n); err != nil {
+			log.Printf("[WARN] 跳过节点 %q: %v", n.Tag, err)
+			continue
+		}
+		processedNodes = append(processedNodes, n)
+	}
 	nodeTagMap := make(map[string]string)
 
 	for i := range processedNodes {
@@ -638,4 +648,42 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool) map
 		}
 		return dnsCfg
 	}
+}
+
+// NormalizeRealityKey 把订阅里常见的各种公钥写法统一成 sing-box 要求的 RawURL Base64 (43 字符, 32 字节)
+func NormalizeRealityKey(k string) (string, error) {
+	if u, err := url.PathUnescape(strings.TrimSpace(k)); err == nil {
+		k = u
+	}
+	// 链接里未转义的 "+" 经 query 解码会变成空格, 这里还原
+	k = strings.TrimRight(strings.TrimSpace(k), "=")
+	k = strings.NewReplacer("+", "-", "/", "_", " ", "-").Replace(k)
+	b, err := base64.RawURLEncoding.DecodeString(k)
+	if err != nil || len(b) != 32 {
+		if hb, herr := hex.DecodeString(k); herr == nil && len(hb) == 32 {
+			b = hb
+		} else {
+			return "", fmt.Errorf("Reality 公钥无效 (%q), 应为 43 位 Base64", k)
+		}
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+func sanitizeNode(n *model.Node) error {
+	if n.Server == "" || n.Port <= 0 || n.Port > 65535 {
+		return fmt.Errorf("服务器地址或端口无效")
+	}
+	if n.Protocol == model.ProtocolVLESS && (n.Security == "reality" || n.PublicKey != "") {
+		k, err := NormalizeRealityKey(n.PublicKey)
+		if err != nil {
+			return err
+		}
+		n.PublicKey = k
+		sid := strings.TrimSpace(n.ShortID)
+		if _, err := hex.DecodeString(sid); err != nil || len(sid) > 16 {
+			sid = ""
+		}
+		n.ShortID = sid
+	}
+	return nil
 }
