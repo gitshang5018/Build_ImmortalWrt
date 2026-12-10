@@ -561,9 +561,9 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	}
 	rules = append(rules,
 		hijack,
-		{"inbound": []string{mosdnsInTag}, "outbound": finalOutbound(settings)},
-		{"ip_is_private": true, "outbound": "direct"},
-		{"source_port": srcPorts, "outbound": "direct"},
+		map[string]interface{}{"inbound": []string{mosdnsInTag}, "outbound": finalOutbound(settings)},
+		map[string]interface{}{"ip_is_private": true, "outbound": "direct"},
+		map[string]interface{}{"source_port": srcPorts, "outbound": "direct"},
 	)
 
 	if directDomains := cleanRuleList(settings.DirectDomains); len(directDomains) > 0 {
