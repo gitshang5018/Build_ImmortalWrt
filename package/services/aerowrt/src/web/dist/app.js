@@ -1088,6 +1088,11 @@ function handleProtocolChange() {
   show('group-node-fp', !isHy2);
   show('group-node-insecure', !isSS);
   show('group-node-hy2', isHy2);
+  // HY2 新节点默认勾选跳过证书校验: 自签证书节点不勾就 x509 失败; 编辑已有节点时不改原值
+  if (isHy2 && !document.getElementById('node-edit-id')?.value) {
+    const insecureChk = document.getElementById('node-edit-insecure');
+    if (insecureChk) insecureChk.checked = true;
+  }
   handleSecurityChange();
 }
 

@@ -301,7 +301,13 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 		case model.ProtocolVMess:
 			ob["type"] = "vmess"
 			ob["uuid"] = n.UUID
-			ob["security"] = "auto"
+			// VMess 加密方式: 订阅里 scy=aes-128-gcm 时必须原样传给 sing-box,
+			// 之前硬编码 auto, 部分只认指定加密的服务端 (如 ArgoX) 会握手失败
+			if n.Cipher != "" {
+				ob["security"] = n.Cipher
+			} else {
+				ob["security"] = "auto"
+			}
 			if n.Security == "tls" {
 				ob["tls"] = tlsBlock(n, sni)
 			}
@@ -314,6 +320,9 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			ob["password"] = n.Password
 			t := tlsBlock(n, sni)
 			delete(t, "utls") // QUIC 不支持 uTLS 指纹
+			// HY2 必需开跳过证书验证才通 (自签证书): 最后一道兜底, 即使存量节点
+			// Insecure 字段是 false, 生成的配置也跳过校验, 避免 x509 unknown authority
+			t["insecure"] = true
 			ob["tls"] = t
 			if n.Obfs != "" && n.ObfsPassword != "" {
 				ob["obfs"] = map[string]interface{}{"type": n.Obfs, "password": n.ObfsPassword}
@@ -327,6 +336,12 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 				method = "aes-128-gcm"
 			}
 			ob["method"] = method
+			if n.Plugin != "" {
+				ob["plugin"] = n.Plugin
+			}
+			if n.PluginOpts != "" {
+				ob["plugin_opts"] = n.PluginOpts
+			}
 
 		default:
 			ob["type"] = "vless"

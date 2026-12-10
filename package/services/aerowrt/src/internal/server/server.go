@@ -69,6 +69,11 @@ func (s *Server) LoadFromStorage() error {
 		if s.nodes[i].Tag == "" {
 			s.nodes[i].Tag = fmt.Sprintf("node-%d", i+1)
 		}
+		// 已存 HY2 节点迁移: 之前导入时 Insecure 默认 false, 自签证书节点全不通;
+		// 按 Discli 2026-12-10 的说法 HY2 必需开跳过证书验证, 启动时统一补上
+		if s.nodes[i].Protocol == model.ProtocolHysteria2 {
+			s.nodes[i].Insecure = true
+		}
 	}
 	s.subscriptions = data.Subscriptions
 	if data.Settings.ActiveNodeID != "" {
@@ -302,17 +307,26 @@ func (s *Server) handleSwitch(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	s.settings.ActiveNodeID = req.NodeID
-	var targetTag string
-	for _, n := range s.nodes {
-		if n.ID == req.NodeID {
-			targetTag = strings.TrimSpace(n.Tag)
-			break
+	s.saveToStorageLocked()
+	// 切换必须用生成配置里的真实出站标签 (去重后的), 否则 Clash API 找不到重名节点;
+	// handlePing 里已经是这么做的, handleSwitch 之前用的是原始 Tag
+	tags := core.NodeTags(s.nodes)
+	targetTag := tags[req.NodeID]
+	if targetTag == "" {
+		for _, n := range s.nodes {
+			if n.ID == req.NodeID {
+				targetTag = strings.TrimSpace(n.Tag)
+				break
+			}
 		}
 	}
 	if targetTag == "" && req.NodeID != "" {
 		targetTag = req.NodeID
 	}
-	s.saveToStorageLocked()
+	settingsCopy := s.settings
+	nodesCopy := make([]model.Node, len(s.nodes))
+	copy(nodesCopy, s.nodes)
+	groupsCopy := append([]model.OutboundGroup{}, s.groups...)
 	s.mu.Unlock()
 
 	switchedViaClash := false
@@ -321,9 +335,16 @@ func (s *Server) handleSwitch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !switchedViaClash && s.supervisor != nil {
-		s.mu.RLock()
-		_ = s.supervisor.ApplyConfigWithGroups(s.settings, s.nodes, s.groups)
-		s.mu.RUnlock()
+		if err := s.supervisor.ApplyConfigWithGroups(settingsCopy, nodesCopy, groupsCopy); err != nil {
+			// 之前这里忽略错误还回 success:true, 前端以为切过去了, 实际核心还跑着旧配置
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": false,
+				"error":   err.Error(),
+			})
+			return
+		}
 	}
 
 	if s.supervisor != nil {
@@ -1245,6 +1266,8 @@ func normalizeEditedNode(n *model.Node) {
 	if n.Protocol == model.ProtocolHysteria2 {
 		n.Network = ""
 		n.Security = "tls"
+		// HY2 必需开跳过证书验证才通 (自签证书), 手动添加/编辑时也强制开, 避免漏勾就 x509 失败
+		n.Insecure = true
 	}
 	if n.Security != "reality" {
 		n.PublicKey, n.ShortID = "", ""

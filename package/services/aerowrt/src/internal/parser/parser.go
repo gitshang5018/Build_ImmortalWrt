@@ -122,6 +122,16 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		if node.Method == "" {
 			node.Method = "aes-128-gcm"
 		}
+		// SS 插件 (v2ray-plugin / obfs-local): 链接里 plugin=v2ray-plugin;tls;host=...,
+		// 之前直接丢弃, 导致带插件的 SS 节点用明文 SS 握手, 必然不通
+		if plugin := q.Get("plugin"); plugin != "" {
+			if parts := strings.SplitN(plugin, ";", 2); len(parts) > 0 {
+				node.Plugin = strings.TrimSpace(parts[0])
+				if len(parts) == 2 {
+					node.PluginOpts = strings.TrimSpace(parts[1])
+				}
+			}
+		}
 		return node, nil
 	case "hy2", "hysteria2":
 		node.Protocol = model.ProtocolHysteria2
@@ -133,12 +143,31 @@ func ParseNodeLink(link string) (*model.Node, error) {
 			}
 		}
 		node.Obfs = q.Get("obfs")
-		node.ObfsPassword = q.Get("obfs-password")
+		node.ObfsPassword = firstNonEmpty(q.Get("obfs-password"), q.Get("obfs_password"))
 		node.Network = ""
+		// HY2 必需开跳过证书验证才通: 机场 HY2 普遍是自签证书, 订阅链接里又常常不带
+		// insecure 参数, 之前默认 false, sing-box 按 CA 校验会报
+		// "x509: certificate signed by unknown authority"; 只有链接明确写了
+		// insecure=0/false 时才尊重关闭
+		node.Insecure = linkInsecure(q)
+		if !linkInsecureExplicitFalse(q) {
+			node.Insecure = true
+		}
 		return node, nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", u.Scheme)
 	}
+}
+
+// linkInsecureExplicitFalse 判断链接是否明确关闭了跳过证书校验
+func linkInsecureExplicitFalse(q url.Values) bool {
+	for _, k := range []string{"allowInsecure", "allow_insecure", "insecure", "skip-cert-verify", "skip_cert_verify", "allowinsecure"} {
+		v := strings.ToLower(strings.TrimSpace(q.Get(k)))
+		if v == "0" || v == "false" || v == "no" || v == "off" {
+			return true
+		}
+	}
+	return false
 }
 
 func parseVMessLink(link string) (*model.Node, error) {
@@ -148,19 +177,22 @@ func parseVMessLink(link string) (*model.Node, error) {
 		return nil, fmt.Errorf("invalid vmess base64")
 	}
 	var data struct {
-		V    interface{} `json:"v"`
-		PS   string      `json:"ps"`
-		Add  string      `json:"add"`
-		Port interface{} `json:"port"`
-		ID   string      `json:"id"`
-		Net  string      `json:"net"`
-		Type string      `json:"type"`
-		Host string      `json:"host"`
-		Path string      `json:"path"`
-		TLS  string      `json:"tls"`
-		SNI  string      `json:"sni"`
-		ALPN string      `json:"alpn"`
-		FP   string      `json:"fp"`
+		V             interface{} `json:"v"`
+		PS            string      `json:"ps"`
+		Add           string      `json:"add"`
+		Port          interface{} `json:"port"`
+		ID            string      `json:"id"`
+		Net           string      `json:"net"`
+		Type          string      `json:"type"`
+		Host          string      `json:"host"`
+		Path          string      `json:"path"`
+		TLS           interface{} `json:"tls"`
+		SNI           string      `json:"sni"`
+		ALPN          string      `json:"alpn"`
+		FP            string      `json:"fp"`
+		Scy           string      `json:"scy"`
+		Insecure      interface{} `json:"insecure"`
+		AllowInsecure interface{} `json:"allowInsecure"`
 	}
 	if err := json.Unmarshal(decoded, &data); err != nil {
 		return nil, err
@@ -178,9 +210,11 @@ func parseVMessLink(link string) (*model.Node, error) {
 	if tag == "" {
 		tag = data.Add
 	}
-	// 注意: host 是 ws/h2 的 Host 头, 不代表启用 TLS; 只有 tls 字段为 "tls" 时才开 TLS
+	// 注意: host 是 ws/h2 的 Host 头, 不代表启用 TLS; 只有 tls 字段为 "tls"/true/1 时才开 TLS
+	// (tls 在订阅里有字符串、布尔、数字三种写法, 之前只认字符串 "tls",
+	//  写成 true/1 的节点会被当成明文, 往 443 发明文 ws 必然不通)
 	sec := ""
-	if strings.EqualFold(data.TLS, "tls") {
+	if tlsTruthy(data.TLS) {
 		sec = "tls"
 	}
 	sni := data.SNI
@@ -204,7 +238,28 @@ func parseVMessLink(link string) (*model.Node, error) {
 		SNI:         sni,
 		ALPN:        splitList(data.ALPN),
 		Fingerprint: data.FP,
+		// scy 是 VMess 加密方式 (如 aes-128-gcm): 之前直接丢弃、生成器硬编码 auto,
+		// 部分只认指定加密的服务端会握手失败; insecure/allowInsecure 同理, 之前也丢了,
+		// SNI 与证书对不上的节点 (如 CDN 前置) 会因 x509 校验失败而不通
+		Cipher:   data.Scy,
+		Insecure: tlsTruthy(data.Insecure) || tlsTruthy(data.AllowInsecure),
 	}, nil
+}
+
+// tlsTruthy 兼容 VMess JSON 里 tls/insecure 的字符串、布尔、数字三种写法
+func tlsTruthy(v interface{}) bool {
+	switch t := v.(type) {
+	case bool:
+		return t
+	case string:
+		return strings.EqualFold(strings.TrimSpace(t), "tls") || isTrue(t)
+	case float64:
+		return t != 0
+	case nil:
+		return false
+	default:
+		return false
+	}
 }
 
 // decodeBase64 依次尝试标准/无填充/URL 安全编码 (订阅常见的三种写法)

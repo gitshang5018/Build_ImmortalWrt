@@ -19,6 +19,9 @@ type Node struct {
 	UUID         string       `json:"uuid,omitempty"`
 	Password     string       `json:"password,omitempty"`
 	Method       string       `json:"method,omitempty"`
+	Cipher       string       `json:"cipher,omitempty"`      // VMess 加密方式 (scy), 如 aes-128-gcm; 为空时 sing-box 用 auto
+	Plugin       string       `json:"plugin,omitempty"`      // SS 插件, 如 v2ray-plugin / obfs-local
+	PluginOpts   string       `json:"plugin_opts,omitempty"` // SS 插件参数, 如 tls;host=example.com
 	Network      string       `json:"network,omitempty"`
 	Path         string       `json:"path,omitempty"`
 	Security     string       `json:"security,omitempty"`
