@@ -83,6 +83,7 @@ type SystemSettings struct {
 	ProxyDomains        []string `json:"proxy_domains"`         // 自定义代理域名后缀
 	DirectIPs           []string `json:"direct_ips"`            // 自定义直连 IP/CIDR
 	ProxyIPs            []string `json:"proxy_ips"`             // 自定义代理 IP/CIDR
+	ConsolePasswordHash string   `json:"console_password_hash,omitempty"` // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)
 }
 
 type Subscription struct {

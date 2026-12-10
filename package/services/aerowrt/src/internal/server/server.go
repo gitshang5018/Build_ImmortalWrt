@@ -7,6 +7,10 @@ import (
 	"aerowrt/internal/pinger"
 	"aerowrt/internal/storage"
 	"aerowrt/internal/updater"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,6 +32,9 @@ type Server struct {
 	updater       *updater.Updater
 	storage       *storage.Storage
 	supervisor    *core.Supervisor
+	// 控制中心登录会话: token -> 过期时间 (只存内存, 重启后需重新登录)
+	sessions   map[string]time.Time
+	sessionsMu sync.Mutex
 }
 
 func NewServer(settings model.SystemSettings) *Server {
@@ -39,6 +46,7 @@ func NewServer(settings model.SystemSettings) *Server {
 		pinger:        pinger.NewPinger(3500 * time.Millisecond),
 		updater:       updater.NewUpdater(),
 		supervisor:    core.NewSupervisor("", ""),
+		sessions:      make(map[string]time.Time),
 	}
 }
 
@@ -111,6 +119,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.ProxyDomains = data.Settings.ProxyDomains
 	s.settings.DirectIPs = data.Settings.DirectIPs
 	s.settings.ProxyIPs = data.Settings.ProxyIPs
+	s.settings.ConsolePasswordHash = data.Settings.ConsolePasswordHash
 
 	// 自定义出站分组（可为空）
 	s.groups = append([]model.OutboundGroup{}, data.Groups...)
@@ -156,7 +165,230 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/core/check", s.handleCoreCheck)
 	mux.HandleFunc("/api/core/upgrade", s.handleCoreUpgrade)
 	mux.HandleFunc("/api/core/restart", s.handleCoreRestart)
-	return mux
+	mux.HandleFunc("/api/auth/status", s.handleAuthStatus)
+	mux.HandleFunc("/api/auth/login", s.handleAuthLogin)
+	mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
+	mux.HandleFunc("/api/auth/password", s.handleAuthPassword)
+	return s.requireAuth(mux)
+}
+
+// ========== 控制中心登录密码 ==========
+// 密码只存加盐 SHA-256 (saltHex:sha256Hex), 明文只在登录/改密码请求里出现, 绝不落盘也不回显。
+// 未设置密码时保持旧行为: 控制中心直接放行, 不强制登录。
+
+const sessionCookieName = "aerowrt_session"
+const sessionTTL = 7 * 24 * time.Hour
+
+func hashConsolePassword(password, saltHex string) string {
+	salt, _ := hex.DecodeString(saltHex)
+	sum := sha256.Sum256(append(append([]byte{}, salt...), []byte(password)...))
+	return saltHex + ":" + hex.EncodeToString(sum[:])
+}
+
+func verifyConsolePassword(password, stored string) bool {
+	parts := strings.SplitN(stored, ":", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return false
+	}
+	expect := hashConsolePassword(password, parts[0])
+	return subtle.ConstantTimeCompare([]byte(expect), []byte(stored)) == 1
+}
+
+// PasswordSet 控制中心是否已设置登录密码
+func (s *Server) PasswordSet() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return strings.TrimSpace(s.settings.ConsolePasswordHash) != ""
+}
+
+// IsAuthenticated 当前请求是否持有有效的登录会话
+func (s *Server) IsAuthenticated(r *http.Request) bool {
+	if !s.PasswordSet() {
+		return true
+	}
+	c, err := r.Cookie(sessionCookieName)
+	if err != nil || c.Value == "" {
+		return false
+	}
+	s.sessionsMu.Lock()
+	defer s.sessionsMu.Unlock()
+	exp, ok := s.sessions[c.Value]
+	if !ok {
+		return false
+	}
+	if time.Now().After(exp) {
+		delete(s.sessions, c.Value)
+		return false
+	}
+	return true
+}
+
+func (s *Server) newSession(w http.ResponseWriter) {
+	token := make([]byte, 32)
+	if _, err := rand.Read(token); err != nil {
+		return
+	}
+	value := hex.EncodeToString(token)
+	s.sessionsMu.Lock()
+	s.sessions[value] = time.Now().Add(sessionTTL)
+	s.sessionsMu.Unlock()
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    value,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   int(sessionTTL.Seconds()),
+	})
+}
+
+func (s *Server) clearSession(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookieName); err == nil && c.Value != "" {
+		s.sessionsMu.Lock()
+		delete(s.sessions, c.Value)
+		s.sessionsMu.Unlock()
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+	})
+}
+
+// requireAuth 保护所有 /api/* (登录/状态接口除外): 未设密码直接放行, 已设密码必须带有效会话
+func (s *Server) requireAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p == "/api/auth/login" || p == "/api/auth/logout" || p == "/api/auth/status" || p == "/api/auth/password" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !strings.HasPrefix(p, "/api/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if s.IsAuthenticated(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error":   "unauthorized",
+			"message": "请先登录控制中心",
+		})
+	})
+}
+
+// AuthGate 保护静态页面 (main.go 里包住 AssetHandler): 未登录时进控制中心先跳登录页;
+// login.html 本身放行, 未设密码时直接放行
+func (s *Server) AuthGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login.html" || s.IsAuthenticated(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		http.Redirect(w, r, "/login.html", http.StatusFound)
+	})
+}
+
+func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"password_set":  s.PasswordSet(),
+		"authenticated": s.IsAuthenticated(r),
+	})
+}
+
+func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if !s.PasswordSet() {
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": true, "message": "未设置登录密码, 无需登录", "password_set": false,
+		})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Password == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "message": "请输入密码"})
+		return
+	}
+	s.mu.RLock()
+	stored := s.settings.ConsolePasswordHash
+	s.mu.RUnlock()
+	if !verifyConsolePassword(req.Password, stored) {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "message": "密码错误"})
+		return
+	}
+	s.newSession(w)
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "登录成功"})
+}
+
+func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.clearSession(w, r)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "已退出登录"})
+}
+
+func (s *Server) handleAuthPassword(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		CurrentPassword string `json:"current_password"`
+		NewPassword     string `json:"new_password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	fail := func(msg string) {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "message": msg})
+	}
+	if len(req.NewPassword) < 4 {
+		fail("新密码至少 4 位")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if strings.TrimSpace(s.settings.ConsolePasswordHash) != "" {
+		// 已设密码: 必须已登录且旧密码正确才能改
+		if !verifyConsolePassword(req.CurrentPassword, s.settings.ConsolePasswordHash) {
+			fail("当前密码错误")
+			return
+		}
+	}
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		fail("生成随机盐失败: " + err.Error())
+		return
+	}
+	s.settings.ConsolePasswordHash = hashConsolePassword(req.NewPassword, hex.EncodeToString(salt))
+	// 改密码后所有旧会话失效, 必须重新登录
+	s.sessionsMu.Lock()
+	s.sessions = make(map[string]time.Time)
+	s.sessionsMu.Unlock()
+	s.saveToStorageLocked()
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "登录密码已保存, 请重新登录"})
 }
 
 // currentCoreVersion 返回本机 sing-box 的实际版本 (跑 `sing-box version` 解析),
@@ -777,7 +1009,14 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		s.mu.RLock()
 		defer s.mu.RUnlock()
-		json.NewEncoder(w).Encode(s.settings)
+		// 密码哈希绝不回显给前端: 只告诉前端是否已设密码
+		safe := s.settings
+		safe.ConsolePasswordHash = ""
+		out := map[string]interface{}{}
+		b, _ := json.Marshal(safe)
+		_ = json.Unmarshal(b, &out)
+		out["console_password_set"] = strings.TrimSpace(s.settings.ConsolePasswordHash) != ""
+		json.NewEncoder(w).Encode(out)
 		return
 	}
 

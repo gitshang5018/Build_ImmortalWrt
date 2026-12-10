@@ -1,10 +1,70 @@
 // 统一解析接口响应: 后端出错时可能返回纯文本, 避免 "Unexpected token" 掩盖真实错误
 async function readJSON(res) {
+  // 未登录 (401) 时跳登录页; 登录页本身不用 app.js, 不会循环
+  if (res.status === 401 && !location.pathname.endsWith('/login.html')) {
+    location.href = '/login.html';
+    return { success: false, error: 'unauthorized' };
+  }
   const text = await res.text();
   try {
     return JSON.parse(text);
   } catch (e) {
     return { success: false, error: (text || '').trim() || ('HTTP ' + res.status) };
+  }
+}
+
+// ========== 控制中心登录密码 ==========
+async function checkAuthStatus() {
+  try {
+    const res = await fetch('/api/auth/status');
+    const data = await res.json();
+    const row = document.getElementById('logout-row');
+    if (row) row.style.display = (data.password_set && data.authenticated) ? '' : 'none';
+    const state = document.getElementById('console-password-state');
+    if (state) state.textContent = data.password_set ? '已设置登录密码，访问需先登录' : '未设置密码，控制中心直接放行';
+  } catch (e) { /* 未登录时由 readJSON/401 处理 */ }
+}
+
+async function logoutConsole() {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST' });
+  } catch (e) {}
+  location.href = '/login.html';
+}
+
+async function saveConsolePassword() {
+  const msgEl = document.getElementById('console-password-msg');
+  const current = document.getElementById('setting-console-current-password')?.value || '';
+  const next = document.getElementById('setting-console-new-password')?.value || '';
+  const confirm = document.getElementById('setting-console-confirm-password')?.value || '';
+  if (msgEl) msgEl.textContent = '';
+  if (!next) {
+    if (msgEl) msgEl.textContent = '请先输入新密码';
+    return;
+  }
+  if (next !== confirm) {
+    if (msgEl) msgEl.textContent = '两次输入的新密码不一致';
+    return;
+  }
+  try {
+    const res = await fetch('/api/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current_password: current, new_password: next }),
+    });
+    const data = await readJSON(res);
+    if (data.success) {
+      if (msgEl) { msgEl.style.color = 'var(--success)'; msgEl.textContent = '✅ ' + (data.message || '已保存'); }
+      document.getElementById('setting-console-current-password').value = '';
+      document.getElementById('setting-console-new-password').value = '';
+      document.getElementById('setting-console-confirm-password').value = '';
+      checkAuthStatus();
+      setTimeout(() => { location.href = '/login.html'; }, 1200);
+    } else {
+      if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = '❌ ' + (data.message || '保存失败'); }
+    }
+  } catch (err) {
+    if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = '❌ 请求失败: ' + err.message; }
   }
 }
 
@@ -1423,6 +1483,7 @@ async function deleteGroup(groupId, groupTag) {
 // ========== 初始化入口 ==========
 window.addEventListener('DOMContentLoaded', () => {
   initTheme();
+  checkAuthStatus();
   loadStatus();
   loadNodes();
   loadSettings();

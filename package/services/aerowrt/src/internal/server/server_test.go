@@ -66,6 +66,119 @@ func TestNodesAndPingAPI(t *testing.T) {
 	}
 }
 
+func TestAuthLoginAndPassword(t *testing.T) {
+	srv := NewServer(model.SystemSettings{HttpPort: 9099})
+	doReq := func(method, path string, body []byte, cookie string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, bytes.NewReader(body))
+		if cookie != "" {
+			req.Header.Set("Cookie", cookie)
+		}
+		w := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(w, req)
+		return w
+	}
+	decode := func(w *httptest.ResponseRecorder) map[string]interface{} {
+		var m map[string]interface{}
+		if err := json.NewDecoder(w.Body).Decode(&m); err != nil {
+			t.Fatalf("decode failed: %v (body: %s)", err, w.Body.String())
+		}
+		return m
+	}
+
+	// 1. 未设密码: 状态为 password_set=false, 接口直接放行
+	st := decode(doReq("GET", "/api/auth/status", nil, ""))
+	if st["password_set"] != false || st["authenticated"] != true {
+		t.Errorf("expected open access before password set, got %+v", st)
+	}
+	if w := doReq("GET", "/api/nodes", nil, ""); w.Code != http.StatusOK {
+		t.Errorf("expected 200 on /api/nodes before password set, got %d", w.Code)
+	}
+
+	// 2. 首次设置密码 (无需旧密码), 新密码太短应被拒绝
+	w := doReq("POST", "/api/auth/password", []byte(`{"new_password":"abc"}`), "")
+	if w.Code == http.StatusOK {
+		t.Errorf("short password should be rejected")
+	}
+	w = doReq("POST", "/api/auth/password", []byte(`{"new_password":"secret123"}`), "")
+	if w.Code != http.StatusOK || decode(w)["success"] != true {
+		t.Errorf("first password set failed: %d %s", w.Code, w.Body.String())
+	}
+
+	// 3. 已设密码: 未登录时接口返回 401, 设置接口不泄露哈希
+	st = decode(doReq("GET", "/api/auth/status", nil, ""))
+	if st["password_set"] != true || st["authenticated"] != false {
+		t.Errorf("expected password_set=true authenticated=false, got %+v", st)
+	}
+	if w := doReq("GET", "/api/nodes", nil, ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401 on /api/nodes without session, got %d", w.Code)
+	}
+
+	// 4. 错误密码登录失败, 正确密码登录成功并拿到会话 Cookie
+	w = doReq("POST", "/api/auth/login", []byte(`{"password":"wrong"}`), "")
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401 on wrong password, got %d", w.Code)
+	}
+	w = doReq("POST", "/api/auth/login", []byte(`{"password":"secret123"}`), "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("login failed: %d %s", w.Code, w.Body.String())
+	}
+	cookie := ""
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "aerowrt_session" {
+			cookie = c.Name + "=" + c.Value
+		}
+	}
+	if cookie == "" {
+		t.Fatalf("no session cookie after login")
+	}
+	if w := doReq("GET", "/api/nodes", nil, cookie); w.Code != http.StatusOK {
+		t.Errorf("expected 200 on /api/nodes with session, got %d", w.Code)
+	}
+	// 设置接口返回 console_password_set=true, 但不含哈希
+	settingsResp := decode(doReq("GET", "/api/settings", nil, cookie))
+	if settingsResp["console_password_set"] != true {
+		t.Errorf("expected console_password_set=true, got %+v", settingsResp)
+	}
+	if _, leaked := settingsResp["console_password_hash"]; leaked {
+		t.Errorf("password hash leaked in /api/settings response")
+	}
+
+	// 5. 改密码: 旧密码错误被拒绝; 正确旧密码改完后旧会话失效
+	w = doReq("POST", "/api/auth/password", []byte(`{"current_password":"wrong","new_password":"newpass456"}`), cookie)
+	if w.Code == http.StatusOK {
+		t.Errorf("password change with wrong current password should fail")
+	}
+	w = doReq("POST", "/api/auth/password", []byte(`{"current_password":"secret123","new_password":"newpass456"}`), cookie)
+	if w.Code != http.StatusOK {
+		t.Errorf("password change failed: %d %s", w.Code, w.Body.String())
+	}
+	if w := doReq("GET", "/api/nodes", nil, cookie); w.Code != http.StatusUnauthorized {
+		t.Errorf("expected old session invalidated after password change, got %d", w.Code)
+	}
+	// 新密码可登录, 旧密码不行
+	w = doReq("POST", "/api/auth/login", []byte(`{"password":"secret123"}`), "")
+	if w.Code == http.StatusOK {
+		t.Errorf("old password should no longer work")
+	}
+	w = doReq("POST", "/api/auth/login", []byte(`{"password":"newpass456"}`), "")
+	if w.Code != http.StatusOK {
+		t.Errorf("login with new password failed: %d", w.Code)
+	}
+	cookie2 := ""
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "aerowrt_session" {
+			cookie2 = c.Name + "=" + c.Value
+		}
+	}
+	// 6. 退出登录后会话失效
+	if w := doReq("POST", "/api/auth/logout", nil, cookie2); w.Code != http.StatusOK {
+		t.Errorf("logout failed: %d", w.Code)
+	}
+	if w := doReq("GET", "/api/nodes", nil, cookie2); w.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401 after logout, got %d", w.Code)
+	}
+}
+
 func TestCoreCheckAndUpgradeAPI(t *testing.T) {
 	// 假的旧内核 (shell 脚本, 冒充 sing-box version 输出) 与假的新内核包
 	tmpDir := t.TempDir()

@@ -88,8 +88,8 @@ func main() {
 	// 挂载 API 端点
 	mux.Handle("/api/", apiServer.Handler())
 
-	// 挂载嵌入式 WebUI 静态文件系统
-	mux.Handle("/", web.AssetHandler())
+	// 挂载嵌入式 WebUI 静态文件系统; 未登录时先跳登录页 (未设密码时直接放行)
+	mux.Handle("/", apiServer.AuthGate(web.AssetHandler()))
 
 	addr := fmt.Sprintf(":%d", settings.HttpPort)
 	log.Printf("=====================================================")

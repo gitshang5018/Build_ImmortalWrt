@@ -86,6 +86,9 @@
           <div class="system-row">
             <span>驱动模式:</span> <span>TUN (Auto-Route)</span>
           </div>
+          <div class="system-row" id="logout-row" style="display: none;">
+            <button class="btn btn-secondary btn-sm" onclick="logoutConsole()" title="退出当前登录会话">🚪 退出登录</button>
+          </div>
         </div>
       </aside>
 
@@ -326,6 +329,36 @@
                   后台定时重新拉取所有已保存的 HTTP/HTTPS 订阅源
                 </div>
               </div>
+            </div>
+          </section>
+
+          <section class="section-card">
+            <div class="section-header">
+              <div class="section-title">
+                <h2>🔐 控制中心登录密码</h2>
+                <span class="text-muted" id="console-password-state">未设置密码，控制中心直接放行</span>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label">当前密码 (已设密码时必填)</label>
+                <input type="password" class="form-input" id="setting-console-current-password" placeholder="首次设置时留空" autocomplete="current-password">
+              </div>
+              <div class="form-group">
+                <label class="form-label">新密码 (至少 4 位)</label>
+                <input type="password" class="form-input" id="setting-console-new-password" placeholder="留空表示不改密码" autocomplete="new-password">
+              </div>
+              <div class="form-group">
+                <label class="form-label">确认新密码</label>
+                <input type="password" class="form-input" id="setting-console-confirm-password" placeholder="再次输入新密码" autocomplete="new-password">
+              </div>
+              <div class="form-group" style="display: flex; align-items: flex-end;">
+                <button class="btn btn-secondary" onclick="saveConsolePassword()">保存登录密码</button>
+              </div>
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">
+              密码只存加盐哈希，不存明文。设置后访问控制中心需先登录，改密码后所有已登录会话失效，需重新登录。
+              <span id="console-password-msg" style="font-weight: 500;"></span>
             </div>
           </section>
 
