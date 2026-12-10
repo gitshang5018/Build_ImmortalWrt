@@ -1,0 +1,308 @@
+import { useEffect, useState } from 'react';
+import type { Node, ProtocolType } from '../../api/types';
+import { NODE_METHOD_OPTIONS, PROTOCOL_LABELS, UTLS_FP_OPTIONS } from '../../data/labels';
+import { useApp } from '../../state/appStore';
+import { Button, Field, Modal, SelectInput, TextInput } from '../ui';
+
+interface NodeEditorModalProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly node: Node | null;
+}
+
+// 节点编辑器（与旧版 #modal-node-editor 一致）。
+// 协议联动规则（handleProtocolChange）与后端 normalizeEditedNode 是两套规则，
+// 前端只控制显隐，后端归一化不动；编辑时表单没有 cipher / plugin / plugin_opts 字段，
+// 靠编辑接口的“原值合并”保留它们——所以保存时必须把原节点完整带上。
+export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): JSX.Element {
+  const { nodes, saveNode } = useApp();
+  const [tag, setTag] = useState('');
+  const [proto, setProto] = useState<ProtocolType>('vless');
+  const [server, setServer] = useState('');
+  const [port, setPort] = useState(443);
+  const [uuid, setUuid] = useState('');
+  const [password, setPassword] = useState('');
+  const [method, setMethod] = useState('aes-128-gcm');
+  const [network, setNetwork] = useState('');
+  const [path, setPath] = useState('');
+  const [host, setHost] = useState('');
+  const [flow, setFlow] = useState('');
+  const [security, setSecurity] = useState('');
+  const [sni, setSni] = useState('');
+  const [alpn, setAlpn] = useState('');
+  const [fingerprint, setFingerprint] = useState('');
+  const [insecure, setInsecure] = useState(false);
+  const [obfs, setObfs] = useState('');
+  const [obfsPassword, setObfsPassword] = useState('');
+  const [publicKey, setPublicKey] = useState('');
+  const [shortId, setShortId] = useState('');
+  const [chainNode, setChainNode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const isEdit = node !== null;
+
+  useEffect(() => {
+    if (!open) return;
+    setTag(node?.tag ?? '');
+    setProto(node?.protocol ?? 'vless');
+    setServer(node?.server ?? '');
+    setPort(node?.port ?? 443);
+    setUuid(node?.uuid ?? '');
+    setPassword(node?.password ?? '');
+    setMethod(node?.method ?? 'aes-128-gcm');
+    setNetwork(node?.network ?? '');
+    setPath(node?.path ?? '');
+    setHost(node?.host ?? '');
+    setFlow(node?.flow ?? '');
+    setSecurity(node?.security ?? '');
+    setSni(node?.sni ?? '');
+    setAlpn((node?.alpn ?? []).join(','));
+    setFingerprint(node?.fingerprint ?? '');
+    // 新建节点时 insecure 默认不勾选；用户切到 HY2 时由 handleProtoChange 默认勾选；编辑已有节点时不改原值
+    setInsecure(node ? Boolean(node.insecure) : false);
+    setObfs(node?.obfs ?? '');
+    setObfsPassword(node?.obfs_password ?? '');
+    setPublicKey(node?.public_key ?? '');
+    setShortId(node?.short_id ?? '');
+    setChainNode(node?.chain_node ?? '');
+    setMsg('');
+  }, [open, node]);
+
+  // 切换协议为 HY2 且为新建时，默认勾选跳过证书校验
+  const handleProtoChange = (p: ProtocolType): void => {
+    setProto(p);
+    if (!isEdit && p === 'hysteria2') setInsecure(true);
+  };
+
+  const isSS = proto === 'shadowsocks';
+  const isHy2 = proto === 'hysteria2';
+  const isUuidProto = proto === 'vless' || proto === 'vmess';
+  const showReality = security === 'reality' && !isHy2 && !isSS;
+  const title = isEdit ? `编辑节点 ${node?.tag ?? ''}` : '手动添加代理节点';
+
+  const handleSave = async (): Promise<void> => {
+    if (server.trim() === '' || port < 1 || port > 65535) {
+      setMsg('请填写合法的服务器地址与端口！');
+      return;
+    }
+    setBusy(true);
+    setMsg('');
+    // 编辑时保留原节点全部字段（cipher / plugin / sub_id / delay_ms 等表单没有的字段靠后端合并保留）
+    const payload: Node = {
+      ...(node ?? {
+        id: '',
+        tag: '',
+        protocol: 'vless' as ProtocolType,
+        server: '',
+        port: 443,
+        delay_ms: 0,
+      }),
+      tag: tag.trim(),
+      protocol: proto,
+      server: server.trim(),
+      port,
+      uuid: isUuidProto ? uuid : node?.uuid ?? '',
+      password: isUuidProto ? node?.password ?? '' : password,
+      method: isSS ? method : node?.method ?? '',
+      network,
+      path,
+      host,
+      flow: proto === 'vless' ? flow : node?.flow ?? '',
+      security,
+      sni,
+      alpn: alpn
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s !== ''),
+      fingerprint,
+      insecure,
+      obfs: isHy2 ? obfs : node?.obfs ?? '',
+      obfs_password: isHy2 ? obfsPassword : node?.obfs_password ?? '',
+      public_key: showReality ? publicKey : node?.public_key ?? '',
+      short_id: showReality ? shortId : node?.short_id ?? '',
+      chain_node: chainNode,
+    };
+    const ok = await saveNode(payload);
+    setBusy(false);
+    if (ok) {
+      window.setTimeout(onClose, 500);
+    } else {
+      setMsg('保存失败');
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title={title} wide>
+      {node?.sub_id ? (
+        <p className="mb-4 rounded-inner border border-warning-bg bg-warning-bg px-3 py-2 text-body-sm text-on-warning">
+          该节点来自订阅，订阅更新时会被订阅内容覆盖。
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-4">
+        <Field label="节点名称 / 备注">
+          <TextInput value={tag} onChange={(e) => setTag(e.target.value)} placeholder="香港 01" />
+        </Field>
+        <Field label="代理协议">
+          <SelectInput value={proto} onChange={(e) => handleProtoChange(e.target.value as ProtocolType)}>
+            {(Object.keys(PROTOCOL_LABELS) as ProtocolType[]).map((p) => (
+              <option key={p} value={p}>
+                {PROTOCOL_LABELS[p]}
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+        <div className="grid grid-cols-[1fr_140px] gap-4">
+          <Field label="服务器地址 (域名 / IP)">
+            <TextInput value={server} onChange={(e) => setServer(e.target.value)} placeholder="hk.example.com" />
+          </Field>
+          <Field label="服务器端口">
+            <TextInput type="number" min={1} max={65535} value={port} onChange={(e) => setPort(parseInt(e.target.value, 10) || 0)} />
+          </Field>
+        </div>
+        {isUuidProto ? (
+          <Field label="用户 UUID">
+            <TextInput value={uuid} onChange={(e) => setUuid(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+          </Field>
+        ) : (
+          <Field label="连接密码 (Password)">
+            <TextInput value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" />
+          </Field>
+        )}
+        {isSS ? (
+          <Field label="加密算法 (Method)">
+            <SelectInput value={method} onChange={(e) => setMethod(e.target.value)}>
+              {NODE_METHOD_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+        ) : null}
+        {!isHy2 && !isSS ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="传输协议 (Network)">
+              <SelectInput value={network} onChange={(e) => setNetwork(e.target.value)}>
+                <option value="">tcp (默认)</option>
+                <option value="ws">ws</option>
+                <option value="grpc">grpc</option>
+                <option value="httpupgrade">httpupgrade</option>
+                <option value="http">http</option>
+              </SelectInput>
+            </Field>
+            <Field label="路径 (Path) / gRPC 服务名">
+              <TextInput value={path} onChange={(e) => setPath(e.target.value)} placeholder="/path" />
+            </Field>
+          </div>
+        ) : null}
+        {!isHy2 && !isSS ? (
+          <Field label="伪装 Host (ws/h2/httpupgrade)" hint="留空则使用 SNI">
+            <TextInput value={host} onChange={(e) => setHost(e.target.value)} placeholder="留空则使用 SNI" />
+          </Field>
+        ) : null}
+        {proto === 'vless' ? (
+          <Field label="流控 (Flow, 仅 VLESS)">
+            <SelectInput value={flow} onChange={(e) => setFlow(e.target.value)}>
+              <option value="">无</option>
+              <option value="xtls-rprx-vision">xtls-rprx-vision</option>
+            </SelectInput>
+          </Field>
+        ) : null}
+        {!isSS ? (
+          <div className="grid grid-cols-2 gap-4">
+            {!isHy2 ? (
+              <Field label="安全类型 (Security / TLS)">
+                <SelectInput value={security} onChange={(e) => setSecurity(e.target.value)}>
+                  <option value="">none 不加密</option>
+                  <option value="tls">tls 标准加密</option>
+                  <option value="reality">reality</option>
+                </SelectInput>
+              </Field>
+            ) : (
+              <Field label="安全类型 (Security / TLS)">
+                <TextInput value="tls (HY2 固定)" disabled />
+              </Field>
+            )}
+            <Field label="SNI / 伪装域名">
+              <TextInput value={sni} onChange={(e) => setSni(e.target.value)} placeholder="example.com" />
+            </Field>
+          </div>
+        ) : null}
+        {!isSS ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="ALPN (逗号分隔)">
+              <TextInput value={alpn} onChange={(e) => setAlpn(e.target.value)} placeholder="h2,http/1.1" />
+            </Field>
+            {!isHy2 ? (
+              <Field label="uTLS 指纹">
+                <SelectInput value={fingerprint} onChange={(e) => setFingerprint(e.target.value)}>
+                  {UTLS_FP_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f === '' ? '不使用' : f}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+            ) : null}
+          </div>
+        ) : null}
+        {!isSS ? (
+          <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
+            <input
+              type="checkbox"
+              checked={insecure}
+              onChange={(e) => setInsecure(e.target.checked)}
+              className="h-4 w-4 accent-[#0284C7]"
+            />
+            跳过证书校验 (自签证书节点需勾选)
+          </label>
+        ) : null}
+        {isHy2 ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="混淆类型 (Obfs)">
+              <SelectInput value={obfs} onChange={(e) => setObfs(e.target.value)}>
+                <option value="">不混淆</option>
+                <option value="salamander">salamander</option>
+              </SelectInput>
+            </Field>
+            <Field label="混淆密码">
+              <TextInput value={obfsPassword} onChange={(e) => setObfsPassword(e.target.value)} type="password" autoComplete="new-password" />
+            </Field>
+          </div>
+        ) : null}
+        {showReality ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Reality 公钥 (Public Key)">
+              <TextInput value={publicKey} onChange={(e) => setPublicKey(e.target.value)} />
+            </Field>
+            <Field label="Reality Short ID">
+              <TextInput value={shortId} onChange={(e) => setShortId(e.target.value)} />
+            </Field>
+          </div>
+        ) : null}
+        <Field label="前置链式代理 (Detour 跳板)">
+          <SelectInput value={chainNode} onChange={(e) => setChainNode(e.target.value)}>
+            <option value="">(直连 - 无前置跳板)</option>
+            {nodes
+              .filter((n) => n.id !== node?.id)
+              .map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.tag} ({PROTOCOL_LABELS[n.protocol] ?? n.protocol} · {n.server}:{n.port})
+                </option>
+              ))}
+          </SelectInput>
+        </Field>
+      </div>
+      {msg ? <p className="mt-4 text-body-md text-on-error">{msg}</p> : null}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          取消
+        </Button>
+        <Button variant="primary" disabled={busy} onClick={() => void handleSave()}>
+          {busy ? '保存中...' : '保存节点'}
+        </Button>
+      </div>
+    </Modal>
+  );
+}

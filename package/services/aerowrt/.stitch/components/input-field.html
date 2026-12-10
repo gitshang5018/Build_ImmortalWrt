@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>输入框与搜索框 Input Field — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }</style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">输入框与搜索框（Input Field &amp; Search）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      统一采用 10px 圆角与 1px 边框；IP、端口及订阅地址等技术字段使用 JetBrains Mono。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">标准文本输入框（Text）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于常规配置项与地址端口录入，支持辅助提示与错误校验状态。
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: input-field-text -->
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">监听端口（Mixed Port）</span>
+        <input
+          type="text"
+          placeholder="例如 7890"
+          aria-describedby="input-field-text-1-hint"
+          class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus:ring-1 focus:ring-light-accent dark:focus:ring-dark-accent"
+        >
+        <span id="input-field-text-1-hint" class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">仅允许 1024–65535 范围内的可用端口</span>
+      </label>
+
+      <!-- COMPONENT: input-field-error -->
+      <label data-component-id="input-field-error" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">上游 DNS 服务器</span>
+        <input
+          type="text"
+          value="999.999.1.1"
+          aria-invalid="true"
+          aria-describedby="input-text-1-error"
+          class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-on-error dark:bg-dark-surface dark:text-dark-ink dark:border-dark-on-error font-mono text-mono-md focus:outline-none"
+        >
+        <span id="input-text-1-error" role="alert" class="font-body text-body-sm text-light-on-error dark:text-dark-on-error" data-design-text-token="body-sm">IPv4 地址格式无效，请检查后重试</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">搜索框（Search）与带图标输入框（With Icon）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于表格过滤、规则检索与订阅链接输入。
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: input-field-search -->
+      <label data-component-id="input-field-search" data-component-type="input-field" data-component-variant="search" class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">检索路由规则或域名</span>
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-md text-light-tertiary dark:text-dark-tertiary pointer-events-none" aria-hidden="true">search</span>
+          <input
+            type="search"
+            placeholder="输入域名、CIDR 或规则集名称"
+            class="w-full pl-9 pr-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus:ring-1 focus:ring-light-accent dark:focus:ring-dark-accent"
+          >
+        </div>
+      </label>
+
+      <!-- COMPONENT: input-field-icon -->
+      <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">订阅地址（已禁用示例）</span>
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-md text-light-tertiary dark:text-dark-tertiary pointer-events-none" aria-hidden="true">link</span>
+          <input
+            type="url"
+            disabled
+            placeholder="https://example.com/sub"
+            class="w-full pl-9 pr-md py-sm rounded-control bg-light-surface text-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-tertiary dark:border-dark-hairline font-mono text-mono-md opacity-60 cursor-not-allowed"
+          >
+        </div>
+      </label>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -44,3 +44,6 @@ android_app/local.properties
 
 # Visual Studio 本地缓存
 .vs/
+
+# AeroWrt 新版 WebUI (React/Vite) 的本地依赖, 82MB, 不进仓库; package-lock.json 需提交以锁定版本
+package/services/aerowrt/src/web/ui/node_modules/

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 — AeroWrt 控制中心</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    .login-card-shadow {
+      box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.14);
+    }
+    html.dark .login-card-shadow {
+      box-shadow: 0 24px 48px -12px rgba(2, 6, 23, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink font-body antialiased transition-colors duration-theme-switch ease-theme-switch">
+
+  <div class="relative min-h-screen flex flex-col items-center justify-center px-xl py-2xl">
+
+    <!-- Top-right theme toggle -->
+    <div class="absolute top-xl right-xl">
+      <!-- COMPONENT: button-icon -->
+      <button
+        id="theme-toggle"
+        data-component-id="button-icon"
+        data-component-type="button"
+        data-component-variant="icon"
+        type="button"
+        aria-label="切换深浅色主题"
+        class="inline-flex items-center justify-center w-9 h-9 rounded-control bg-light-surface text-light-secondary border border-light-hairline dark:bg-dark-surface dark:text-dark-secondary dark:border-dark-hairline hover:bg-light-surface-high dark:hover:bg-dark-surface-high hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+      >
+        <span id="theme-icon" class="material-symbols-outlined" aria-hidden="true">light_mode</span>
+      </button>
+    </div>
+
+    <main class="w-full max-w-md flex flex-col items-center gap-2xl">
+
+      <!-- 1. Brand area (centered) -->
+      <header class="flex flex-col items-center text-center gap-md">
+        <div
+          class="w-16 h-16 rounded-card bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft border border-light-hairline dark:border-dark-hairline flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <span class="font-headline text-headline-lg tracking-tight" data-design-text-token="headline-lg">AW</span>
+        </div>
+        <div class="flex flex-col items-center gap-xs">
+          <h1 class="font-headline text-headline-lg text-light-ink dark:text-dark-ink" data-design-text-token="headline-lg">
+            AeroWrt
+          </h1>
+          <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary text-pretty" data-design-text-token="body-sm">
+            OpenWrt 现代透明网关控制中心
+          </p>
+        </div>
+      </header>
+
+      <!-- 2. Login card -->
+      <section
+        aria-label="管理员登录"
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="outlined"
+        class="w-full rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl login-card-shadow flex flex-col gap-lg transition-colors duration-theme-switch ease-theme-switch"
+      >
+        <!-- Network error inline banner (hidden by default) -->
+        <div
+          id="network-error-banner"
+          role="alert"
+          class="hidden items-center justify-between gap-md px-md py-sm rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error border border-light-hairline dark:border-dark-hairline"
+        >
+          <div class="flex items-center gap-sm min-w-0">
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">error</span>
+            <span class="font-body text-body-sm text-pretty" data-design-text-token="body-sm">
+              网络连接异常，无法连接控制中心
+            </span>
+          </div>
+          <button
+            id="retry-btn"
+            type="button"
+            class="shrink-0 px-sm py-xs rounded-control font-label text-label-md text-light-on-error dark:text-dark-on-error hover:bg-light-surface dark:hover:bg-dark-surface transition-colors duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-md">重试</span>
+          </button>
+        </div>
+
+        <form id="login-form" novalidate class="flex flex-col gap-lg">
+          <!-- Password field -->
+          <div
+            data-component-id="input-field-text"
+            data-component-type="input-field"
+            data-component-variant="text"
+            class="flex flex-col gap-xs"
+          >
+            <label
+              for="password-input"
+              class="font-label text-label-lg text-light-ink dark:text-dark-ink"
+              data-design-text-token="label-lg"
+            >
+              登录密码
+            </label>
+            <div class="relative flex items-center">
+              <input
+                id="password-input"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="请输入控制中心密码"
+                aria-describedby="password-error"
+                class="w-full min-h-12 pl-md pr-11 py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus:ring-1 focus:ring-light-accent dark:focus:ring-dark-accent transition-colors duration-state-change ease-state-change"
+              >
+              <button
+                id="toggle-password"
+                type="button"
+                aria-label="显示密码"
+                aria-pressed="false"
+                class="absolute right-sm inline-flex items-center justify-center w-8 h-8 rounded-control text-light-tertiary dark:text-dark-tertiary hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+              >
+                <span id="eye-icon" class="material-symbols-outlined" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+            <span
+              id="password-error"
+              role="alert"
+              class="hidden font-body text-body-sm text-light-on-error dark:text-dark-on-error"
+              data-design-text-token="body-sm"
+            ></span>
+          </div>
+
+          <!-- Primary submit button -->
+          <!-- COMPONENT: button-primary -->
+          <button
+            id="submit-btn"
+            data-component-id="button-primary"
+            data-component-type="button"
+            data-component-variant="primary"
+            type="submit"
+            class="w-full min-h-12 inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent transition-opacity duration-state-change ease-state-change"
+          >
+            <svg
+              id="submit-spinner"
+              class="hidden w-4 h-4 animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+              <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+            </svg>
+            <span id="submit-label" data-design-text-token="label-lg">登录</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- 3. Footer -->
+      <footer class="flex flex-col items-center gap-xs text-center">
+        <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">
+          仅限授权管理员访问
+        </p>
+        <span class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary tabular-nums" data-design-text-token="mono-sm">
+          v1.0.0
+        </span>
+      </footer>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var themeToggle = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+
+      function syncThemeIcon() {
+        var isDark = html.classList.contains('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      }
+
+      themeToggle.addEventListener('click', function () {
+        html.classList.toggle('dark');
+        syncThemeIcon();
+      });
+      syncThemeIcon();
+
+      var form = document.getElementById('login-form');
+      var passwordInput = document.getElementById('password-input');
+      var togglePasswordBtn = document.getElementById('toggle-password');
+      var eyeIcon = document.getElementById('eye-icon');
+      var passwordError = document.getElementById('password-error');
+      var networkBanner = document.getElementById('network-error-banner');
+      var retryBtn = document.getElementById('retry-btn');
+      var submitBtn = document.getElementById('submit-btn');
+      var submitSpinner = document.getElementById('submit-spinner');
+      var submitLabel = document.getElementById('submit-label');
+
+      var isLoading = false;
+
+      togglePasswordBtn.addEventListener('click', function () {
+        var isMasked = passwordInput.type === 'password';
+        passwordInput.type = isMasked ? 'text' : 'password';
+        eyeIcon.textContent = isMasked ? 'visibility_off' : 'visibility';
+        togglePasswordBtn.setAttribute('aria-label', isMasked ? '隐藏密码' : '显示密码');
+        togglePasswordBtn.setAttribute('aria-pressed', isMasked ? 'true' : 'false');
+      });
+
+      function showFieldError(message) {
+        passwordError.textContent = message;
+        passwordError.classList.remove('hidden');
+        passwordInput.setAttribute('aria-invalid', 'true');
+        passwordInput.classList.remove('border-light-hairline', 'dark:border-dark-hairline');
+        passwordInput.classList.add('border-light-on-error', 'dark:border-dark-on-error');
+      }
+
+      function clearFieldError() {
+        passwordError.textContent = '';
+        passwordError.classList.add('hidden');
+        passwordInput.removeAttribute('aria-invalid');
+        passwordInput.classList.remove('border-light-on-error', 'dark:border-dark-on-error');
+        passwordInput.classList.add('border-light-hairline', 'dark:border-dark-hairline');
+      }
+
+      function showNetworkError() {
+        networkBanner.classList.remove('hidden');
+        networkBanner.classList.add('flex');
+      }
+
+      function clearNetworkError() {
+        networkBanner.classList.add('hidden');
+        networkBanner.classList.remove('flex');
+      }
+
+      function setLoading(loading) {
+        isLoading = loading;
+        submitBtn.disabled = loading;
+        passwordInput.disabled = loading;
+        if (loading) {
+          submitSpinner.classList.remove('hidden');
+          submitLabel.textContent = '登录中...';
+        } else {
+          submitSpinner.classList.add('hidden');
+          submitLabel.textContent = '登录';
+        }
+      }
+
+      function attemptLogin() {
+        if (isLoading) return;
+        clearNetworkError();
+        var value = passwordInput.value;
+
+        if (!value || value.trim().length === 0) {
+          showFieldError('请输入控制中心密码');
+          passwordInput.focus();
+          return;
+        }
+
+        clearFieldError();
+        setLoading(true);
+
+        setTimeout(function () {
+          setLoading(false);
+          if (value === 'network') {
+            showNetworkError();
+          } else {
+            showFieldError('密码错误，请检查后重试');
+            passwordInput.focus();
+          }
+        }, 700);
+      }
+
+      passwordInput.addEventListener('input', function () {
+        if (!passwordError.classList.contains('hidden')) {
+          clearFieldError();
+        }
+      });
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        attemptLogin();
+      });
+
+      retryBtn.addEventListener('click', function () {
+        attemptLogin();
+      });
+    })();
+  </script>
+</body>
+</html>

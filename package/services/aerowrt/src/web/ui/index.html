@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroWrt 控制中心</title>
+  <script>
+    // 首屏主题（与 React 的 useTheme 同一套键，避免闪烁）：默认深色优先
+    try {
+      var m = localStorage.getItem('aerowrt-theme') || localStorage.getItem('v2rayn-theme') || 'system';
+      var dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) || (m !== 'light' && m !== 'dark' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', dark);
+    } catch (e) { /* 默认深色 */ }
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

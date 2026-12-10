@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>内核升级弹窗 — AeroWrt 控制中心</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink font-body antialiased transition-colors duration-theme-switch ease-theme-switch">
+
+  <div class="relative min-h-screen flex flex-col">
+
+    <!-- Dimmed Dashboard Backdrop -->
+    <div aria-hidden="true" class="min-h-screen flex flex-col select-none pointer-events-none">
+      <!-- Top Bar Backdrop -->
+      <header class="w-full px-xl py-md bg-light-card dark:bg-dark-card border-b border-light-hairline dark:border-dark-hairline flex items-center justify-between gap-lg">
+        <div class="flex items-center gap-lg">
+          <div class="flex items-center gap-md">
+            <div class="w-9 h-9 rounded-control bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft border border-light-hairline dark:border-dark-hairline flex items-center justify-center shrink-0">
+              <span class="font-headline text-label-lg">AW</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-headline-sm text-light-ink dark:text-dark-ink">AeroWrt</span>
+              <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary">OpenWrt 现代透明网关控制中心</span>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md">
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success"></span>
+            <span>透明网关：运行中 (Sing-box)</span>
+          </span>
+        </div>
+        <div class="flex items-center gap-sm">
+          <span class="px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg">批量真延迟测速</span>
+          <span class="px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg">重启核心</span>
+        </div>
+      </header>
+
+      <div class="flex-1 flex flex-col md:flex-row">
+        <!-- Sidebar Backdrop -->
+        <aside class="w-full md:w-sidebar shrink-0 bg-light-card dark:bg-dark-card border-r border-light-hairline dark:border-dark-hairline p-lg flex flex-col justify-between gap-xl">
+          <nav class="flex flex-col gap-xs">
+            <div class="flex items-center gap-md px-md py-sm rounded-control bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft font-label text-label-lg">
+              <span class="material-symbols-outlined">dashboard</span>
+              <span>概览仪表盘</span>
+            </div>
+            <div class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary font-label text-label-lg">
+              <span class="material-symbols-outlined">hub</span>
+              <span>节点管理</span>
+            </div>
+            <div class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary font-label text-label-lg">
+              <span class="material-symbols-outlined">rss_feed</span>
+              <span>订阅管理</span>
+            </div>
+            <div class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary font-label text-label-lg">
+              <span class="material-symbols-outlined">alt_route</span>
+              <span>分流与网络设置</span>
+            </div>
+          </nav>
+          <div class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-sm">
+            <span class="font-label text-label-md text-light-ink dark:text-dark-ink">内核信息</span>
+            <span class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">Sing-box v1.14.8</span>
+          </div>
+        </aside>
+
+        <!-- Dashboard Content Backdrop -->
+        <main class="flex-1 p-page grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-lg content-start">
+          <div class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg h-28"></div>
+          <div class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg h-28"></div>
+          <div class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg h-28"></div>
+          <div class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg h-28"></div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Dimmed Scrim + Centered Modal -->
+    <div class="fixed inset-0 z-50 bg-dark-canvas/75 flex items-center justify-center p-xl">
+
+      <!-- COMPONENT: modal-standard -->
+      <div
+        role="dialog"
+        aria-modal="true"
+        data-component-id="modal-standard"
+        data-component-type="modal"
+        data-component-variant="standard"
+        aria-labelledby="upgrade-modal-title"
+        class="w-full max-w-lg rounded-dialog bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl shadow-[0_24px_48px_-12px_rgba(2,6,23,0.55)] flex flex-col gap-lg"
+      >
+        <!-- 1. Dialog Header -->
+        <header class="flex items-center justify-between gap-md pb-md border-b border-light-hairline dark:border-dark-hairline">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">system_update_alt</span>
+            <h1 id="upgrade-modal-title" class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">在线升级内核 (Sing-box / Xray)</h1>
+          </div>
+          <button
+            type="button"
+            aria-label="关闭弹窗"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </header>
+
+        <!-- 2. Version Rows -->
+        <div class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
+            <span class="font-label text-label-lg text-light-secondary dark:text-dark-secondary" data-design-text-token="label-lg">当前运行版本</span>
+            <span class="font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-md">Sing-box v1.14.8</span>
+          </div>
+          <div class="pt-md border-t border-light-hairline dark:border-dark-hairline flex items-center justify-between gap-md">
+            <span class="font-label text-label-lg text-light-secondary dark:text-dark-secondary" data-design-text-token="label-lg">GitHub 官方最新版本</span>
+            <span id="latest-version-pill" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft font-mono text-mono-sm tabular-nums">
+              <span class="w-1.5 h-1.5 rounded-full bg-light-on-accent-soft dark:bg-dark-on-accent-soft" aria-hidden="true"></span>
+              <span id="latest-version-text" data-design-text-token="mono-sm">v1.15.0 (发现更新)</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 3. Proxy Selector -->
+        <div class="flex flex-col gap-md">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">GitHub 加速代理镜像源</span>
+            <select
+              id="proxy-mirror-select"
+              class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+            >
+              <option value="https://ghproxy.net/" selected>https://ghproxy.net/ (推荐)</option>
+              <option value="https://ghfast.top/">https://ghfast.top/ (高速镜像)</option>
+              <option value="https://gh.ddlc.top/">https://gh.ddlc.top/ (备用镜像)</option>
+              <option value="">直连官方 GitHub (海外/已翻墙路由)</option>
+              <option value="custom">自定义代理前缀...</option>
+            </select>
+          </label>
+
+          <!-- Revealed when custom is selected -->
+          <label id="custom-proxy-wrapper" class="hidden flex-col gap-xs">
+            <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">自定义代理前缀 URL</span>
+            <input
+              id="custom-proxy-input"
+              type="url"
+              placeholder="https://your-mirror.example/"
+              class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+            >
+          </label>
+        </div>
+
+        <!-- 4. Status Message Area -->
+        <div
+          id="upgrade-status-box"
+          role="status"
+          class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-xs"
+        >
+          <span id="upgrade-status-title" class="font-label text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">已就绪，目标下载地址：</span>
+          <p id="upgrade-download-url" class="font-mono text-mono-sm text-light-ink dark:text-dark-ink break-all" data-design-text-token="mono-sm">
+            https://ghproxy.net/https://github.com/SagerNet/sing-box/releases/download/v1.15.0/sing-box-1.15.0-linux-amd64.tar.gz
+          </p>
+        </div>
+
+        <!-- 5. Footer Actions -->
+        <footer class="flex items-center justify-between gap-md pt-md border-t border-light-hairline dark:border-dark-hairline">
+          <button
+            id="recheck-btn"
+            type="button"
+            class="inline-flex items-center justify-center gap-xs px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change"
+          >
+            <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">refresh</span>
+            <span id="recheck-label" data-design-text-token="label-lg">重新检测</span>
+          </button>
+
+          <button
+            id="upgrade-btn"
+            type="button"
+            class="inline-flex items-center justify-center gap-xs px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity duration-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">download</span>
+            <span id="upgrade-label" data-design-text-token="label-lg">一键升级</span>
+          </button>
+        </footer>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var BASE_RELEASE_URL = 'https://github.com/SagerNet/sing-box/releases/download/v1.15.0/sing-box-1.15.0-linux-amd64.tar.gz';
+      var proxySelect = document.getElementById('proxy-mirror-select');
+      var customWrapper = document.getElementById('custom-proxy-wrapper');
+      var customInput = document.getElementById('custom-proxy-input');
+      var urlEl = document.getElementById('upgrade-download-url');
+      var recheckBtn = document.getElementById('recheck-btn');
+      var recheckLabel = document.getElementById('recheck-label');
+      var upgradeBtn = document.getElementById('upgrade-btn');
+      var upgradeLabel = document.getElementById('upgrade-label');
+
+      function updateDownloadUrl() {
+        var val = proxySelect.value;
+        var isCustom = val === 'custom';
+        customWrapper.classList.toggle('hidden', !isCustom);
+        customWrapper.classList.toggle('flex', isCustom);
+
+        var prefix = isCustom ? (customInput.value.trim() || 'https://your-mirror.example/') : val;
+        urlEl.textContent = prefix + BASE_RELEASE_URL;
+      }
+
+      proxySelect.addEventListener('change', updateDownloadUrl);
+      customInput.addEventListener('input', updateDownloadUrl);
+
+      recheckBtn.addEventListener('click', function () {
+        recheckLabel.textContent = '检测中...';
+        recheckBtn.disabled = true;
+        setTimeout(function () {
+          recheckLabel.textContent = '重新检测';
+          recheckBtn.disabled = false;
+        }, 700);
+      });
+
+      upgradeBtn.addEventListener('click', function () {
+        upgradeBtn.disabled = true;
+        upgradeLabel.textContent = '升级中...';
+        setTimeout(function () {
+          upgradeLabel.textContent = '一键升级';
+          upgradeBtn.disabled = false;
+        }, 1800);
+      });
+    })();
+  </script>
+</body>
+</html>

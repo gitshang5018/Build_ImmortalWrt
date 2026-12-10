@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>按钮 Button — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }</style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">按钮（Button）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      用于触发页面或区域内的核心操作。遵循「每个区域仅一个主操作」原则；破坏性操作使用红色并置于末尾，配合确认弹窗使用。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">主操作按钮（Primary）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于当前视图中最核心的唯一主操作（如「应用配置」「启动内核」）。
+    </p>
+    <div class="flex flex-wrap items-center gap-lg p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <div class="flex flex-col items-start gap-xs">
+        <span class="font-label text-label-sm text-light-tertiary dark:text-dark-tertiary">默认</span>
+        <!-- COMPONENT: button-primary -->
+        <button
+          data-component-id="button-primary"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent transition-opacity duration-state-change ease-state-change"
+        >
+          <span data-design-text-token="label-lg">应用配置</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col items-start gap-xs">
+        <span class="font-label text-label-sm text-light-tertiary dark:text-dark-tertiary">禁用</span>
+        <!-- COMPONENT: button-primary-disabled -->
+        <button
+          data-component-id="button-primary-disabled"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          disabled
+          class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg opacity-45 cursor-not-allowed"
+        >
+          <span data-design-text-token="label-lg">应用配置</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">次级按钮（Secondary）与幽灵按钮（Tertiary）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于并列辅助操作（如「刷新延迟」「取消」），以极细边框或低对比表面区分层级。
+    </p>
+    <div class="flex flex-wrap items-center gap-lg p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: button-secondary -->
+      <button
+        data-component-id="button-secondary"
+        data-component-type="button"
+        data-component-variant="secondary"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+      >
+        <span data-design-text-token="label-lg">导出日志</span>
+      </button>
+
+      <!-- COMPONENT: button-tertiary -->
+      <button
+        data-component-id="button-tertiary"
+        data-component-type="button"
+        data-component-variant="tertiary"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control text-light-secondary dark:text-dark-secondary font-label text-label-lg hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+      >
+        <span data-design-text-token="label-lg">重置筛选</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">破坏性按钮（Destructive）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于不可逆或高风险操作（如「清空连接」「重置内核配置」），必须使用红色、置于末尾并配合确认弹窗。
+    </p>
+    <div class="flex flex-col gap-lg p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <div class="flex flex-wrap items-center gap-lg">
+        <!-- COMPONENT: button-destructive -->
+        <button
+          data-component-id="button-destructive"
+          data-component-type="button"
+          data-component-variant="destructive"
+          type="button"
+          class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-error-solid text-light-on-error-solid dark:bg-dark-error-solid dark:text-dark-on-error-solid font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change"
+        >
+          <span data-design-text-token="label-lg">断开全部连接</span>
+        </button>
+      </div>
+      <!-- COMPONENT: button-destructive-full -->
+      <button
+        data-component-id="button-destructive-full"
+        data-component-type="button"
+        data-component-variant="destructive"
+        type="button"
+        class="w-full inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-error-solid text-light-on-error-solid dark:bg-dark-error-solid dark:text-dark-on-error-solid font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change"
+      >
+        <span data-design-text-token="label-lg">确认重置全部配置</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">图标按钮（Icon）与图文按钮（With Icon）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      图标按钮必须提供 aria-label；图文按钮使用线性图标并标记 aria-hidden="true"。
+    </p>
+    <div class="flex flex-wrap items-center gap-lg p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: button-icon -->
+      <button
+        data-component-id="button-icon"
+        data-component-type="button"
+        data-component-variant="icon"
+        type="button"
+        aria-label="关闭弹窗"
+        class="inline-flex items-center justify-center w-9 h-9 rounded-control bg-light-surface text-light-secondary border border-light-hairline dark:bg-dark-surface dark:text-dark-secondary dark:border-dark-hairline hover:bg-light-surface-high dark:hover:bg-dark-surface-high hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+
+      <!-- COMPONENT: button-with-icon -->
+      <button
+        data-component-id="button-with-icon"
+        data-component-type="button"
+        data-component-variant="with-icon"
+        type="button"
+        class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+      >
+        <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">refresh</span>
+        <span data-design-text-token="label-lg">测速刷新</span>
+      </button>
+    </div>
+  </section>
+
+</body>
+</html>

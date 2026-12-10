@@ -1,0 +1,132 @@
+// 与 Go 后端 internal/model 对齐的类型定义（字段名与 JSON 保持一致）
+
+export type ProtocolType = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2';
+export type GroupType = 'urltest' | 'failover' | 'loadbalance' | 'selector';
+export type DnsMode = 'mosdns' | 'smart' | 'custom';
+export type RoutingMode = 'bypass_cn' | 'global' | 'direct';
+export type StrategyMode = 'manual' | 'urltest';
+
+export interface Node {
+  id: string;
+  tag: string;
+  protocol: ProtocolType;
+  server: string;
+  port: number;
+  uuid?: string;
+  password?: string;
+  method?: string;
+  cipher?: string;
+  plugin?: string;
+  plugin_opts?: string;
+  network?: string;
+  path?: string;
+  security?: string;
+  sni?: string;
+  public_key?: string;
+  short_id?: string;
+  flow?: string;
+  host?: string;
+  insecure?: boolean;
+  alpn?: string[];
+  fingerprint?: string;
+  obfs?: string;
+  obfs_password?: string;
+  delay_ms: number;
+  chain_node?: string;
+  sub_id?: string;
+}
+
+export interface OutboundGroup {
+  id: string;
+  tag: string;
+  type: GroupType;
+  nodes: string[];
+  selected?: string;
+  interval?: number;
+  tolerance?: number;
+}
+
+export interface Subscription {
+  id: string;
+  name: string;
+  url: string;
+  updated_at: string;
+  node_count: number;
+}
+
+export interface SystemSettings {
+  active_node_id: string;
+  active_group: string;
+  routing_mode: RoutingMode;
+  dns_mode: DnsMode;
+  mosdns_port: number;
+  http_port: number;
+  test_url: string;
+  strategy_mode: StrategyMode;
+  urltest_interval_mins: number;
+  auto_update_sub_hours: number;
+  custom_dns_servers: string[];
+  direct_domains: string[];
+  proxy_domains: string[];
+  direct_ips: string[];
+  proxy_ips: string[];
+  dns_optimistic_cache: boolean;
+  fake_ip: boolean;
+  adblock: boolean;
+  adg_port: number;
+  console_password_set?: boolean;
+}
+
+export interface StatusResponse {
+  status: string;
+  core: string;
+  core_version: string;
+  active_node: string;
+  routing_mode: RoutingMode;
+  strategy_mode: StrategyMode;
+  mosdns_port: number;
+  adg_port: number;
+  test_url: string;
+  urltest_interval_mins: number;
+  auto_update_sub_hours: number;
+  total_nodes: number;
+  total_subs: number;
+  core_running: boolean;
+}
+
+export interface AuthStatus {
+  password_set: boolean;
+  authenticated: boolean;
+}
+
+export interface ImportResult {
+  success: boolean;
+  imported: number;
+  updated: number;
+  removed: number;
+  total: number;
+}
+
+export interface CoreCheckResult {
+  current_version: string;
+  latest_version: string;
+  has_update: boolean;
+  download_url: string;
+  asset_name: string;
+  proxy_used: string;
+  note?: string;
+}
+
+export interface CoreUpgradeResult {
+  success: boolean;
+  message: string;
+  status: string;
+  old_version?: string;
+  current_version?: string;
+  latest_version?: string;
+}
+
+export interface ApiError {
+  success: false;
+  error: string;
+}

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>导航、顶栏与列表行 Navigation — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }</style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">侧边栏导航、顶部栏与列表行（Navigation &amp; List Rows）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      固定左侧边栏宽 232px，底部固定内核信息框；顶部栏承载状态徽章与唯一主操作按钮；列表行采用 12px 垂直间距。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">顶部栏（Top Bar）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      包含页面标题、运行状态徽章、主题切换入口及区域主操作。
+    </p>
+    <!-- COMPONENT: navigation-topbar -->
+    <header
+      data-component-id="navigation-topbar"
+      data-component-type="navigation"
+      data-component-variant="topbar"
+      class="w-full px-xl py-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline flex flex-wrap items-center justify-between gap-md"
+    >
+      <div class="flex items-center gap-md">
+        <h2 class="font-headline text-headline-md text-light-ink dark:text-dark-ink" data-design-text-token="headline-md">运行概览</h2>
+        <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md">
+          <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success"></span>
+          <span data-design-text-token="label-md">sing-box 运行中</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-sm">
+        <button type="button" aria-label="切换主题" class="inline-flex items-center justify-center w-9 h-9 rounded-control bg-light-surface text-light-secondary border border-light-hairline dark:bg-dark-surface dark:text-dark-secondary dark:border-dark-hairline">
+          <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
+        </button>
+        <button type="button" class="px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg">
+          <span data-design-text-token="label-lg">重启内核</span>
+        </button>
+      </div>
+    </header>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">固定左侧边栏（Sidebar 232px）与高密度列表行（List Rows）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      左侧为 232px 导航栏及底部内核信息框，右侧展示 12px 间距的高密度配置列表行。
+    </p>
+    <div class="flex flex-col md:flex-row gap-xl items-start">
+      <!-- COMPONENT: navigation-sidebar -->
+      <aside
+        data-component-id="navigation-sidebar"
+        data-component-type="navigation"
+        data-component-variant="sidebar"
+        aria-label="主导航"
+        class="w-full md:w-[232px] shrink-0 rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg flex flex-col justify-between gap-xl min-h-[360px]"
+      >
+        <div class="flex flex-col gap-lg">
+          <div class="flex items-center gap-sm px-sm">
+            <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">router</span>
+            <span class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">AeroWrt</span>
+          </div>
+          <nav class="flex flex-col gap-xs">
+            <a href="#overview" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-control bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft font-label text-label-lg">
+              <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+              <span data-design-text-token="label-lg">运行概览</span>
+            </a>
+            <a href="#nodes" class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg">
+              <span class="material-symbols-outlined" aria-hidden="true">hub</span>
+              <span data-design-text-token="label-lg">代理节点</span>
+            </a>
+            <a href="#rules" class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg">
+              <span class="material-symbols-outlined" aria-hidden="true">alt_route</span>
+              <span data-design-text-token="label-lg">路由规则</span>
+            </a>
+            <a href="#logs" class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg">
+              <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
+              <span data-design-text-token="label-lg">实时日志</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">sing-box 内核</span>
+            <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink" data-design-text-token="mono-sm">—</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="label-sm">运行时长</span>
+            <span class="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="mono-sm">未知</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- COMPONENT: list-rows -->
+      <div
+        data-component-id="list-rows"
+        data-component-type="navigation"
+        data-component-variant="list"
+        class="flex-1 w-full rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg flex flex-col gap-md"
+      >
+        <div class="flex items-center justify-between gap-md p-md rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline">
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Clash API 控制端口</span>
+            <span class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">本地管理接口监听地址</span>
+          </div>
+          <span class="font-mono text-mono-md text-light-ink dark:text-dark-ink" data-design-text-token="mono-md">127.0.0.1:9090</span>
+        </div>
+        <div class="flex items-center justify-between gap-md p-md rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline">
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">透明代理模式</span>
+            <span class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">内核入站流量接管方式</span>
+          </div>
+          <span class="font-mono text-mono-md text-light-ink dark:text-dark-ink" data-design-text-token="mono-md">TProxy + TUN</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

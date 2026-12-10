@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>节点管理 — AeroWrt 控制中心</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    @keyframes aerowrt-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-status-pulse {
+      animation: aerowrt-pulse 1.6s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-status-pulse { animation: none; }
+    }
+    dialog::backdrop {
+      background: rgba(2, 6, 23, 0.6);
+    }
+  </style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink font-body antialiased transition-colors duration-theme-switch ease-theme-switch">
+
+  <div class="min-h-screen flex flex-col">
+
+    <!-- 1. Top Bar (Shell Parity with Dashboard) -->
+    <!-- COMPONENT: navigation-topbar -->
+    <header
+      data-component-id="navigation-topbar"
+      data-component-type="navigation"
+      data-component-variant="topbar"
+      class="w-full px-xl py-md bg-light-card dark:bg-dark-card border-b border-light-hairline dark:border-dark-hairline flex flex-wrap items-center justify-between gap-lg transition-colors duration-theme-switch ease-theme-switch"
+    >
+      <div class="flex flex-wrap items-center gap-lg">
+        <!-- Brand -->
+        <div class="flex items-center gap-md">
+          <div
+            class="w-9 h-9 rounded-control bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft border border-light-hairline dark:border-dark-hairline flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <span class="font-headline text-label-lg" data-design-text-token="label-lg">AW</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">AeroWrt</span>
+            <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">OpenWrt 现代透明网关控制中心</span>
+          </div>
+        </div>
+
+        <!-- Status Badges -->
+        <div class="flex flex-wrap items-center gap-sm">
+          <!-- COMPONENT: badge-success -->
+          <span
+            data-component-id="badge-success"
+            data-component-type="badge"
+            data-component-variant="success"
+            role="status"
+            class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md"
+          >
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success animate-status-pulse" aria-hidden="true"></span>
+            <span data-design-text-token="label-md">透明网关：运行中 (Sing-box)</span>
+          </span>
+
+          <!-- COMPONENT: badge-neutral -->
+          <span
+            data-component-id="badge-neutral"
+            data-component-type="badge"
+            data-component-variant="status"
+            role="status"
+            class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md"
+          >
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+            <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">DNS: MosDNS (5335)</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Topbar Actions -->
+      <div class="flex flex-wrap items-center gap-sm">
+        <div
+          role="group"
+          aria-label="主题模式切换"
+          class="inline-flex items-center p-xs rounded-control bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline gap-xs"
+        >
+          <button
+            type="button"
+            data-theme-mode="auto"
+            aria-pressed="false"
+            class="theme-btn px-sm py-xs rounded-control font-label text-label-md text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-md">自动</span>
+          </button>
+          <button
+            type="button"
+            data-theme-mode="dark"
+            aria-pressed="true"
+            class="theme-btn px-sm py-xs rounded-control font-label text-label-md bg-light-card text-light-ink dark:bg-dark-card dark:text-dark-ink border border-light-hairline dark:border-dark-hairline transition-colors duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-md">暗黑</span>
+          </button>
+          <button
+            type="button"
+            data-theme-mode="light"
+            aria-pressed="false"
+            class="theme-btn px-sm py-xs rounded-control font-label text-label-md text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-md">浅色</span>
+          </button>
+        </div>
+
+        <!-- COMPONENT: button-with-icon -->
+        <button
+          data-component-id="button-with-icon"
+          data-component-type="button"
+          data-component-variant="with-icon"
+          type="button"
+          class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">speed</span>
+          <span data-design-text-token="label-lg">批量真延迟测速</span>
+        </button>
+
+        <!-- COMPONENT: button-primary -->
+        <button
+          data-component-id="button-primary"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+          <span data-design-text-token="label-lg">重启核心</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Shell: 232px Left Sidebar + Main Content -->
+    <div class="flex-1 flex flex-col md:flex-row">
+
+      <!-- Left Sidebar (232px) -->
+      <!-- COMPONENT: navigation-sidebar -->
+      <aside
+        data-component-id="navigation-sidebar"
+        data-component-type="navigation"
+        data-component-variant="sidebar"
+        aria-label="主导航"
+        class="w-full md:w-sidebar shrink-0 bg-light-card dark:bg-dark-card border-b md:border-b-0 md:border-r border-light-hairline dark:border-dark-hairline p-lg flex flex-col justify-between gap-xl transition-colors duration-theme-switch ease-theme-switch"
+      >
+        <nav class="flex flex-col gap-xs">
+          <a
+            href="#dashboard"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">概览仪表盘</span>
+          </a>
+          <a
+            href="#nodes"
+            aria-current="page"
+            class="flex items-center gap-md px-md py-sm rounded-control bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft font-label text-label-lg"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">hub</span>
+            <span data-design-text-token="label-lg">节点管理</span>
+          </a>
+          <a
+            href="#subscriptions"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">rss_feed</span>
+            <span data-design-text-token="label-lg">订阅管理</span>
+          </a>
+          <a
+            href="#routing"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">alt_route</span>
+            <span data-design-text-token="label-lg">分流与网络设置</span>
+          </a>
+          <a
+            href="#outbound-groups"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">device_hub</span>
+            <span data-design-text-token="label-lg">出站分组</span>
+          </a>
+          <a
+            href="#logs"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
+            <span data-design-text-token="label-lg">实时日志</span>
+          </a>
+        </nav>
+
+        <!-- Bottom Kernel Info Box -->
+        <div class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">内核信息</span>
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+          </div>
+
+          <div class="flex flex-col gap-sm">
+            <div class="flex flex-col gap-xs">
+              <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">引擎：Sing-box <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-sm">v1.14.8</span></span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">内存保护：GOMEMLIMIT <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-sm">20MB</span></span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">驱动模式：<span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink" data-design-text-token="mono-sm">TUN (Auto-Route)</span></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-hairline dark:border-dark-hairline">
+            <button
+              type="button"
+              class="inline-flex items-center justify-center px-sm py-xs rounded-control bg-light-card text-light-ink border border-light-hairline dark:bg-dark-card dark:text-dark-ink dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">升级</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center justify-center px-sm py-xs rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-card dark:hover:bg-dark-card hover:text-light-ink dark:hover:text-dark-ink font-label text-label-md transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">退出登录</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content Area -->
+      <main class="flex-1 p-page flex flex-col gap-xl min-w-0">
+
+        <!-- 2. Toolbar -->
+        <section aria-label="节点操作栏" class="flex flex-wrap items-center justify-between gap-lg">
+          <h1 class="font-headline text-headline-lg text-light-ink dark:text-dark-ink" data-design-text-token="headline-lg">
+            节点管理
+          </h1>
+
+          <div class="flex flex-wrap items-center gap-sm">
+            <!-- Primary Action -->
+            <!-- COMPONENT: button-primary -->
+            <button
+              id="add-node-btn"
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              type="button"
+              class="inline-flex items-center justify-center gap-xs px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-lg">+ 手动添加节点</span>
+            </button>
+
+            <!-- Secondary Actions -->
+            <!-- COMPONENT: button-secondary -->
+            <button
+              data-component-id="button-secondary"
+              data-component-type="button"
+              data-component-variant="secondary"
+              type="button"
+              class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-lg">导入订阅 / 文本</span>
+            </button>
+
+            <button
+              id="batch-ping-btn"
+              data-component-id="button-secondary"
+              data-component-type="button"
+              data-component-variant="secondary"
+              type="button"
+              class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-lg">批量测速</span>
+            </button>
+
+            <!-- Destructive Action -->
+            <!-- COMPONENT: button-destructive -->
+            <button
+              id="delete-selected-btn"
+              data-component-id="button-destructive"
+              data-component-type="button"
+              data-component-variant="destructive"
+              type="button"
+              disabled
+              class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-error-solid text-light-on-error-solid dark:bg-dark-error-solid dark:text-dark-on-error-solid font-label text-label-lg hover:opacity-90 active:opacity-80 disabled:bg-light-surface disabled:text-light-secondary disabled:border disabled:border-light-hairline dark:disabled:bg-dark-surface dark:disabled:text-dark-secondary dark:disabled:border-dark-hairline disabled:cursor-not-allowed transition-colors duration-state-change ease-state-change"
+            >
+              <span id="delete-selected-label" data-design-text-token="label-lg">删除选中</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 3. Node Table (9 columns) -->
+        <!-- COMPONENT: table-standard -->
+        <section
+          id="nodes-table-container"
+          data-component-id="table-standard"
+          data-component-type="table"
+          data-component-variant="standard"
+          aria-label="节点列表"
+          class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline overflow-x-auto"
+        >
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-light-hairline dark:border-dark-hairline bg-light-surface/60 dark:bg-dark-surface/60">
+                <th scope="col" class="px-md py-md w-10">
+                  <input
+                    id="select-all-checkbox"
+                    type="checkbox"
+                    aria-label="全选所有节点"
+                    class="w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent"
+                  >
+                </th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">节点名称</span></th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">协议</span></th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">服务器地址</span></th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">端口</span></th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">延迟</span></th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">前置跳板</span></th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">状态</span></th>
+                <th scope="col" class="px-md py-md font-label text-label-md text-light-secondary dark:text-dark-secondary text-right"><span data-design-text-token="label-md">操作</span></th>
+              </tr>
+            </thead>
+            <tbody id="nodes-tbody" class="divide-y divide-light-hairline dark:divide-dark-hairline">
+
+              <!-- Row 1: Active (<120ms green, from subscription) -->
+              <tr data-row-id="node-1" data-active="true" class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+                <td class="px-md py-md">
+                  <input type="checkbox" aria-label="选择 香港 01" class="row-checkbox w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent">
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-ink dark:text-dark-ink">
+                  <div class="flex items-center gap-xs">
+                    <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" style="font-size: 15px;" title="来自订阅" aria-label="来自订阅">rss_feed</span>
+                    <span class="node-name font-label text-label-lg" data-design-text-token="label-lg">香港 01</span>
+                  </div>
+                </td>
+                <td class="px-md py-md">
+                  <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-mono text-mono-sm" data-design-text-token="mono-sm">VLESS Reality</span>
+                </td>
+                <td class="px-md py-md font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums"><span data-design-text-token="mono-md">198.51.100.14</span></td>
+                <td class="px-md py-md font-mono text-mono-md text-light-secondary dark:text-dark-secondary tabular-nums"><span data-design-text-token="mono-md">443</span></td>
+                <td class="px-md py-md">
+                  <span class="latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-mono text-mono-sm tabular-nums">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+                    <span data-design-text-token="mono-sm">28ms</span>
+                  </span>
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="body-md">直连出站</span></td>
+                <td class="px-md py-md status-cell">
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">活跃中</span>
+                  </span>
+                </td>
+                <td class="px-md py-md text-right">
+                  <div class="inline-flex items-center justify-end gap-xs">
+                    <button type="button" disabled class="set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-secondary border border-light-hairline dark:bg-dark-surface dark:text-dark-secondary dark:border-dark-hairline font-label text-label-md cursor-not-allowed"><span data-design-text-token="label-md">设为主</span></button>
+                    <button type="button" class="ping-row-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">测速</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">链式</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">编辑</span></button>
+                    <button type="button" class="delete-row-btn px-sm py-xs rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md hover:opacity-90"><span data-design-text-token="label-md">删除</span></button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 2: Standby (<120ms green, from subscription) -->
+              <tr data-row-id="node-2" data-active="false" class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+                <td class="px-md py-md">
+                  <input type="checkbox" aria-label="选择 新加坡 01" class="row-checkbox w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent">
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-ink dark:text-dark-ink">
+                  <div class="flex items-center gap-xs">
+                    <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" style="font-size: 15px;" title="来自订阅" aria-label="来自订阅">rss_feed</span>
+                    <span class="node-name font-label text-label-lg" data-design-text-token="label-lg">新加坡 01</span>
+                  </div>
+                </td>
+                <td class="px-md py-md">
+                  <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-mono text-mono-sm" data-design-text-token="mono-sm">Hysteria2</span>
+                </td>
+                <td class="px-md py-md font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums"><span data-design-text-token="mono-md">203.0.113.42</span></td>
+                <td class="px-md py-md font-mono text-mono-md text-light-secondary dark:text-dark-secondary tabular-nums"><span data-design-text-token="mono-md">8443</span></td>
+                <td class="px-md py-md">
+                  <span class="latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-mono text-mono-sm tabular-nums">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+                    <span data-design-text-token="mono-sm">46ms</span>
+                  </span>
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="body-md">直连出站</span></td>
+                <td class="px-md py-md status-cell">
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">备用</span>
+                  </span>
+                </td>
+                <td class="px-md py-md text-right">
+                  <div class="inline-flex items-center justify-end gap-xs">
+                    <button type="button" class="set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">设为主</span></button>
+                    <button type="button" class="ping-row-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">测速</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">链式</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">编辑</span></button>
+                    <button type="button" class="delete-row-btn px-sm py-xs rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md hover:opacity-90"><span data-design-text-token="label-md">删除</span></button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 3: Standby (<120ms green, manual node) -->
+              <tr data-row-id="node-3" data-active="false" class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+                <td class="px-md py-md">
+                  <input type="checkbox" aria-label="选择 日本 东京 01" class="row-checkbox w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent">
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-ink dark:text-dark-ink">
+                  <span class="node-name font-label text-label-lg" data-design-text-token="label-lg">日本 东京 01</span>
+                </td>
+                <td class="px-md py-md">
+                  <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-mono text-mono-sm" data-design-text-token="mono-sm">Trojan</span>
+                </td>
+                <td class="px-md py-md font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums"><span data-design-text-token="mono-md">203.0.113.88</span></td>
+                <td class="px-md py-md font-mono text-mono-md text-light-secondary dark:text-dark-secondary tabular-nums"><span data-design-text-token="mono-md">443</span></td>
+                <td class="px-md py-md">
+                  <span class="latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-mono text-mono-sm tabular-nums">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+                    <span data-design-text-token="mono-sm">62ms</span>
+                  </span>
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="body-md">直连出站</span></td>
+                <td class="px-md py-md status-cell">
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">备用</span>
+                  </span>
+                </td>
+                <td class="px-md py-md text-right">
+                  <div class="inline-flex items-center justify-end gap-xs">
+                    <button type="button" class="set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">设为主</span></button>
+                    <button type="button" class="ping-row-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">测速</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">链式</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">编辑</span></button>
+                    <button type="button" class="delete-row-btn px-sm py-xs rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md hover:opacity-90"><span data-design-text-token="label-md">删除</span></button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 4: Yellow (<280ms, detour chain) -->
+              <tr data-row-id="node-4" data-active="false" class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+                <td class="px-md py-md">
+                  <input type="checkbox" aria-label="选择 美国 圣何塞 01" class="row-checkbox w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent">
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-ink dark:text-dark-ink">
+                  <span class="node-name font-label text-label-lg" data-design-text-token="label-lg">美国 圣何塞 01</span>
+                </td>
+                <td class="px-md py-md">
+                  <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-mono text-mono-sm" data-design-text-token="mono-sm">VLESS Reality</span>
+                </td>
+                <td class="px-md py-md font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums"><span data-design-text-token="mono-md">192.0.2.54</span></td>
+                <td class="px-md py-md font-mono text-mono-md text-light-secondary dark:text-dark-secondary tabular-nums"><span data-design-text-token="mono-md">443</span></td>
+                <td class="px-md py-md">
+                  <span class="latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-warning text-light-on-warning dark:bg-dark-warning dark:text-dark-on-warning font-mono text-mono-sm tabular-nums">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-warning dark:bg-dark-on-warning" aria-hidden="true"></span>
+                    <span data-design-text-token="mono-sm">164ms</span>
+                  </span>
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-accent dark:text-dark-accent"><span data-design-text-token="body-md">经由：香港 01</span></td>
+                <td class="px-md py-md status-cell">
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">备用</span>
+                  </span>
+                </td>
+                <td class="px-md py-md text-right">
+                  <div class="inline-flex items-center justify-end gap-xs">
+                    <button type="button" class="set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">设为主</span></button>
+                    <button type="button" class="ping-row-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">测速</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">链式</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">编辑</span></button>
+                    <button type="button" class="delete-row-btn px-sm py-xs rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md hover:opacity-90"><span data-design-text-token="label-md">删除</span></button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 5: Red (>=280ms, from subscription) -->
+              <tr data-row-id="node-5" data-active="false" class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+                <td class="px-md py-md">
+                  <input type="checkbox" aria-label="选择 德国 法兰克福" class="row-checkbox w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent">
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-ink dark:text-dark-ink">
+                  <div class="flex items-center gap-xs">
+                    <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" style="font-size: 15px;" title="来自订阅" aria-label="来自订阅">rss_feed</span>
+                    <span class="node-name font-label text-label-lg" data-design-text-token="label-lg">德国 法兰克福</span>
+                  </div>
+                </td>
+                <td class="px-md py-md">
+                  <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-mono text-mono-sm" data-design-text-token="mono-sm">Shadowsocks</span>
+                </td>
+                <td class="px-md py-md font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums"><span data-design-text-token="mono-md">192.0.2.112</span></td>
+                <td class="px-md py-md font-mono text-mono-md text-light-secondary dark:text-dark-secondary tabular-nums"><span data-design-text-token="mono-md">8388</span></td>
+                <td class="px-md py-md">
+                  <span class="latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-mono text-mono-sm tabular-nums">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-error dark:bg-dark-on-error" aria-hidden="true"></span>
+                    <span data-design-text-token="mono-sm">342ms</span>
+                  </span>
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="body-md">直连出站</span></td>
+                <td class="px-md py-md status-cell">
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">备用</span>
+                  </span>
+                </td>
+                <td class="px-md py-md text-right">
+                  <div class="inline-flex items-center justify-end gap-xs">
+                    <button type="button" class="set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">设为主</span></button>
+                    <button type="button" class="ping-row-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">测速</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">链式</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">编辑</span></button>
+                    <button type="button" class="delete-row-btn px-sm py-xs rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md hover:opacity-90"><span data-design-text-token="label-md">删除</span></button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 6: Timeout (-1 -> red pill "超时 / 失败") -->
+              <tr data-row-id="node-6" data-active="false" class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+                <td class="px-md py-md">
+                  <input type="checkbox" aria-label="选择 日本 大阪 02" class="row-checkbox w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent">
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-ink dark:text-dark-ink">
+                  <div class="flex items-center gap-xs">
+                    <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" style="font-size: 15px;" title="来自订阅" aria-label="来自订阅">rss_feed</span>
+                    <span class="node-name font-label text-label-lg" data-design-text-token="label-lg">日本 大阪 02</span>
+                  </div>
+                </td>
+                <td class="px-md py-md">
+                  <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-mono text-mono-sm" data-design-text-token="mono-sm">Hysteria2</span>
+                </td>
+                <td class="px-md py-md font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums"><span data-design-text-token="mono-md">198.51.100.91</span></td>
+                <td class="px-md py-md font-mono text-mono-md text-light-secondary dark:text-dark-secondary tabular-nums"><span data-design-text-token="mono-md">443</span></td>
+                <td class="px-md py-md">
+                  <span class="latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-error dark:bg-dark-on-error" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">超时 / 失败</span>
+                  </span>
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="body-md">直连出站</span></td>
+                <td class="px-md py-md status-cell">
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">备用</span>
+                  </span>
+                </td>
+                <td class="px-md py-md text-right">
+                  <div class="inline-flex items-center justify-end gap-xs">
+                    <button type="button" class="set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">设为主</span></button>
+                    <button type="button" class="ping-row-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">测速</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">链式</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">编辑</span></button>
+                    <button type="button" class="delete-row-btn px-sm py-xs rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md hover:opacity-90"><span data-design-text-token="label-md">删除</span></button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 7: Untested (0 -> grey pill "未测速") -->
+              <tr data-row-id="node-7" data-active="false" class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+                <td class="px-md py-md">
+                  <input type="checkbox" aria-label="选择 英国 伦敦 01" class="row-checkbox w-4 h-4 rounded border-light-hairline dark:border-dark-hairline bg-light-card dark:bg-dark-card text-light-accent dark:text-dark-accent focus:ring-light-accent dark:focus:ring-dark-accent">
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-ink dark:text-dark-ink">
+                  <span class="node-name font-label text-label-lg" data-design-text-token="label-lg">英国 伦敦 01</span>
+                </td>
+                <td class="px-md py-md">
+                  <span class="inline-flex items-center px-sm py-xs rounded-full bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface font-mono text-mono-sm" data-design-text-token="mono-sm">TUIC v5</span>
+                </td>
+                <td class="px-md py-md font-mono text-mono-md text-light-ink dark:text-dark-ink tabular-nums"><span data-design-text-token="mono-md">203.0.113.205</span></td>
+                <td class="px-md py-md font-mono text-mono-md text-light-secondary dark:text-dark-secondary tabular-nums"><span data-design-text-token="mono-md">2083</span></td>
+                <td class="px-md py-md">
+                  <span class="latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">未测速</span>
+                  </span>
+                </td>
+                <td class="px-md py-md font-body text-body-md text-light-accent dark:text-dark-accent"><span data-design-text-token="body-md">经由：新加坡 01</span></td>
+                <td class="px-md py-md status-cell">
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                    <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+                    <span data-design-text-token="label-md">备用</span>
+                  </span>
+                </td>
+                <td class="px-md py-md text-right">
+                  <div class="inline-flex items-center justify-end gap-xs">
+                    <button type="button" class="set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">设为主</span></button>
+                    <button type="button" class="ping-row-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">测速</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">链式</span></button>
+                    <button type="button" class="px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high"><span data-design-text-token="label-md">编辑</span></button>
+                    <button type="button" class="delete-row-btn px-sm py-xs rounded-control bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md hover:opacity-90"><span data-design-text-token="label-md">删除</span></button>
+                  </div>
+                </td>
+              </tr>
+
+            </tbody>
+          </table>
+        </section>
+
+        <!-- 4. Empty State (shown when table has 0 rows) -->
+        <!-- COMPONENT: table-empty-state -->
+        <section
+          id="nodes-empty-state"
+          data-component-id="table-empty-state"
+          data-component-type="table"
+          data-component-variant="standard"
+          class="hidden rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-2xl flex-col items-center justify-center text-center gap-lg"
+        >
+          <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary text-pretty" data-design-text-token="body-md">
+            暂无节点，请点击上方「+ 手动添加节点」或「导入订阅 / 文本」
+          </p>
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-xs px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-lg">+ 手动添加节点</span>
+          </button>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- 5. Confirmation Modal for Batch/Single Delete -->
+  <!-- COMPONENT: modal-alert -->
+  <dialog
+    id="delete-confirm-dialog"
+    role="alertdialog"
+    data-component-id="modal-alert"
+    data-component-type="modal"
+    data-component-variant="alert"
+    aria-labelledby="delete-dialog-title"
+    aria-describedby="delete-dialog-desc"
+    class="m-auto w-full max-w-md rounded-dialog bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl shadow-[0_24px_48px_-12px_rgba(2,6,23,0.45)]"
+  >
+    <div class="flex flex-col gap-lg">
+      <header>
+        <h2 id="delete-dialog-title" class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">
+          确认删除所选节点？
+        </h2>
+      </header>
+      <div>
+        <p id="delete-dialog-desc" class="font-body text-body-md text-light-secondary dark:text-dark-secondary text-pretty" data-design-text-token="body-md">
+          删除后将从本地节点列表中移除，若正在使用该节点请先切换至其他备用节点。
+        </p>
+      </div>
+      <footer class="flex flex-col gap-sm pt-md border-t border-light-hairline dark:border-dark-hairline">
+        <button
+          id="cancel-delete-btn"
+          type="button"
+          class="w-full px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+        >
+          <span data-design-text-token="label-lg">取消</span>
+        </button>
+        <button
+          id="confirm-delete-btn"
+          type="button"
+          class="w-full px-lg py-sm rounded-control bg-light-error-solid text-light-on-error-solid dark:bg-dark-error-solid dark:text-dark-on-error-solid font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change ease-state-change"
+        >
+          <span data-design-text-token="label-lg">确认删除</span>
+        </button>
+      </footer>
+    </div>
+  </dialog>
+
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var themeBtns = document.querySelectorAll('.theme-btn');
+
+      function applyThemeMode(mode) {
+        var useDark = mode === 'dark';
+        if (mode === 'auto') {
+          useDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+        html.classList.toggle('dark', useDark);
+
+        themeBtns.forEach(function (btn) {
+          var isSelected = btn.getAttribute('data-theme-mode') === mode;
+          btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+          if (isSelected) {
+            btn.className = 'theme-btn px-sm py-xs rounded-control font-label text-label-md bg-light-card text-light-ink dark:bg-dark-card dark:text-dark-ink border border-light-hairline dark:border-dark-hairline transition-colors duration-state-change ease-state-change';
+          } else {
+            btn.className = 'theme-btn px-sm py-xs rounded-control font-label text-label-md text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change';
+          }
+        });
+      }
+
+      themeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyThemeMode(btn.getAttribute('data-theme-mode'));
+        });
+      });
+
+      var tbody = document.getElementById('nodes-tbody');
+      var tableContainer = document.getElementById('nodes-table-container');
+      var emptyState = document.getElementById('nodes-empty-state');
+      var selectAllCheckbox = document.getElementById('select-all-checkbox');
+      var deleteSelectedBtn = document.getElementById('delete-selected-btn');
+      var deleteSelectedLabel = document.getElementById('delete-selected-label');
+      var deleteDialog = document.getElementById('delete-confirm-dialog');
+      var deleteDialogDesc = document.getElementById('delete-dialog-desc');
+      var cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+      var confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+      var pendingDeleteIds = [];
+
+      function updateSelectionUI() {
+        var checkboxes = tbody.querySelectorAll('.row-checkbox');
+        var checked = tbody.querySelectorAll('.row-checkbox:checked');
+        var total = checkboxes.length;
+        var count = checked.length;
+
+        if (total === 0) {
+          tableContainer.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+          emptyState.classList.add('flex');
+        } else {
+          tableContainer.classList.remove('hidden');
+          emptyState.classList.add('hidden');
+          emptyState.classList.remove('flex');
+        }
+
+        selectAllCheckbox.checked = total > 0 && count === total;
+        selectAllCheckbox.indeterminate = count > 0 && count < total;
+
+        deleteSelectedBtn.disabled = count === 0;
+        deleteSelectedLabel.textContent = count > 0 ? '删除选中 (' + count + ')' : '删除选中';
+      }
+
+      selectAllCheckbox.addEventListener('change', function () {
+        var checkboxes = tbody.querySelectorAll('.row-checkbox');
+        checkboxes.forEach(function (cb) {
+          cb.checked = selectAllCheckbox.checked;
+        });
+        updateSelectionUI();
+      });
+
+      tbody.addEventListener('change', function (e) {
+        if (e.target.classList.contains('row-checkbox')) {
+          updateSelectionUI();
+        }
+      });
+
+      tbody.addEventListener('click', function (e) {
+        var setPrimaryBtn = e.target.closest('.set-primary-btn');
+        if (setPrimaryBtn && !setPrimaryBtn.disabled) {
+          var targetRow = setPrimaryBtn.closest('tr');
+          var rows = tbody.querySelectorAll('tr');
+          rows.forEach(function (r) {
+            var isTarget = r === targetRow;
+            r.setAttribute('data-active', isTarget ? 'true' : 'false');
+            var btn = r.querySelector('.set-primary-btn');
+            var statusCell = r.querySelector('.status-cell');
+            if (btn) {
+              btn.disabled = isTarget;
+              if (isTarget) {
+                btn.className = 'set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-secondary border border-light-hairline dark:bg-dark-surface dark:text-dark-secondary dark:border-dark-hairline font-label text-label-md opacity-45 cursor-not-allowed';
+              } else {
+                btn.className = 'set-primary-btn px-sm py-xs rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high';
+              }
+            }
+            if (statusCell) {
+              statusCell.innerHTML = isTarget
+                ? '<span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md"><span class="w-1.5 h-1.5 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span><span data-design-text-token="label-md">活跃中</span></span>'
+                : '<span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md"><span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span><span data-design-text-token="label-md">备用</span></span>';
+            }
+          });
+          return;
+        }
+
+        var pingBtn = e.target.closest('.ping-row-btn');
+        if (pingBtn) {
+          var row = pingBtn.closest('tr');
+          var pill = row.querySelector('.latency-pill');
+          var label = pingBtn.querySelector('span');
+          if (label) label.textContent = '测速中';
+          pingBtn.disabled = true;
+          setTimeout(function () {
+            pingBtn.disabled = false;
+            if (label) label.textContent = '测速';
+            if (pill) {
+              pill.className = 'latency-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-mono text-mono-sm tabular-nums';
+              pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span><span data-design-text-token="mono-sm">36ms</span>';
+            }
+          }, 500);
+          return;
+        }
+
+        var deleteRowBtn = e.target.closest('.delete-row-btn');
+        if (deleteRowBtn) {
+          var delRow = deleteRowBtn.closest('tr');
+          var rowId = delRow.getAttribute('data-row-id');
+          var nodeName = delRow.querySelector('.node-name').textContent;
+          pendingDeleteIds = [rowId];
+          deleteDialogDesc.textContent = '确认删除节点「' + nodeName + '」？删除后将从本地节点列表中移除，无法撤销。';
+          deleteDialog.showModal();
+        }
+      });
+
+      deleteSelectedBtn.addEventListener('click', function () {
+        var checked = tbody.querySelectorAll('.row-checkbox:checked');
+        if (checked.length === 0) return;
+        pendingDeleteIds = [];
+        checked.forEach(function (cb) {
+          pendingDeleteIds.push(cb.closest('tr').getAttribute('data-row-id'));
+        });
+        deleteDialogDesc.textContent = '确认删除已选中的 ' + pendingDeleteIds.length + ' 个节点？删除后将从本地节点列表中移除，无法撤销。';
+        deleteDialog.showModal();
+      });
+
+      cancelDeleteBtn.addEventListener('click', function () {
+        pendingDeleteIds = [];
+        deleteDialog.close();
+      });
+
+      confirmDeleteBtn.addEventListener('click', function () {
+        pendingDeleteIds.forEach(function (id) {
+          var row = tbody.querySelector('tr[data-row-id="' + id + '"]');
+          if (row) row.remove();
+        });
+        pendingDeleteIds = [];
+        deleteDialog.close();
+        updateSelectionUI();
+      });
+
+      updateSelectionUI();
+    })();
+  </script>
+</body>
+</html>

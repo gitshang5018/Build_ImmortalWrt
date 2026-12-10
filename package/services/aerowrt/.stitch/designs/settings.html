@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分流与网络设置 — AeroWrt 控制中心</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    @keyframes aerowrt-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-status-pulse {
+      animation: aerowrt-pulse 1.6s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-status-pulse { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink font-body antialiased transition-colors duration-theme-switch ease-theme-switch">
+
+  <div class="min-h-screen flex flex-col">
+
+    <!-- 1. Top Bar -->
+    <!-- COMPONENT: navigation-topbar -->
+    <header
+      data-component-id="navigation-topbar"
+      data-component-type="navigation"
+      data-component-variant="topbar"
+      class="w-full px-xl py-md bg-light-card dark:bg-dark-card border-b border-light-hairline dark:border-dark-hairline flex flex-wrap items-center justify-between gap-lg transition-colors duration-theme-switch ease-theme-switch"
+    >
+      <div class="flex flex-wrap items-center gap-lg">
+        <!-- Brand -->
+        <div class="flex items-center gap-md">
+          <div
+            class="w-9 h-9 rounded-control bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft border border-light-hairline dark:border-dark-hairline flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <span class="font-headline text-label-lg" data-design-text-token="label-lg">AW</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">AeroWrt</span>
+            <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">OpenWrt 现代透明网关控制中心</span>
+          </div>
+        </div>
+
+        <!-- Status Badges -->
+        <div class="flex flex-wrap items-center gap-sm">
+          <!-- COMPONENT: badge-success -->
+          <span
+            data-component-id="badge-success"
+            data-component-type="badge"
+            data-component-variant="success"
+            role="status"
+            class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md"
+          >
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success animate-status-pulse" aria-hidden="true"></span>
+            <span data-design-text-token="label-md">透明网关：运行中 (Sing-box)</span>
+          </span>
+
+          <!-- COMPONENT: badge-neutral -->
+          <span
+            data-component-id="badge-neutral"
+            data-component-type="badge"
+            data-component-variant="status"
+            role="status"
+            class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-md"
+          >
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+            <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">DNS: MosDNS (5335)</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Topbar Actions -->
+      <div class="flex flex-wrap items-center gap-sm">
+        <!-- Theme Switcher: 自动 / 暗黑 / 浅色 -->
+        <div
+          role="group"
+          aria-label="主题模式切换"
+          class="inline-flex items-center p-xs rounded-control bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline gap-xs"
+        >
+          <button
+            type="button"
+            data-theme-mode="auto"
+            aria-pressed="false"
+            class="theme-btn px-sm py-xs rounded-control font-label text-label-md text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-md">自动</span>
+          </button>
+          <button
+            type="button"
+            data-theme-mode="dark"
+            aria-pressed="true"
+            class="theme-btn px-sm py-xs rounded-control font-label text-label-md bg-light-card text-light-ink dark:bg-dark-card dark:text-dark-ink border border-light-hairline dark:border-dark-hairline transition-colors duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-md">暗黑</span>
+          </button>
+          <button
+            type="button"
+            data-theme-mode="light"
+            aria-pressed="false"
+            class="theme-btn px-sm py-xs rounded-control font-label text-label-md text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+          >
+            <span data-design-text-token="label-md">浅色</span>
+          </button>
+        </div>
+
+        <!-- Secondary Action -->
+        <!-- COMPONENT: button-with-icon -->
+        <button
+          id="latency-test-btn"
+          data-component-id="button-with-icon"
+          data-component-type="button"
+          data-component-variant="with-icon"
+          type="button"
+          class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-surface text-light-on-surface border border-light-hairline dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-hairline font-label text-label-lg hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">speed</span>
+          <span id="latency-test-label" data-design-text-token="label-lg">批量真延迟测速</span>
+        </button>
+
+        <!-- Primary Action -->
+        <!-- COMPONENT: button-primary -->
+        <button
+          id="restart-core-btn"
+          data-component-id="button-primary"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+          <span id="restart-core-label" data-design-text-token="label-lg">重启核心</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Shell: 232px Left Sidebar + Scrollable Content -->
+    <div class="flex-1 flex flex-col md:flex-row">
+
+      <!-- 2. Left Sidebar (232px) -->
+      <!-- COMPONENT: navigation-sidebar -->
+      <aside
+        data-component-id="navigation-sidebar"
+        data-component-type="navigation"
+        data-component-variant="sidebar"
+        aria-label="主导航"
+        class="w-full md:w-sidebar shrink-0 bg-light-card dark:bg-dark-card border-b md:border-b-0 md:border-r border-light-hairline dark:border-dark-hairline p-lg flex flex-col justify-between gap-xl transition-colors duration-theme-switch ease-theme-switch"
+      >
+        <nav class="flex flex-col gap-xs">
+          <a
+            href="#dashboard"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">概览仪表盘</span>
+          </a>
+          <a
+            href="#nodes"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">hub</span>
+            <span data-design-text-token="label-lg">节点管理</span>
+          </a>
+          <a
+            href="#subscriptions"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">rss_feed</span>
+            <span data-design-text-token="label-lg">订阅管理</span>
+          </a>
+          <a
+            href="#routing"
+            aria-current="page"
+            class="flex items-center gap-md px-md py-sm rounded-control bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft font-label text-label-lg"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">alt_route</span>
+            <span data-design-text-token="label-lg">分流与网络设置</span>
+          </a>
+          <a
+            href="#outbound-groups"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">device_hub</span>
+            <span data-design-text-token="label-lg">出站分组</span>
+          </a>
+          <a
+            href="#logs"
+            class="flex items-center gap-md px-md py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-surface dark:hover:bg-dark-surface hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
+            <span data-design-text-token="label-lg">实时日志</span>
+          </a>
+        </nav>
+
+        <!-- Bottom Kernel Info Box -->
+        <div class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-md text-light-ink dark:text-dark-ink" data-design-text-token="label-md">内核信息</span>
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+          </div>
+
+          <div class="flex flex-col gap-sm">
+            <div class="flex flex-col gap-xs">
+              <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">引擎：Sing-box <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-sm">v1.14.8</span></span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">内存保护：GOMEMLIMIT <span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-sm">20MB</span></span>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">驱动模式：<span class="font-mono text-mono-sm text-light-ink dark:text-dark-ink" data-design-text-token="mono-sm">TUN (Auto-Route)</span></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-sm pt-sm border-t border-light-hairline dark:border-dark-hairline">
+            <button
+              type="button"
+              class="inline-flex items-center justify-center px-sm py-xs rounded-control bg-light-card text-light-ink border border-light-hairline dark:bg-dark-card dark:text-dark-ink dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">升级</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center justify-center px-sm py-xs rounded-control text-light-secondary dark:text-dark-secondary hover:bg-light-card dark:hover:bg-dark-card hover:text-light-ink dark:hover:text-dark-ink font-label text-label-md transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">退出登录</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content Area: Three Stacked Cards -->
+      <main class="flex-1 p-page flex flex-col gap-lg min-w-0">
+
+        <h1 class="font-headline text-headline-lg text-light-ink dark:text-dark-ink" data-design-text-token="headline-lg">分流与网络设置</h1>
+
+        <!-- Card 1: 核心出站与 DNS 联动设置 -->
+        <!-- COMPONENT: card-elevated -->
+        <section
+          data-component-id="card-elevated"
+          data-component-type="card"
+          data-component-variant="outlined"
+          aria-labelledby="card1-heading"
+          class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl flex flex-col gap-lg"
+        >
+          <header class="pb-md border-b border-light-hairline dark:border-dark-hairline">
+            <h2 id="card1-heading" class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">核心出站与 DNS 联动设置</h2>
+          </header>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            <!-- 路由分流模式 -->
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">路由分流模式</span>
+              <select class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent">
+                <option value="bypass-cn" selected>绕过中国大陆 (推荐)</option>
+                <option value="global-proxy">全局代理</option>
+                <option value="global-direct">全局直连</option>
+              </select>
+            </label>
+
+            <!-- 出站策略模式 -->
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">出站策略模式</span>
+              <select class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent">
+                <option value="manual" selected>手动指定主节点</option>
+                <option value="urltest">自动优选最低延迟</option>
+              </select>
+            </label>
+
+            <!-- DNS 解析模式 -->
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">DNS 解析模式</span>
+              <select class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent">
+                <option value="mosdns" selected>本地 MosDNS 联动 (推荐)</option>
+                <option value="singbox">Sing-box 智能分流</option>
+                <option value="custom">自定义上游 DNS</option>
+              </select>
+            </label>
+
+            <!-- 本地 MosDNS 联动端口 -->
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">本地 MosDNS 联动端口</span>
+              <input
+                type="number"
+                value="5335"
+                min="1"
+                max="65535"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-mono text-mono-md tabular-nums focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              >
+            </label>
+
+            <!-- 自定义上游 DNS 服务器 (每行一条) -->
+            <label class="flex flex-col gap-xs md:col-span-2">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">自定义上游 DNS 服务器 (每行一条)</span>
+              <textarea
+                rows="3"
+                placeholder="8.8.8.8&#10;tls://1.1.1.1&#10;https://dns.google/dns-query"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              ></textarea>
+            </label>
+
+            <!-- 节点测速目标 URL -->
+            <label class="flex flex-col gap-xs md:col-span-2">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">节点测速目标 URL</span>
+              <input
+                type="url"
+                value="https://www.gstatic.com/generate_204"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              >
+            </label>
+
+            <!-- 自动优选测速周期 (分钟) -->
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">自动优选测速周期 (分钟)</span>
+              <select class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-mono text-mono-md tabular-nums focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent">
+                <option value="5" selected>5</option>
+                <option value="10">10</option>
+                <option value="30">30</option>
+                <option value="60">60</option>
+              </select>
+            </label>
+
+            <!-- 订阅自动同步周期 -->
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">订阅自动同步周期</span>
+              <select class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent">
+                <option value="disabled">禁用自动更新</option>
+                <option value="2h">每 2 小时</option>
+                <option value="6h" selected>每 6 小时</option>
+                <option value="12h">每 12 小时</option>
+                <option value="24h">每天</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- Card 2: 控制中心登录密码 -->
+        <!-- COMPONENT: card-elevated -->
+        <section
+          data-component-id="card-elevated"
+          data-component-type="card"
+          data-component-variant="outlined"
+          aria-labelledby="card2-heading"
+          class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl flex flex-col gap-lg"
+        >
+          <header class="flex flex-wrap items-center justify-between gap-md pb-md border-b border-light-hairline dark:border-dark-hairline">
+            <div class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">lock</span>
+              <h2 id="card2-heading" class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">控制中心登录密码</h2>
+            </div>
+            <span class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md">
+              <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success" aria-hidden="true"></span>
+              <span data-design-text-token="label-md">已设置登录密码，访问需先登录</span>
+            </span>
+          </header>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">当前密码 (已设密码时必填)</span>
+              <input
+                type="password"
+                autocomplete="current-password"
+                placeholder="输入当前登录密码"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              >
+            </label>
+
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">新密码 (至少 4 位)</span>
+              <input
+                type="password"
+                autocomplete="new-password"
+                placeholder="输入新密码"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              >
+            </label>
+
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">确认新密码</span>
+              <input
+                type="password"
+                autocomplete="new-password"
+                placeholder="再次输入新密码"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-body text-body-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              >
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-md pt-sm">
+            <p class="font-body text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">
+              密码只存加盐哈希，不存明文。设置后访问控制中心需先登录，改密码后所有已登录会话失效，需重新登录。
+            </p>
+            <!-- COMPONENT: button-primary -->
+            <button
+              id="save-password-btn"
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              type="button"
+              class="inline-flex items-center justify-center px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change shrink-0"
+            >
+              <span id="save-password-label" data-design-text-token="label-lg">保存登录密码</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Card 3: 自定义路由分流规则 (高级) -->
+        <!-- COMPONENT: card-elevated -->
+        <section
+          data-component-id="card-elevated"
+          data-component-type="card"
+          data-component-variant="outlined"
+          aria-labelledby="card3-heading"
+          class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl flex flex-col gap-lg"
+        >
+          <header class="pb-md border-b border-light-hairline dark:border-dark-hairline">
+            <h2 id="card3-heading" class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">自定义路由分流规则 (高级)</h2>
+          </header>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">强制直连域名后缀 (Direct Domains)</span>
+              <textarea
+                rows="4"
+                placeholder="cn&#10;baidu.com&#10;qq.com"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              ></textarea>
+            </label>
+
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">强制代理域名后缀 (Proxy Domains)</span>
+              <textarea
+                rows="4"
+                placeholder="github.com&#10;openai.com&#10;google.com"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              ></textarea>
+            </label>
+
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">强制直连 IP / CIDR 网段</span>
+              <textarea
+                rows="4"
+                placeholder="192.168.0.0/16&#10;10.0.0.0/8&#10;100.64.0.0/10"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              ></textarea>
+            </label>
+
+            <label class="flex flex-col gap-xs">
+              <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">强制代理 IP / CIDR 网段</span>
+              <textarea
+                rows="4"
+                placeholder="8.8.8.8/32&#10;1.1.1.1/32&#10;149.154.160.0/20"
+                class="w-full px-md py-sm rounded-control bg-light-surface text-light-ink placeholder-light-tertiary border border-light-hairline dark:bg-dark-surface dark:text-dark-ink dark:placeholder-dark-tertiary dark:border-dark-hairline font-mono text-mono-md focus:outline-none focus:border-light-accent dark:focus:border-dark-accent focus-visible:ring-2 focus-visible:ring-light-accent dark:focus-visible:ring-dark-accent"
+              ></textarea>
+            </label>
+          </div>
+
+          <footer class="flex flex-wrap items-center justify-between gap-md pt-md border-t border-light-hairline dark:border-dark-hairline">
+            <div id="settings-inline-status" role="status" class="inline-flex items-center gap-sm font-body text-body-sm text-light-secondary dark:text-dark-secondary">
+              <span class="w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true"></span>
+              <span id="settings-status-text" data-design-text-token="body-sm">尚未检测到未保存的更改</span>
+            </div>
+            <!-- COMPONENT: button-primary -->
+            <button
+              id="apply-all-settings-btn"
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              type="button"
+              class="inline-flex items-center justify-center px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change ease-state-change shrink-0"
+            >
+              <span data-design-text-token="label-lg">保存并应用所有设置</span>
+            </button>
+          </footer>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var html = document.documentElement;
+      var themeBtns = document.querySelectorAll('.theme-btn');
+
+      function applyThemeMode(mode) {
+        var useDark = mode === 'dark';
+        if (mode === 'auto') {
+          useDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+        html.classList.toggle('dark', useDark);
+
+        themeBtns.forEach(function (btn) {
+          var isSelected = btn.getAttribute('data-theme-mode') === mode;
+          btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+          if (isSelected) {
+            btn.className = 'theme-btn px-sm py-xs rounded-control font-label text-label-md bg-light-card text-light-ink dark:bg-dark-card dark:text-dark-ink border border-light-hairline dark:border-dark-hairline transition-colors duration-state-change ease-state-change';
+          } else {
+            btn.className = 'theme-btn px-sm py-xs rounded-control font-label text-label-md text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change';
+          }
+        });
+      }
+
+      themeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyThemeMode(btn.getAttribute('data-theme-mode'));
+        });
+      });
+
+      var savePwdBtn = document.getElementById('save-password-btn');
+      var savePwdLabel = document.getElementById('save-password-label');
+      savePwdBtn.addEventListener('click', function () {
+        savePwdLabel.textContent = '已保存密码';
+        setTimeout(function () {
+          savePwdLabel.textContent = '保存登录密码';
+        }, 1600);
+      });
+
+      var applyAllBtn = document.getElementById('apply-all-settings-btn');
+      var statusText = document.getElementById('settings-status-text');
+      var statusWrap = document.getElementById('settings-inline-status');
+      applyAllBtn.addEventListener('click', function () {
+        statusText.textContent = '已保存并重载 sing-box 与 MosDNS 配置';
+        statusWrap.className = 'inline-flex items-center gap-sm font-body text-body-sm text-light-on-success dark:text-dark-on-success';
+        statusWrap.querySelector('span:first-child').className = 'w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success';
+      });
+    })();
+  </script>
+</body>
+</html>

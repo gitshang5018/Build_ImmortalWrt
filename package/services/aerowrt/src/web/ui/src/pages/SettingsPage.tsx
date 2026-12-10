@@ -1,0 +1,314 @@
+import { useEffect, useState } from 'react';
+import type { DnsMode, RoutingMode, StrategyMode, SystemSettings } from '../api/types';
+import { AUTO_UPDATE_OPTIONS, DNS_MODE_OPTIONS, ROUTING_MODE_OPTIONS, STRATEGY_MODE_OPTIONS, URLTEST_INTERVAL_OPTIONS } from '../data/labels';
+import { useApp } from '../state/appStore';
+import { Button, Card, Field, SectionHeader, SelectInput, TextAreaInput, TextInput, Toggle } from '../components/ui';
+
+// 设置页：核心与 DNS、分流规则、登录密码三张卡片（含新增的 DNS 可选功能与 ADG 上游端口）
+export function SettingsPage(): JSX.Element {
+  const { settings, auth, saveSettings, saveConsolePassword } = useApp();
+  const [form, setForm] = useState<SystemSettings | null>(null);
+  const [saveMsg, setSaveMsg] = useState('');
+  const [saveOk, setSaveOk] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwOk, setPwOk] = useState(true);
+  const [pwSaving, setPwSaving] = useState(false);
+
+  useEffect(() => {
+    if (settings) setForm(settings);
+  }, [settings]);
+
+  if (!form) {
+    return <p className="text-body-md text-secondary">正在加载设置...</p>;
+  }
+
+  const set = <K extends keyof SystemSettings>(key: K, value: SystemSettings[K]): void => {
+    setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+  };
+
+  const dnsModeMosdns = form.dns_mode === 'mosdns';
+  // 乐观缓存与 Fake-IP 仅在 smart/custom 模式生效；MosDNS 模式下灰显（值仍保存，切换回 smart/custom 后生效）
+  const dnsOptDisabled = dnsModeMosdns;
+
+  const handleSaveSettings = async (): Promise<void> => {
+    setSaving(true);
+    setSaveMsg('');
+    const ok = await saveSettings(form);
+    setSaving(false);
+    setSaveOk(ok);
+    setSaveMsg(ok ? '设置保存成功！' : '保存失败，请重试');
+    window.setTimeout(() => setSaveMsg(''), 4000);
+  };
+
+
+  const handleSavePassword = async (): Promise<void> => {
+    if (newPw === '' || confirmPw === '') {
+      setPwOk(false);
+      setPwMsg('请完整填写新密码和确认密码');
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setPwOk(false);
+      setPwMsg('两次输入的新密码不一致，请重新输入');
+      return;
+    }
+    setPwSaving(true);
+    setPwMsg('');
+    try {
+      const res = await saveConsolePassword(curPw, newPw);
+      setPwOk(res.ok);
+      if (res.ok) {
+        setPwMsg('登录密码已保存，即将跳转到登录页，请使用新密码重新登录');
+        setCurPw('');
+        setNewPw('');
+        setConfirmPw('');
+        window.setTimeout(() => {
+          window.location.hash = '#/login';
+          window.location.reload();
+        }, 1200);
+      } else {
+        setPwMsg('保存失败：当前密码错误或新密码至少 4 位');
+      }
+    } catch {
+      setPwOk(false);
+      setPwMsg('保存失败，请重试');
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
+  const joinLines = (v: readonly string[] | undefined): string => (v ?? []).join('\n');
+  const splitLines = (v: string): string[] =>
+    v
+      .split('\n')
+      .map((s) => s.trim())
+      .filter((s) => s !== '');
+
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className="text-headline-md text-ink">分流与网络设置</h1>
+
+      <Card>
+        <SectionHeader title="核心与 DNS" subtitle="DNS 与分流模式立即生效，保存后自动重载核心配置" />
+        <div className="flex flex-col gap-4 p-5 pt-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="分流模式">
+              <SelectInput value={form.routing_mode} onChange={(e) => set('routing_mode', e.target.value as RoutingMode)}>
+                {ROUTING_MODE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="出站策略">
+              <SelectInput value={form.strategy_mode} onChange={(e) => set('strategy_mode', e.target.value as StrategyMode)}>
+                {STRATEGY_MODE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="DNS 解析模式">
+              <SelectInput value={form.dns_mode} onChange={(e) => set('dns_mode', e.target.value as DnsMode)}>
+                {DNS_MODE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="MosDNS 监听端口">
+              <TextInput
+                type="number"
+                min={1}
+                max={65535}
+                value={form.mosdns_port}
+                onChange={(e) => set('mosdns_port', parseInt(e.target.value, 10) || 0)}
+              />
+            </Field>
+          </div>
+
+          {form.dns_mode === 'custom' ? (
+            <Field label="自定义上游 DNS 服务器（每行一个）">
+              <TextAreaInput
+                rows={4}
+                value={joinLines(form.custom_dns_servers)}
+                onChange={(e) => set('custom_dns_servers', splitLines(e.target.value))}
+                placeholder="https://dns.google/dns-query&#10;tls://1.1.1.1"
+              />
+            </Field>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="测速地址">
+              <TextInput
+                value={form.test_url}
+                onChange={(e) => set('test_url', e.target.value)}
+                placeholder="https://www.gstatic.com/generate_204"
+              />
+            </Field>
+            <Field label="自动测速间隔">
+              <SelectInput
+                value={String(form.urltest_interval_mins)}
+                onChange={(e) => set('urltest_interval_mins', parseInt(e.target.value, 10))}
+              >
+                {URLTEST_INTERVAL_OPTIONS.map((o) => (
+                  <option key={o.value} value={String(o.value)}>
+                    {o.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="订阅自动更新">
+              <SelectInput
+                value={String(form.auto_update_sub_hours)}
+                onChange={(e) => set('auto_update_sub_hours', parseInt(e.target.value, 10))}
+              >
+                {AUTO_UPDATE_OPTIONS.map((o) => (
+                  <option key={o.value} value={String(o.value)}>
+                    {o.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field label="AdGuard Home 上游端口" hint="填 5353，让局域网其他设备上的 AdGuard Home 把 路由器IP:5353 当上游；填 0 关闭。绝不要填 53（dnsmasq 占用）。">
+              <TextInput
+                type="number"
+                min={0}
+                max={65535}
+                value={form.adg_port}
+                onChange={(e) => set('adg_port', parseInt(e.target.value, 10) || 0)}
+              />
+            </Field>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-inner border border-hairline bg-surface p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">乐观 DNS 缓存</p>
+                <p className="text-body-sm text-secondary">过期缓存先返回、后台刷新；仅 smart / custom 模式生效</p>
+              </div>
+              <Toggle
+                checked={Boolean(form.dns_optimistic_cache)}
+                disabled={dnsOptDisabled}
+                onChange={(v) => set('dns_optimistic_cache', v)}
+                label="乐观 DNS 缓存"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">Fake-IP</p>
+                <p className="text-body-sm text-secondary">为域名分配 198.18.0.0/15 假 IP；仅 smart / custom 模式生效，与 MosDNS 真实 IP 分流互斥</p>
+              </div>
+              <Toggle
+                checked={Boolean(form.fake_ip)}
+                disabled={dnsOptDisabled}
+                onChange={(v) => set('fake_ip', v)}
+                label="Fake-IP"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">广告拦截</p>
+                <p className="text-body-sm text-secondary">DNS 层 + 路由层拦截广告域名；所有 DNS 模式均可用</p>
+              </div>
+              <Toggle checked={Boolean(form.adblock)} onChange={(v) => set('adblock', v)} label="广告拦截" />
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <SectionHeader
+          title="🔐 控制中心登录密码"
+          subtitle={
+            auth?.password_set
+              ? '已设置登录密码。修改密码后所有已登录会话立即失效，需重新登录。'
+              : '尚未设置登录密码，控制中心目前无需登录即可访问。设置后访问控制中心需先登录。'
+          }
+        />
+        <div className="flex flex-col gap-4 p-5 pt-4">
+          {auth?.password_set ? (
+            <Field label="当前密码">
+              <TextInput type="password" value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
+            </Field>
+          ) : null}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="新密码" hint="至少 4 位">
+              <TextInput type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+            </Field>
+            <Field label="确认新密码">
+              <TextInput type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" />
+            </Field>
+          </div>
+          <p className="text-body-sm text-secondary">
+            仅保存加盐哈希，服务端不保存明文密码；修改密码后所有已登录会话立即失效。
+          </p>
+          {pwMsg ? (
+            <p className={`text-body-md ${pwOk ? 'text-on-success' : 'text-on-error'}`}>{pwMsg}</p>
+          ) : null}
+          <div>
+            <Button variant="primary" disabled={pwSaving} onClick={() => void handleSavePassword()}>
+              {pwSaving ? '保存中...' : '保存登录密码'}
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <SectionHeader title="自定义分流规则" subtitle="每行一个域名或 IP 段，保存后自动重载核心配置" />
+        <div className="flex flex-col gap-4 p-5 pt-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="直连域名">
+              <TextAreaInput
+                rows={6}
+                value={joinLines(form.direct_domains)}
+                onChange={(e) => set('direct_domains', splitLines(e.target.value))}
+                placeholder="example.com"
+              />
+            </Field>
+            <Field label="代理域名">
+              <TextAreaInput
+                rows={6}
+                value={joinLines(form.proxy_domains)}
+                onChange={(e) => set('proxy_domains', splitLines(e.target.value))}
+                placeholder="example.org"
+              />
+            </Field>
+            <Field label="直连 IP 段">
+              <TextAreaInput
+                rows={6}
+                value={joinLines(form.direct_ips)}
+                onChange={(e) => set('direct_ips', splitLines(e.target.value))}
+                placeholder="10.0.0.0/8"
+              />
+            </Field>
+            <Field label="代理 IP 段">
+              <TextAreaInput
+                rows={6}
+                value={joinLines(form.proxy_ips)}
+                onChange={(e) => set('proxy_ips', splitLines(e.target.value))}
+                placeholder="203.0.113.0/24"
+              />
+            </Field>
+          </div>
+          {saveMsg ? (
+            <p className={`text-body-md ${saveOk ? 'text-on-success' : 'text-on-error'}`}>{saveMsg}</p>
+          ) : null}
+          <div>
+            <Button variant="primary" disabled={saving} onClick={() => void handleSaveSettings()}>
+              {saving ? '保存中...' : '保存并应用所有设置'}
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}

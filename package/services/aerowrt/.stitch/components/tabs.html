@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>选项卡 Tabs — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }</style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">选项卡（Tabs）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      用于同一视图内的多维配置切换（如入站设置、DNS 规则、内核日志）。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">水平选项卡（Horizontal）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      容器使用 12px 内嵌圆角与表面底色，激活项通过卡片底色与高亮文本区分。
+    </p>
+    <!-- COMPONENT: tabs-horizontal -->
+    <div
+      data-component-id="tabs-horizontal"
+      data-component-type="tabs"
+      data-component-variant="horizontal"
+      class="flex flex-col gap-lg"
+    >
+      <div role="tablist" aria-label="核心设置分类" class="inline-flex items-center gap-xs p-xs rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline self-start">
+        <button
+          role="tab"
+          id="tab-overview"
+          aria-selected="true"
+          aria-controls="panel-overview"
+          tabindex="0"
+          class="px-lg py-sm rounded-control bg-light-card text-light-ink dark:bg-dark-card dark:text-dark-ink border border-light-hairline dark:border-dark-hairline font-label text-label-lg transition-colors duration-state-change"
+        >
+          <span data-design-text-token="label-lg">运行概览</span>
+        </button>
+        <button
+          role="tab"
+          id="tab-activity"
+          aria-selected="false"
+          aria-controls="panel-activity"
+          tabindex="-1"
+          class="px-lg py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg transition-colors duration-state-change"
+        >
+          <span data-design-text-token="label-lg">DNS 分流</span>
+        </button>
+      </div>
+
+      <div
+        role="tabpanel"
+        id="panel-overview"
+        aria-labelledby="tab-overview"
+        tabindex="0"
+        class="p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline font-body text-body-md text-light-secondary dark:text-dark-secondary"
+      >
+        当前选中的选项卡内容区域。
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">带图标选项卡（With Icon）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      在选项卡标签前搭配线性图标强化识别度。
+    </p>
+    <!-- COMPONENT: tabs-with-icon -->
+    <div
+      data-component-id="tabs-with-icon"
+      data-component-type="tabs"
+      data-component-variant="with-icon"
+      class="flex flex-col gap-lg"
+    >
+      <div role="tablist" aria-label="日志与监控视图" class="inline-flex items-center gap-xs p-xs rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline self-start">
+        <button
+          role="tab"
+          id="tab-charts"
+          aria-selected="true"
+          aria-controls="panel-charts"
+          tabindex="0"
+          class="inline-flex items-center gap-sm px-lg py-sm rounded-control bg-light-card text-light-accent dark:bg-dark-card dark:text-dark-accent border border-light-hairline dark:border-dark-hairline font-label text-label-lg"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">monitoring</span>
+          <span data-design-text-token="label-lg">流量监控</span>
+        </button>
+        <button
+          role="tab"
+          id="tab-table"
+          aria-selected="false"
+          aria-controls="panel-table"
+          tabindex="-1"
+          class="inline-flex items-center gap-sm px-lg py-sm rounded-control text-light-secondary dark:text-dark-secondary hover:text-light-ink dark:hover:text-dark-ink font-label text-label-lg"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">list_alt</span>
+          <span data-design-text-token="label-lg">连接明细</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

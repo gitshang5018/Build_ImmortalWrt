@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AppProvider, useApp } from './state/appStore';
+import { TopBar } from './components/TopBar';
+import { Sidebar } from './components/Sidebar';
+import { UpgradeModal } from './components/modals/UpgradeModal';
+import { LoginPage } from './pages/LoginPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { NodesPage } from './pages/NodesPage';
+import { SubscriptionsPage } from './pages/SubscriptionsPage';
+import { GroupsPage } from './pages/GroupsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { LogsPage } from './pages/LogsPage';
+
+function Shell(): JSX.Element {
+  const { pingAllNodes } = useApp();
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [pinging, setPinging] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    document.title = 'AeroWrt 控制中心';
+  }, [location.pathname]);
+
+  const handlePingAll = (): void => {
+    setPinging(true);
+    pingAllNodes().finally(() => setPinging(false));
+  };
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink">
+      <TopBar onPingAll={handlePingAll} pinging={pinging} />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar onOpenUpgrade={() => setUpgradeOpen(true)} />
+        <main className="min-w-0 flex-1 overflow-y-auto p-6">
+          <Routes>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/nodes" element={<NodesPage />} />
+            <Route path="/subscriptions" element={<SubscriptionsPage />} />
+            <Route path="/groups" element={<GroupsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/logs" element={<LogsPage />} />
+            <Route path="*" element={<DashboardPage />} />
+          </Routes>
+        </main>
+      </div>
+      <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
+    </div>
+  );
+}
+
+export function App(): JSX.Element {
+  return (
+    <AppProvider>
+      <HashRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/*" element={<Shell />} />
+        </Routes>
+      </HashRouter>
+    </AppProvider>
+  );
+}

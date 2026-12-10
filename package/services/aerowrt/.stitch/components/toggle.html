@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>开关 Toggle — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">开关控件（Toggle Switches）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      用于即时切换低风险布尔配置项（如 TUN 模式、IPv6 转发、开机自启）。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">基础开关（Standard）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      展示关闭、开启与禁用三种状态。
+    </p>
+    <div class="flex flex-wrap items-center gap-xl p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <div class="flex items-center gap-sm">
+        <span class="font-label text-label-md text-light-secondary dark:text-dark-secondary">关闭</span>
+        <!-- COMPONENT: toggle-standard -->
+        <button
+          data-component-id="toggle-standard"
+          data-component-type="toggle"
+          data-component-variant="standard"
+          type="button"
+          role="switch"
+          aria-checked="false"
+          aria-label="切换深色模式"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-light-hairline dark:border-dark-hairline bg-light-surface dark:bg-dark-surface transition-colors duration-state-change ease-state-change"
+        >
+          <span class="pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-px rounded-full bg-light-secondary dark:bg-dark-secondary transition-transform duration-state-change"></span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-sm">
+        <span class="font-label text-label-md text-light-secondary dark:text-dark-secondary">开启</span>
+        <!-- COMPONENT: toggle-standard-on -->
+        <button
+          data-component-id="toggle-standard-on"
+          data-component-type="toggle"
+          data-component-variant="standard"
+          type="button"
+          role="switch"
+          aria-checked="true"
+          aria-label="启用透明代理"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent bg-light-accent dark:bg-dark-accent transition-colors duration-state-change ease-state-change"
+        >
+          <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-px rounded-full bg-light-card dark:bg-dark-canvas transition-transform duration-state-change"></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">带说明开关（With Description）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于在设置列表行中清晰解释该开关对网络流量的具体影响。
+    </p>
+    <div class="p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: toggle-description -->
+      <label data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="flex items-center justify-between gap-lg cursor-pointer">
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">TUN 虚拟网卡模式</span>
+          <span id="toggle-desc-1" class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">接管全系统 TCP/UDP 流量，适合作为局域网透明网关运行。</span>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked="true"
+          aria-describedby="toggle-desc-1"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent bg-light-accent dark:bg-dark-accent transition-colors duration-state-change ease-state-change"
+        >
+          <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-px rounded-full bg-light-card dark:bg-dark-canvas transition-transform duration-state-change"></span>
+        </button>
+      </label>
+    </div>
+  </section>
+
+</body>
+</html>

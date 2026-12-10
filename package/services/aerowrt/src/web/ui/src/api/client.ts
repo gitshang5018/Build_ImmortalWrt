@@ -1,0 +1,63 @@
+// 统一的 API 请求层：与旧版 app.js 的 readJSON() 行为一致，
+// 后端出错时可能返回纯文本；401 时跳登录页（login.html 自身不加载本应用，不会循环跳转）。
+import type { ApiError, AuthStatus } from './types';
+
+export type JsonValue = Record<string, unknown> | unknown[] | string | number | boolean | null;
+
+function isLoginHash(): boolean {
+  return window.location.hash.startsWith('#/login');
+}
+
+export async function readJSON(res: Response): Promise<Record<string, any>> {
+  if (res.status === 401 && !isLoginHash()) {
+    window.location.href = '/login.html';
+    return { success: false, error: 'unauthorized' };
+  }
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, any>;
+  } catch {
+    return { success: false, error: (text || '').trim() || `HTTP ${res.status}` };
+  }
+}
+
+export async function apiFetch(path: string, init?: RequestInit): Promise<Record<string, any>> {
+  const res = await fetch(path, init);
+  return readJSON(res);
+}
+
+export async function apiGet<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  const data = await readJSON(res);
+  return data as T;
+}
+
+export async function apiPost(path: string, body?: unknown): Promise<Record<string, any>> {
+  return apiFetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+// 登录页专用：直接返回鉴权状态，由页面决定是否跳转回总览
+export async function checkAuthStatus(): Promise<AuthStatus> {
+  return apiGet<AuthStatus>('/api/auth/status');
+}
+
+export async function login(password: string): Promise<boolean> {
+  const data = await apiPost('/api/auth/login', { password });
+  return Boolean(data.success);
+}
+
+export function isApiError(data: unknown): data is ApiError {
+  return typeof data === 'object' && data !== null && (data as ApiError).success === false;
+}
+
+export function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}

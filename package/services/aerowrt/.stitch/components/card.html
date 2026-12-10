@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>卡片与指标块 Card — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }</style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">卡片与指标块（Card &amp; Metric Tile）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      外层卡片使用 16px 圆角与 1px 极细边框（零阴影），内嵌卡片使用 12px 圆角与次级表面底色构建视觉层级。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">标准容器卡片（Outlined）与内嵌指标块（Metric Tile）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于承载核心运行概览与内嵌指标瓦片，数值统一使用 JetBrains Mono 等宽字体。
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+      <!-- COMPONENT: card-elevated -->
+      <article
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="outlined"
+        class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl flex flex-col gap-lg"
+      >
+        <header class="flex items-center justify-between gap-md">
+          <div>
+            <h3 class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">sing-box 内核状态</h3>
+            <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">透明代理网关核心运行指标</p>
+          </div>
+          <span class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md">
+            <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success"></span>
+            <span data-design-text-token="label-md">运行中</span>
+          </span>
+        </header>
+        <div class="grid grid-cols-2 gap-md">
+          <!-- COMPONENT: card-metric-tile -->
+          <div
+            data-component-id="card-metric-tile"
+            data-component-type="card"
+            data-component-variant="filled"
+            class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-xs"
+          >
+            <span class="font-label text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">活跃连接</span>
+            <span class="font-mono text-headline-md text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-md">—</span>
+          </div>
+          <div class="rounded-inner bg-light-surface dark:bg-dark-surface border border-light-hairline dark:border-dark-hairline p-md flex flex-col gap-xs">
+            <span class="font-label text-label-md text-light-secondary dark:text-dark-secondary" data-design-text-token="label-md">内存占用</span>
+            <span class="font-mono text-headline-md text-light-ink dark:text-dark-ink tabular-nums" data-design-text-token="mono-md">未知</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- COMPONENT: card-action -->
+      <article
+        data-component-id="card-action"
+        data-component-type="card"
+        data-component-variant="action"
+        class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl flex flex-col justify-between gap-lg"
+      >
+        <div class="flex flex-col gap-sm">
+          <header>
+            <h3 class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">规则集自动更新</h3>
+            <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">GeoIP 与 Geosite 路由数据库同步策略</p>
+          </header>
+          <div>
+            <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary" data-design-text-token="body-md">
+              当前未检测到本地规则缓存，请连接上游源后执行手动拉取。
+            </p>
+          </div>
+        </div>
+        <footer class="flex items-center justify-end gap-md pt-md border-t border-light-hairline dark:border-dark-hairline">
+          <button type="button" class="px-lg py-sm rounded-control bg-light-accent text-light-on-accent dark:bg-dark-accent dark:text-dark-on-accent font-label text-label-lg">
+            <span data-design-text-token="label-lg">立即更新规则</span>
+          </button>
+        </footer>
+      </article>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">可交互卡片（Interactive）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于节点切换或整卡跳转入口，悬停时切换至高亮表面层级。
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+      <!-- COMPONENT: card-interactive -->
+      <a
+        href="#node-select"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg flex items-center justify-between gap-md hover:bg-light-surface dark:hover:bg-dark-surface transition-colors duration-state-change ease-state-change"
+      >
+        <div>
+          <h3 class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">出站节点管理</h3>
+          <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">查看延迟基准与分流策略组</p>
+        </div>
+        <span class="material-symbols-outlined text-light-tertiary dark:text-dark-tertiary" aria-hidden="true">chevron_right</span>
+      </a>
+
+      <!-- COMPONENT: card-interactive-2 -->
+      <div
+        role="button"
+        tabindex="0"
+        data-component-id="card-interactive-2"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg flex items-center justify-between gap-md hover:bg-light-surface dark:hover:bg-dark-surface transition-colors duration-state-change ease-state-change cursor-pointer"
+      >
+        <div>
+          <h3 class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">内核日志诊断</h3>
+          <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">实时过滤 DNS 与路由匹配记录</p>
+        </div>
+        <span class="material-symbols-outlined text-light-accent dark:text-dark-accent" aria-hidden="true">terminal</span>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

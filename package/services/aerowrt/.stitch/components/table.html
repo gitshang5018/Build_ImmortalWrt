@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数据表格与骨架屏 Table — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    @keyframes aerowrt-shimmer {
+      0% { opacity: 0.45; }
+      50% { opacity: 0.85; }
+      100% { opacity: 0.45; }
+    }
+    .animate-skeleton { animation: aerowrt-shimmer 1.5s linear infinite; }
+    @media (prefers-reduced-motion: reduce) { .animate-skeleton { animation: none; } }
+  </style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">数据表格、空状态与加载骨架屏（Table）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      高密度表格采用 12px 垂直行内距与极细分割线；IP、端口、延迟与时间戳使用 JetBrains Mono。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">标准高密度数据表（Standard）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于展示活跃连接、路由规则与节点延迟，缺失数据以「—」占位。
+    </p>
+    <!-- COMPONENT: table-standard -->
+    <div
+      data-component-id="table-standard"
+      data-component-type="table"
+      data-component-variant="standard"
+      class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline overflow-x-auto"
+    >
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-light-hairline dark:border-dark-hairline bg-light-surface/60 dark:bg-dark-surface/60">
+            <th scope="col" class="px-lg py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">目标地址</span></th>
+            <th scope="col" class="px-lg py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">出站策略</span></th>
+            <th scope="col" class="px-lg py-md font-label text-label-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="label-md">状态</span></th>
+            <th scope="col" class="px-lg py-md font-label text-label-md text-light-secondary dark:text-dark-secondary text-right"><span data-design-text-token="label-md">延迟</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-light-hairline dark:divide-dark-hairline">
+          <tr class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+            <td class="px-lg py-md font-mono text-mono-md text-light-ink dark:text-dark-ink"><span data-design-text-token="mono-md">198.18.0.1:443</span></td>
+            <td class="px-lg py-md font-body text-body-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="body-md">自动选择</span></td>
+            <td class="px-lg py-md">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md">
+                <span class="w-1.5 h-1.5 rounded-full bg-light-on-success dark:bg-dark-on-success"></span>
+                <span data-design-text-token="label-md">已连接</span>
+              </span>
+            </td>
+            <td class="px-lg py-md font-mono text-mono-md text-light-ink dark:text-dark-ink text-right tabular-nums"><span data-design-text-token="mono-md">—</span></td>
+          </tr>
+          <tr class="hover:bg-light-surface/50 dark:hover:bg-dark-surface/50 transition-colors duration-state-change">
+            <td class="px-lg py-md font-mono text-mono-md text-light-ink dark:text-dark-ink"><span data-design-text-token="mono-md">dns.google:853</span></td>
+            <td class="px-lg py-md font-body text-body-md text-light-secondary dark:text-dark-secondary"><span data-design-text-token="body-md">直连（Direct）</span></td>
+            <td class="px-lg py-md">
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md">
+                <span class="w-1.5 h-1.5 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral"></span>
+                <span data-design-text-token="label-md">空闲</span>
+              </span>
+            </td>
+            <td class="px-lg py-md font-mono text-mono-md text-light-ink dark:text-dark-ink text-right tabular-nums"><span data-design-text-token="mono-md">未知</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">加载骨架屏（Loading Skeleton）与空状态（Empty State）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      表格数据拉取时展示骨架占位；无匹配记录时提供明确的空状态说明与操作指引。
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+      <!-- COMPONENT: table-skeleton -->
+      <div
+        data-component-id="table-skeleton"
+        data-component-type="table"
+        data-component-variant="compact"
+        class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-lg flex flex-col gap-md"
+      >
+        <div class="h-4 w-1/3 rounded-control bg-light-surface dark:bg-dark-surface animate-skeleton"></div>
+        <div class="h-10 w-full rounded-control bg-light-surface dark:bg-dark-surface animate-skeleton"></div>
+        <div class="h-10 w-full rounded-control bg-light-surface dark:bg-dark-surface animate-skeleton"></div>
+        <div class="h-10 w-4/5 rounded-control bg-light-surface dark:bg-dark-surface animate-skeleton"></div>
+      </div>
+
+      <!-- COMPONENT: table-empty-state -->
+      <div
+        data-component-id="table-empty-state"
+        data-component-type="table"
+        data-component-variant="standard"
+        class="rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline p-xl flex flex-col items-center justify-center text-center gap-sm"
+      >
+        <span class="material-symbols-outlined text-light-tertiary dark:text-dark-tertiary" aria-hidden="true">inbox</span>
+        <p class="font-headline text-headline-sm text-light-ink dark:text-dark-ink" data-design-text-token="headline-sm">暂无活跃连接</p>
+        <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="body-sm">当前过滤条件下没有匹配的会话，请调整筛选条件或刷新列表。</p>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

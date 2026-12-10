@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>状态徽章与筛选标签 Badge &amp; Chips — AeroWrt 设计系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 16px; }
+    @keyframes aerowrt-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-status-pulse { animation: aerowrt-pulse 1.6s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .animate-status-pulse { animation: none; } }
+  </style>
+</head>
+<body class="bg-light-canvas text-light-ink dark:bg-dark-canvas dark:text-dark-ink p-xl max-w-5xl mx-auto transition-colors duration-theme-switch ease-theme-switch">
+
+  <header class="mb-2xl pb-lg border-b border-light-hairline dark:border-dark-hairline">
+    <h1 class="font-headline text-headline-lg mb-sm">状态徽章与筛选标签（Status Pills &amp; Filter Chips）</h1>
+    <p class="font-body text-body-md text-light-secondary dark:text-dark-secondary">
+      强规范：状态必须由「圆点 + 文本标签」共同构成，绝不单独使用颜色传达状态；实时运行圆点采用 1.6s 呼吸脉冲。
+    </p>
+  </header>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">状态徽章（Status Pills）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      全圆角药丸形态，对应成功、警告、错误与中性四种语义状态。
+    </p>
+    <div class="flex flex-wrap items-center gap-md p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: badge-success -->
+      <span
+        data-component-id="badge-success"
+        data-component-type="badge"
+        data-component-variant="success"
+        role="status"
+        class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-success text-light-on-success dark:bg-dark-success dark:text-dark-on-success font-label text-label-md"
+      >
+        <span class="w-2 h-2 rounded-full bg-light-on-success dark:bg-dark-on-success animate-status-pulse" aria-hidden="true"></span>
+        <span data-design-text-token="label-md">内核运行中</span>
+      </span>
+
+      <!-- COMPONENT: badge-warning -->
+      <span
+        data-component-id="badge-warning"
+        data-component-type="badge"
+        data-component-variant="warning"
+        role="status"
+        class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-warning text-light-on-warning dark:bg-dark-warning dark:text-dark-on-warning font-label text-label-md"
+      >
+        <span class="w-2 h-2 rounded-full bg-light-on-warning dark:bg-dark-on-warning" aria-hidden="true"></span>
+        <span data-design-text-token="label-md">延迟偏高</span>
+      </span>
+
+      <!-- COMPONENT: badge-error -->
+      <span
+        data-component-id="badge-error"
+        data-component-type="badge"
+        data-component-variant="error"
+        role="status"
+        class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-error text-light-on-error dark:bg-dark-error dark:text-dark-on-error font-label text-label-md"
+      >
+        <span class="w-2 h-2 rounded-full bg-light-on-error dark:bg-dark-on-error" aria-hidden="true"></span>
+        <span data-design-text-token="label-md">连接异常</span>
+      </span>
+
+      <!-- COMPONENT: badge-neutral -->
+      <span
+        data-component-id="badge-neutral"
+        data-component-type="badge"
+        data-component-variant="status"
+        role="status"
+        class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-neutral text-light-on-neutral dark:bg-dark-neutral dark:text-dark-on-neutral font-label text-label-md"
+      >
+        <span class="w-2 h-2 rounded-full bg-light-on-neutral dark:bg-dark-on-neutral" aria-hidden="true"></span>
+        <span data-design-text-token="label-md">已停用</span>
+      </span>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">数字徽章（Numeric）与状态圆点（Dot）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于在导航项或标签页旁展示计数，数字采用 JetBrains Mono。
+    </p>
+    <div class="flex flex-wrap items-center gap-lg p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: badge-numeric -->
+      <span
+        data-component-id="badge-numeric"
+        data-component-type="badge"
+        data-component-variant="numeric"
+        role="status"
+        class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-sm rounded-full bg-light-accent-soft text-light-on-accent-soft dark:bg-dark-accent-soft dark:text-dark-on-accent-soft font-mono text-mono-sm tabular-nums"
+      >
+        <span data-design-text-token="mono-sm">12</span>
+      </span>
+
+      <!-- COMPONENT: badge-dot -->
+      <span
+        data-component-id="badge-dot"
+        data-component-type="badge"
+        data-component-variant="dot"
+        role="status"
+        aria-label="有未读内核日志"
+        class="inline-block w-2.5 h-2.5 rounded-full bg-light-accent dark:bg-dark-accent animate-status-pulse"
+      >
+      </span>
+    </div>
+  </section>
+
+  <section class="mb-2xl">
+    <h2 class="font-headline text-headline-md mb-xs">筛选标签（Filter Chips）</h2>
+    <p class="font-body text-body-sm text-light-secondary dark:text-dark-secondary mb-lg">
+      用于日志级别、协议类型或分流规则的快速筛选，全圆角造型。
+    </p>
+    <div class="flex flex-wrap items-center gap-sm p-lg rounded-card bg-light-card dark:bg-dark-card border border-light-hairline dark:border-dark-hairline">
+      <!-- COMPONENT: chip-filter-selected -->
+      <button
+        data-component-id="chip-filter-selected"
+        data-component-type="chip"
+        data-component-variant="filter"
+        type="button"
+        aria-pressed="true"
+        class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-accent-soft text-light-on-accent-soft border border-light-accent dark:bg-dark-accent-soft dark:text-dark-on-accent-soft dark:border-dark-accent font-label text-label-md"
+      >
+        <span data-design-text-token="label-md">全部协议</span>
+      </button>
+
+      <!-- COMPONENT: chip-filter-default -->
+      <button
+        data-component-id="chip-filter-default"
+        data-component-type="chip"
+        data-component-variant="filter"
+        type="button"
+        aria-pressed="false"
+        class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface text-light-secondary border border-light-hairline dark:bg-dark-surface dark:text-dark-secondary dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+      >
+        <span data-design-text-token="label-md">VLESS</span>
+      </button>
+
+      <button
+        type="button"
+        aria-pressed="false"
+        class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface text-light-secondary border border-light-hairline dark:bg-dark-surface dark:text-dark-secondary dark:border-dark-hairline font-label text-label-md hover:bg-light-surface-high dark:hover:bg-dark-surface-high hover:text-light-ink dark:hover:text-dark-ink transition-colors duration-state-change ease-state-change"
+      >
+        <span data-design-text-token="label-md">Hysteria2</span>
+      </button>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -75,5 +75,13 @@ define Package/aerowrt/install
 	$(INSTALL_DATA) ./files/luci/view/overview.js $(1)/www/luci-static/resources/view/aerowrt/overview.js
 endef
 
+define Package/aerowrt/postinst
+#!/bin/sh
+# 旧版 WebUI 是多文件 (index.html + app.js + app.css); 新版是单文件 index.html。
+# 升级后残留的旧 app.js/app.css 虽不再被引用, 仍清理掉, 避免与新版混淆。
+rm -f /www/aerowrt/app.js /www/aerowrt/app.css
+exit 0
+endef
+
 $(eval $(call GoPackage/GoSubMenuAnnotation,aerowrt))
 $(eval $(call BuildPackage,aerowrt))

@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 设计 tokens（resources/style-guide.json），:root 为浅色、.dark 为深色 */
+:root {
+  --canvas: 241 245 249;
+  --card: 255 255 255;
+  --surface: 232 238 244;
+  --surface-high: 220 229 238;
+  --ink: 15 23 42;
+  --secondary: 71 85 105;
+  --tertiary: 100 116 139;
+  --hairline: 226 232 240;
+  --accent: 2 132 199;
+  --on-accent: 255 255 255;
+  --accent-soft: 224 242 254;
+  --on-accent-soft: 2 115 174;
+  --success-bg: 220 252 231;
+  --on-success: 21 128 61;
+  --warning-bg: 254 243 199;
+  --on-warning: 180 83 9;
+  --error-bg: 254 226 226;
+  --on-error: 185 28 28;
+  --error-solid: 185 28 28;
+  --on-error-solid: 255 255 255;
+  --neutral-bg: 241 245 249;
+  --on-neutral: 71 85 105;
+}
+
+.dark {
+  --canvas: 11 18 32;
+  --card: 17 28 46;
+  --surface: 22 38 60;
+  --surface-high: 30 50 80;
+  --ink: 241 245 249;
+  --secondary: 148 163 184;
+  --tertiary: 100 116 139;
+  --hairline: 30 41 59;
+  --accent: 56 189 248;
+  --on-accent: 11 18 32;
+  --accent-soft: 12 45 68;
+  --on-accent-soft: 56 189 248;
+  --success-bg: 5 46 22;
+  --on-success: 74 222 128;
+  --warning-bg: 42 29 5;
+  --on-warning: 251 191 36;
+  --error-bg: 42 14 11;
+  --on-error: 248 113 113;
+  --error-solid: 185 28 28;
+  --on-error-solid: 255 255 255;
+  --neutral-bg: 27 37 54;
+  --on-neutral: 148 163 184;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-canvas text-ink font-sans antialiased;
+  transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--hairline)) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--hairline));
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 数字等宽 */
+.mono {
+  font-family: theme('fontFamily.mono');
+  font-variant-numeric: tabular-nums;
+}
