@@ -53,13 +53,13 @@ grep -Fxq 'CONFIG_PACKAGE_kmod-ath11k-ahb=y' wrt_core/deconfig/nss.config \
     || fail "集成无线所需 AHB 驱动不应被误删"
 
 
-echo "=== nss.config 只能包含上游新 NSS 架构实际存在的符号 ==="
-# 旧 qca-nss-drv 架构的符号在 VIKINGYFY/immortalwrt 中已不存在, 会被 defconfig 静默丢弃
-for legacy in kmod-qca-nss-drv kmod-qca-mcs KERNEL_SKB_RECYCLER; do
-    ! grep -Eq "^CONFIG_[^=]*${legacy}[^=]*=" "$NSS" || fail "nss.config 仍包含上游已移除的 $legacy 符号"
+echo "=== nss.config 只能包含上游 NSS 架构实际存在的符号 ==="
+# VIKINGYFY/immortalwrt main 为 qca-nss-drv 架构 (2026-12-10 核实); nss-wifi-drv / ATH11K_NSS_WIFI 不存在, 会被 defconfig 静默丢弃
+for gone in kmod-nss-wifi-drv ATH11K_NSS_WIFI KERNEL_SKB_RECYCLER; do
+    ! grep -Eq "^CONFIG_[^=]*${gone}[^=]*=" "$NSS" || fail "nss.config 仍包含上游不存在的 $gone 符号"
 done
-grep -Fxq 'CONFIG_PACKAGE_kmod-nss-wifi-drv=y' "$NSS" || fail "nss.config 缺少 kmod-nss-wifi-drv"
-grep -Fxq 'CONFIG_ATH11K_NSS_WIFI=y' "$NSS" || fail "nss.config 缺少 ATH11K_NSS_WIFI"
+grep -Fxq 'CONFIG_ATH11K_NSS_SUPPORT=y' "$NSS" || fail "nss.config 缺少 ATH11K_NSS_SUPPORT"
+grep -Fxq 'CONFIG_PACKAGE_kmod-qca-nss-drv=y' "$NSS" || fail "nss.config 缺少 kmod-qca-nss-drv"
 
 echo "=== 不得再用旧提交的 ath11k-firmware Makefile 覆盖上游 (固件降级) ==="
 ! grep -q 'update_ath11k_fw' wrt_core/update.sh wrt_core/modules/system.sh || fail "update_ath11k_fw 仍被调用/定义"

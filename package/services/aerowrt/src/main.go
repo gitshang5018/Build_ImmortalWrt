@@ -7,8 +7,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -67,6 +69,7 @@ func main() {
 			if changed {
 				supervisor.AddLog("SUCCESS", "CN rule-sets downloaded, reloading core")
 				_ = apiServer.Reapply()
+				restartMosDNSIfUsingRules(ruleDir)
 			}
 			wait := 24 * time.Hour
 			if err != nil {
@@ -120,5 +123,28 @@ func main() {
 
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Server error: %v", err)
+	}
+}
+
+// restartMosDNSIfUsingRules: MosDNS 的 domain_set/ip_set 只在启动时读文件,
+// 规则更新后若 MosDNS 配置引用了 AeroWrt 的规则目录, 重启 MosDNS 使其生效。
+func restartMosDNSIfUsingRules(ruleDir string) {
+	const initScript = "/etc/init.d/mosdns"
+	if _, err := os.Stat(initScript); err != nil {
+		return
+	}
+	entries, err := os.ReadDir("/etc/mosdns")
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".yaml") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join("/etc/mosdns", e.Name()))
+		if err == nil && strings.Contains(string(data), ruleDir) {
+			_ = exec.Command(initScript, "restart").Run()
+			return
+		}
 	}
 }

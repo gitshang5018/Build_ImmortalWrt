@@ -65,6 +65,12 @@ start_service() {
 		echo 2 > "$f" 2>/dev/null || true
 	done
 
+	# MosDNS 配置 (/etc/aerowrt/mosdns.yaml) 引用的分流列表: 首次启动前放空占位, 防止 MosDNS 因文件缺失起不来;
+	# AeroWrt 启动后会下载真实列表并自动重启 MosDNS
+	mkdir -p /etc/aerowrt/rules
+	[ -f /etc/aerowrt/rules/direct-list.txt ] || : > /etc/aerowrt/rules/direct-list.txt
+	[ -f /etc/aerowrt/rules/cn-ip.txt ] || : > /etc/aerowrt/rules/cn-ip.txt
+
 	procd_open_instance
 	procd_set_param command "$PROG" -port "$port" -mosdns "$mosdns_port"
 	# 内存与 GC 约束：AeroWrt 是常驻进程，目标设备普遍 256MB~512MB RAM
