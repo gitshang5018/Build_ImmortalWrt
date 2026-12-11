@@ -1241,6 +1241,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			// Fake-IP 下国内域名仍走真实解析, 用用户自定义的第一个上游; 非 CN 域名走 fakeip
 			dnsCfg["rules"] = []map[string]interface{}{
 				{"rule_set": []string{"geosite-cn"}, "server": first},
+				reservedDomainRule(),
 				fakeIPDNSRule(),
 			}
 		}
@@ -1277,7 +1278,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 				{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag},
 			}
 			if useFakeIP {
-				rules = append(rules, fakeIPDNSRule())
+				rules = append(rules, reservedDomainRule(), fakeIPDNSRule())
 			}
 			dnsCfg["rules"] = rules
 		}
@@ -1305,6 +1306,17 @@ func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]
 		}
 	}
 	return exp
+}
+
+// reservedDomainRule: RFC 6761/6762/8375 保留域名直接回 NXDOMAIN, 不进 fakeip。
+// AdGuard Home 检测上游时查询 "test." 的 A 记录并要求应答为空; 被 fakeip 分到假 IP
+// 就判为 wrong response, 表现为 ADG 里“上游测试失败”。这些域名在公网本来就不存在。
+func reservedDomainRule() map[string]interface{} {
+	return map[string]interface{}{
+		"domain_suffix": []string{"test", "invalid", "localhost", "local", "example", "home.arpa"},
+		"action":        "predefined",
+		"rcode":         "NXDOMAIN",
+	}
 }
 
 // fakeIPDNSRule: 非 CN 域名的 A/AAAA 查询走 fakeip。
