@@ -38,8 +38,56 @@ const fakeIPv4Range = "198.18.0.0/15"
 // 规则集由 AeroWrt 自己下载到 /etc/aerowrt/rules, 存在才启用, 不存在时退化为不分流, 保证核心能起来。
 var RuleSetDirs = []string{"/etc/aerowrt/rules", "/usr/share/sing-box", "/etc/sing-box"}
 
-// MosDNSAvailable 检测本机 MosDNS 端口是否在监听 (可在测试中覆盖)。
-var MosDNSAvailable = func(port int) bool {
+// ProcNetDir 为 /proc/net 的位置 (可在测试中覆盖): 用于枚举本机监听端口。
+var ProcNetDir = "/proc/net"
+
+// listeningTCPPorts 枚举本机正在监听的 TCP 端口 (读 /proc/net/tcp 与 tcp6, 只取 LISTEN 状态):
+// 路由器上跑的服务 (LuCI、反代 nginx/caddy、其他 WebUI) 回包的源端口就是这些端口,
+// 自动放行直连, 自定义管理端口、反代端口不用手动填。读不到时返回空 (不影响已有规则)。
+func listeningTCPPorts() []int {
+	seen := map[int]bool{}
+	var out []int
+	for _, name := range []string{"tcp", "tcp6"} {
+		data, err := os.ReadFile(filepath.Join(ProcNetDir, name))
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 4 || fields[0] == "sl" {
+				continue
+			}
+			// fields[1] 是本地地址 "IP:端口(16进制)", fields[3] 是状态, 0A 为 LISTEN
+			if fields[3] != "0A" {
+				continue
+			}
+			parts := strings.Split(fields[1], ":")
+			if len(parts) != 2 {
+				continue
+			}
+			p, err := strconv.ParseInt(parts[1], 16, 32)
+			if err != nil || p < 1 || p > 65535 || seen[int(p)] {
+				continue
+			}
+			seen[int(p)] = true
+			out = append(out, int(p))
+		}
+	}
+	return out
+}
+
+// dedupeInts 去重并保持首次出现顺序。
+func dedupeInts(in []int) []int {
+	seen := map[int]bool{}
+	out := make([]int, 0, len(in))
+	for _, v := range in {
+		if !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 300*time.Millisecond)
 	if err != nil {
 		return false
@@ -536,9 +584,16 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	if settings.HttpPort > 0 {
 		srcPorts = append(srcPorts, settings.HttpPort)
 	}
-	// 用户自定义的本机服务端口 (如 LuCI 自定义管理端口): 回包同样直连,
-	// 否则进 TUN 后按分流走代理, 外网打不开管理页面 (SSH 的 22 在默认列表里, 所以 SSH 不受影响)。
+	// 自动过滤: 本机正在监听的 TCP 端口 (LuCI、反代 nginx/caddy、其他 WebUI) 的回包直连,
+	// 自定义管理端口、反代端口不用手动填; 读不到监听列表时静默退化为手动设置。
+	autoPorts := listeningTCPPorts()
+	if len(autoPorts) > 0 {
+		log.Printf("[INFO] 本机监听端口自动直连: %v", autoPorts)
+	}
+	srcPorts = append(srcPorts, autoPorts...)
+	// 手动补充: 服务尚未启动、或端口当时未监听时用 (如 LuCI 自定义管理端口)
 	srcPorts = append(srcPorts, parseLocalPorts(settings.LocalServicePorts)...)
+	srcPorts = dedupeInts(srcPorts)
 
 	hijack := map[string]interface{}{"protocol": "dns", "action": "hijack-dns"}
 	if dnsMode == model.DNSModeMosDNS {

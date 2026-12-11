@@ -187,11 +187,11 @@ export function SettingsPage(): JSX.Element {
                 onChange={(e) => set('adg_port', parseInt(e.target.value, 10) || 0)}
               />
             </Field>
-            <Field label="本机服务端口" hint="路由器上其他服务的端口，逗号分隔，如 8080,8443，回包直连不走代理。22/80/443 与控制台端口已默认直连；管理页面用了自定义端口时必须填这里，否则外网打不开。">
+            <Field label="本机服务端口" hint="本机监听端口（LuCI、反代等）会自动直连，这里只需填服务还没启动、当时没监听的端口，逗号分隔，如 8080,8443。22/80/443 与控制台端口已默认直连。">
               <TextInput
                 value={form.local_service_ports}
                 onChange={(e) => set('local_service_ports', e.target.value)}
-                placeholder="如 8080,8443，留空表示没有"
+                placeholder="如 8080,8443，一般留空"
               />
             </Field>
           </div>

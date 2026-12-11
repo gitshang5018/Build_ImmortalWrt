@@ -11,9 +11,10 @@ import (
 )
 
 func init() {
-	// 测试默认: MosDNS 在线, 无本地规则集
+	// 测试默认: MosDNS 在线, 无本地规则集, 无本机监听端口 (避免 CI 机器的监听端口干扰精确断言)
 	MosDNSAvailable = func(int) bool { return true }
 	RuleSetDirs = []string{"/nonexistent"}
+	ProcNetDir = "/nonexistent"
 }
 
 func gen(t *testing.T, s model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) map[string]interface{} {
@@ -200,6 +201,45 @@ func TestLocalServicePorts(t *testing.T) {
 	raw, _ = json.Marshal(m)
 	if !strings.Contains(string(raw), `"source_port":[22,80,443,8080,8443]`) {
 		t.Fatalf("expected source_port with local ports 8080,8443: %s", raw)
+	}
+}
+
+func TestListeningTCPPorts(t *testing.T) {
+	dir := t.TempDir()
+	// 模拟 /proc/net/tcp: 8080 LISTEN、443 ESTABLISHED (不算)、22 LISTEN
+	tcp := "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n" +
+		"   0: 00000000:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 12345 1 0000000000000000 100 0 0 10 0\n" +
+		"   1: 0100007F:01BB 0100007F:1F90 01 00000000:00000000 00:00000000 00000000     0        0 12346 1 0000000000000000 100 0 0 10 0\n" +
+		"   2: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 12347 1 0000000000000000 100 0 0 10 0\n"
+	if err := os.WriteFile(filepath.Join(dir, "tcp"), []byte(tcp), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// 模拟 /proc/net/tcp6: 8443 LISTEN
+	tcp6 := "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n" +
+		"   0: 00000000000000000000000000000000:20FB 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 12348 1 0000000000000000 100 0 0 10 0\n"
+	if err := os.WriteFile(filepath.Join(dir, "tcp6"), []byte(tcp6), 0644); err != nil {
+		t.Fatal(err)
+	}
+	old := ProcNetDir
+	ProcNetDir = dir
+	defer func() { ProcNetDir = old }()
+
+	ports := listeningTCPPorts()
+	want := []int{8080, 22, 8443}
+	if len(ports) != len(want) {
+		t.Fatalf("listening ports = %v, want %v", ports, want)
+	}
+	for i, p := range want {
+		if ports[i] != p {
+			t.Fatalf("listening ports = %v, want %v", ports, want)
+		}
+	}
+
+	// 生成器: 自动枚举的监听端口同样进直连列表 (22 去重, 不用手动填)
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if !strings.Contains(string(raw), `"source_port":[22,80,443,8080,8443]`) {
+		t.Fatalf("expected auto-detected listening ports in source_port: %s", raw)
 	}
 }
 
