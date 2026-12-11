@@ -31,9 +31,38 @@ const ForwardTag = "dns-dnsmasq"
 // 5354: 不与 53 (dnsmasq)、5335 (MosDNS)、5353 (mDNS/ADG 建议端口)、8853 (DoT) 冲突。
 const ForwardPort = 5354
 
-// ConfPath 为 dnsmasq 转发配置文件路径 (可在测试中覆盖)。
-// OpenWrt dnsmasq 默认 confdir 是 /tmp/dnsmasq.d, 启动时读入其中 *.conf。
+// ConfPath 为 dnsmasq 转发配置文件的兜底路径 (可在测试中覆盖)。
 var ConfPath = "/tmp/dnsmasq.d/aerowrt.conf"
+
+// ConfGlob 匹配 dnsmasq 实例的 confdir。注意: 新版 OpenWrt/ImmortalWrt 的 dnsmasq
+// 每个实例有自己的 confdir (/tmp/dnsmasq.<cfgid>.d, 如 /tmp/dnsmasq.cfg01411c.d),
+// 并不读 /tmp/dnsmasq.d。只写 /tmp/dnsmasq.d 时转发配置根本不生效。
+// 所以写进所有已存在的实例 confdir, 都没有时才退回 ConfPath。
+var ConfGlob = "/tmp/dnsmasq*.d"
+
+const confName = "aerowrt.conf"
+
+// confPaths 返回要写入/清理的全部转发配置文件路径。
+func confPaths() []string {
+	var out []string
+	seen := map[string]bool{}
+	if ConfGlob != "" {
+		dirs, _ := filepath.Glob(ConfGlob)
+		for _, d := range dirs {
+			if st, err := os.Stat(d); err == nil && st.IsDir() {
+				p := filepath.Join(d, confName)
+				if !seen[p] {
+					seen[p] = true
+					out = append(out, p)
+				}
+			}
+		}
+	}
+	if !seen[ConfPath] {
+		out = append(out, ConfPath)
+	}
+	return out
+}
 
 // restartFunc 重启 dnsmasq (可在测试中覆盖为 no-op)。
 var restartFunc = func() error {
@@ -54,14 +83,21 @@ func confContent() string {
 // EnsureForward 写入 dnsmasq 转发配置; 内容已正确时不做任何事 (不重启 dnsmasq)。
 func EnsureForward() error {
 	want := confContent()
-	if cur, err := os.ReadFile(ConfPath); err == nil && string(cur) == want {
+	changed := false
+	for _, p := range confPaths() {
+		if cur, err := os.ReadFile(p); err == nil && string(cur) == want {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			return fmt.Errorf("create dnsmasq confdir: %w", err)
+		}
+		if err := os.WriteFile(p, []byte(want), 0644); err != nil {
+			return fmt.Errorf("write dnsmasq forward conf: %w", err)
+		}
+		changed = true
+	}
+	if !changed {
 		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(ConfPath), 0755); err != nil {
-		return fmt.Errorf("create dnsmasq confdir: %w", err)
-	}
-	if err := os.WriteFile(ConfPath, []byte(want), 0644); err != nil {
-		return fmt.Errorf("write dnsmasq forward conf: %w", err)
 	}
 	if err := restartFunc(); err != nil {
 		return fmt.Errorf("restart dnsmasq: %w", err)
@@ -70,13 +106,20 @@ func EnsureForward() error {
 	return nil
 }
 
-// RemoveForward 删除 dnsmasq 转发配置并重启 dnsmasq; 文件本就不存在时不做任何事。
+// RemoveForward 删除所有转发配置并重启 dnsmasq; 文件都不存在时什么都不做。
 func RemoveForward() error {
-	if _, err := os.Stat(ConfPath); os.IsNotExist(err) {
-		return nil
+	removed := false
+	for _, p := range confPaths() {
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			continue
+		}
+		if err := os.Remove(p); err != nil {
+			return fmt.Errorf("remove dnsmasq forward conf: %w", err)
+		}
+		removed = true
 	}
-	if err := os.Remove(ConfPath); err != nil {
-		return fmt.Errorf("remove dnsmasq forward conf: %w", err)
+	if !removed {
+		return nil
 	}
 	if err := restartFunc(); err != nil {
 		return fmt.Errorf("restart dnsmasq: %w", err)

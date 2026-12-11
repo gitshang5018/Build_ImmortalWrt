@@ -140,8 +140,8 @@ func TestOptionalDnsFeatures(t *testing.T) {
 	if m["dns"].(map[string]interface{})["final"] != dnsRemoteTag {
 		t.Fatalf("dns final must be a real server (sing-box forbids final=fakeip), got %v", m["dns"].(map[string]interface{})["final"])
 	}
-	if !strings.Contains(string(raw), `"invert":true,"rule_set":["geosite-cn"],"server":"dns-fakeip"`) {
-		t.Fatalf("expected non-CN domains routed to fakeip via invert rule: %s", raw)
+	if !strings.Contains(string(raw), `"mode":"and","rules":[{"invert":true,"rule_set":["geosite-cn"]},{"query_type":["A","AAAA"]}],"server":"dns-fakeip"`) {
+		t.Fatalf("expected only non-CN A/AAAA queries routed to fakeip: %s", raw)
 	}
 	if !strings.Contains(string(raw), `"ip_cidr":["198.18.0.0/15"]`) {
 		t.Fatalf("expected fake-ip range routed to proxy: %s", raw)

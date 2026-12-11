@@ -101,10 +101,14 @@ stop_service() {
 	# DNS 劫持随服务停止而解除: 若 Go 进程没来得及清理 (如被强杀),
 	# 删掉 dnsmasq 转发配置并重启 dnsmasq, 否则 dnsmasq 会继续往已死的
 	# 5354 端口转发, 全网断 DNS。文件已被清理时不重启, 避免无故断一下 DNS。
-	if [ -f /tmp/dnsmasq.d/aerowrt.conf ]; then
-		rm -f /tmp/dnsmasq.d/aerowrt.conf
-		/etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
-	fi
+	# 新版 dnsmasq 每个实例用自己的 confdir (/tmp/dnsmasq.<cfgid>.d), 全部清理
+	local f found=0
+	for f in /tmp/dnsmasq*.d/aerowrt.conf; do
+		[ -f "$f" ] || continue
+		rm -f "$f"
+		found=1
+	done
+	[ "$found" = 1 ] && { /etc/init.d/dnsmasq restart >/dev/null 2>&1 || true; }
 }
 
 reload_service() {

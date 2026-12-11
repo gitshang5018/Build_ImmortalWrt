@@ -207,6 +207,25 @@ func defaultInterface() string {
 	return ""
 }
 
+// defaultInterface6 读 /proc/net/ipv6_route 取 IPv6 默认路由 (::/0) 的出口, 读不到返回 ""。
+func defaultInterface6() string {
+	data, err := os.ReadFile(filepath.Join(ProcNetDir, "ipv6_route"))
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 10 || f[0] != strings.Repeat("0", 32) || f[1] != "00" {
+			continue
+		}
+		iface := f[9]
+		if iface != "lo" && !strings.HasPrefix(iface, "tun") {
+			return iface
+		}
+	}
+	return ""
+}
+
 // MosDNSAvailable 检测本机 MosDNS 端口是否在监听 (可在测试中覆盖)。
 var MosDNSAvailable = func(port int) bool {
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 300*time.Millisecond)
@@ -539,8 +558,12 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 	// 已改写路由表后可能拿到 tun0, 导致直连流量 (含 dns-direct 查询) 进 TUN
 	// 自环、Smart 模式 DNS 全 REFUSED。配置生成时路由表尚未被改写, 此时读到
 	// 的默认口 (如 pppoe-wan) 可靠；读不到则不设, 退化为自动探测。
+	// IPv6 默认路由走的是另一张网卡时 (如 IPv4 走 pppoe-wan、IPv6 走 wan), 绑 IPv4 的口会让
+	// IPv6 直连全部超时, 此时不绑, 交给 auto_detect_interface 按地址族分别选口。
 	if iface := defaultInterface(); iface != "" {
-		directOutbound["bind_interface"] = iface
+		if v6 := defaultInterface6(); v6 == "" || v6 == iface {
+			directOutbound["bind_interface"] = iface
+		}
 	}
 	outbounds := []map[string]interface{}{
 		directOutbound,
@@ -1223,7 +1246,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			// Fake-IP 下国内域名仍走真实解析, 用用户自定义的第一个上游; 非 CN 域名走 fakeip
 			dnsCfg["rules"] = []map[string]interface{}{
 				{"rule_set": []string{"geosite-cn"}, "server": first},
-				{"rule_set": []string{"geosite-cn"}, "invert": true, "server": dnsFakeIPTag},
+				fakeIPDNSRule(),
 			}
 		}
 		return applyOptimisticCache(prependRejects(dnsCfg))
@@ -1259,11 +1282,28 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 				{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag},
 			}
 			if useFakeIP {
-				rules = append(rules, map[string]interface{}{"rule_set": []string{"geosite-cn"}, "invert": true, "server": dnsFakeIPTag})
+				rules = append(rules, fakeIPDNSRule())
 			}
 			dnsCfg["rules"] = rules
 		}
 		return applyOptimisticCache(prependRejects(dnsCfg))
+	}
+}
+
+// fakeIPDNSRule: 非 CN 域名的 A/AAAA 查询走 fakeip。
+// 必须限定查询类型: fakeip 只能回答 A/AAAA, PTR/NS/MX/TXT 等落到 fakeip 会直接报错
+// ("only IP queries are supported by fakeip") 且不给客户端任何回应, 反向解析、
+// AdGuard Home 的上游检测、邮件 MX 等全部卡住超时。其余类型走 final (真实上游)。
+// 用 logical: 单条规则上的 invert 会把整条规则 (含 query_type) 一起取反。
+func fakeIPDNSRule() map[string]interface{} {
+	return map[string]interface{}{
+		"type": "logical",
+		"mode": "and",
+		"rules": []map[string]interface{}{
+			{"rule_set": []string{"geosite-cn"}, "invert": true},
+			{"query_type": []string{"A", "AAAA"}},
+		},
+		"server": dnsFakeIPTag,
 	}
 }
 

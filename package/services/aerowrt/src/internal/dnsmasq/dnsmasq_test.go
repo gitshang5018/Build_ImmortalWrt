@@ -12,6 +12,14 @@ func TestEnsureAndRemoveForward(t *testing.T) {
 	origPath := ConfPath
 	ConfPath = filepath.Join(dir, "aerowrt.conf")
 	defer func() { ConfPath = origPath }()
+	origGlob := ConfGlob
+	ConfGlob = filepath.Join(dir, "dnsmasq*.d")
+	defer func() { ConfGlob = origGlob }()
+	// 新版 dnsmasq 的实例 confdir: 必须同样写入, 否则转发配置不生效
+	inst := filepath.Join(dir, "dnsmasq.cfg01411c.d")
+	if err := os.MkdirAll(inst, 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	restarts := 0
 	origRestart := restartFunc
@@ -35,6 +43,9 @@ func TestEnsureAndRemoveForward(t *testing.T) {
 	if restarts != 1 {
 		t.Fatalf("expected 1 restart, got %d", restarts)
 	}
+	if b, err := os.ReadFile(filepath.Join(inst, "aerowrt.conf")); err != nil || !strings.Contains(string(b), "server=127.0.0.1#5354") {
+		t.Fatalf("instance confdir not written: %v %q", err, b)
+	}
 
 	// 内容已正确时再次调用: 不重启
 	if err := EnsureForward(); err != nil {
@@ -50,6 +61,9 @@ func TestEnsureAndRemoveForward(t *testing.T) {
 	}
 	if _, err := os.Stat(ConfPath); !os.IsNotExist(err) {
 		t.Fatalf("conf should be removed")
+	}
+	if _, err := os.Stat(filepath.Join(inst, "aerowrt.conf")); !os.IsNotExist(err) {
+		t.Fatalf("instance conf should be removed")
 	}
 	if restarts != 2 {
 		t.Fatalf("expected 2 restarts, got %d", restarts)
