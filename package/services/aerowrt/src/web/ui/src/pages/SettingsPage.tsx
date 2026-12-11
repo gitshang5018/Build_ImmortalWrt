@@ -6,6 +6,40 @@ import { AUTO_UPDATE_OPTIONS, DNS_MODE_OPTIONS, ROUTING_MODE_OPTIONS, STRATEGY_M
 import { useApp } from '../state/appStore';
 import { Button, Card, Field, SectionHeader, SelectInput, TextAreaInput, TextInput, Toggle } from '../components/ui';
 
+
+// 每行一条的列表文本框: 必须保留原始文本状态, 否则受控 value=join(split(text))
+// 会把刚敲的换行/空行立刻吃掉, 表现为"不能换行"。解析后的数组仍实时回写 form。
+function LinesTextArea(props: {
+  value: readonly string[] | undefined;
+  onChange: (lines: string[]) => void;
+  rows?: number;
+  placeholder?: string;
+}): JSX.Element {
+  const parse = (v: string): string[] =>
+    v
+      .split('\n')
+      .map((s) => s.trim())
+      .filter((s) => s !== '');
+  const [text, setText] = useState<string>(() => (props.value ?? []).join('\n'));
+  const external = (props.value ?? []).join('\n');
+  useEffect(() => {
+    // 外部值变化 (如设置重新加载) 且与当前文本解析结果不一致时才同步, 不打断输入
+    if (external !== parse(text).join('\n')) setText(external);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [external]);
+  return (
+    <TextAreaInput
+      rows={props.rows}
+      value={text}
+      placeholder={props.placeholder}
+      onChange={(e) => {
+        setText(e.target.value);
+        props.onChange(parse(e.target.value));
+      }}
+    />
+  );
+}
+
 // 设置页：核心与 DNS、分流规则、登录密码三张卡片（含新增的 DNS 可选功能与 ADG 上游端口）
 export function SettingsPage(): JSX.Element {
   const { settings, auth, saveSettings, saveConsolePassword } = useApp();
@@ -130,12 +164,6 @@ export function SettingsPage(): JSX.Element {
     }
   };
 
-  const joinLines = (v: readonly string[] | undefined): string => (v ?? []).join('\n');
-  const splitLines = (v: string): string[] =>
-    v
-      .split('\n')
-      .map((s) => s.trim())
-      .filter((s) => s !== '');
 
   return (
     <div className="flex flex-col gap-5">
@@ -191,10 +219,8 @@ export function SettingsPage(): JSX.Element {
 
           {form.dns_mode === 'custom' ? (
             <Field label="自定义上游 DNS 服务器（每行一个）">
-              <TextAreaInput
-                rows={4}
-                value={joinLines(form.custom_dns_servers)}
-                onChange={(e) => set('custom_dns_servers', splitLines(e.target.value))}
+              <LinesTextArea
+                rows={4} value={form.custom_dns_servers} onChange={(lines) => set('custom_dns_servers', lines)}
                 placeholder="https://dns.google/dns-query&#10;tls://1.1.1.1"
               />
             </Field>
@@ -297,18 +323,14 @@ export function SettingsPage(): JSX.Element {
                   label="自定义规则来源"
                   hint="每行一个 .srs 或 .txt 订阅地址（.txt 支持 MosDNS v5 的 full:/domain:/keyword: 格式与纯域名列表，如 AWAvenue）；下载后与内置规则集一起拦截，单个来源失败不影响其他，7 天自动刷新一次。"
                 >
-                  <TextAreaInput
-                    rows={3}
-                    value={joinLines(form.adblock_sources)}
-                    onChange={(e) => set('adblock_sources', splitLines(e.target.value))}
+                  <LinesTextArea
+                    rows={3} value={form.adblock_sources} onChange={(lines) => set('adblock_sources', lines)}
                     placeholder="https://example.com/my-ads.srs"
                   />
                 </Field>
                 <Field label="自定义拦截域名" hint="每行一个域名（含子域名），DNS 层 + 路由层直接拦截；不用下载，保存即生效。">
-                  <TextAreaInput
-                    rows={3}
-                    value={joinLines(form.adblock_custom_domains)}
-                    onChange={(e) => set('adblock_custom_domains', splitLines(e.target.value))}
+                  <LinesTextArea
+                    rows={3} value={form.adblock_custom_domains} onChange={(lines) => set('adblock_custom_domains', lines)}
                     placeholder="ads.example.com"
                   />
                 </Field>
@@ -441,34 +463,26 @@ export function SettingsPage(): JSX.Element {
         <div className="flex flex-col gap-4 p-5 pt-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="直连域名">
-              <TextAreaInput
-                rows={6}
-                value={joinLines(form.direct_domains)}
-                onChange={(e) => set('direct_domains', splitLines(e.target.value))}
+              <LinesTextArea
+                rows={6} value={form.direct_domains} onChange={(lines) => set('direct_domains', lines)}
                 placeholder="example.com"
               />
             </Field>
             <Field label="代理域名">
-              <TextAreaInput
-                rows={6}
-                value={joinLines(form.proxy_domains)}
-                onChange={(e) => set('proxy_domains', splitLines(e.target.value))}
+              <LinesTextArea
+                rows={6} value={form.proxy_domains} onChange={(lines) => set('proxy_domains', lines)}
                 placeholder="example.org"
               />
             </Field>
             <Field label="直连 IP 段">
-              <TextAreaInput
-                rows={6}
-                value={joinLines(form.direct_ips)}
-                onChange={(e) => set('direct_ips', splitLines(e.target.value))}
+              <LinesTextArea
+                rows={6} value={form.direct_ips} onChange={(lines) => set('direct_ips', lines)}
                 placeholder="10.0.0.0/8"
               />
             </Field>
             <Field label="代理 IP 段">
-              <TextAreaInput
-                rows={6}
-                value={joinLines(form.proxy_ips)}
-                onChange={(e) => set('proxy_ips', splitLines(e.target.value))}
+              <LinesTextArea
+                rows={6} value={form.proxy_ips} onChange={(lines) => set('proxy_ips', lines)}
                 placeholder="203.0.113.0/24"
               />
             </Field>
