@@ -17,18 +17,19 @@
 	<meta name="theme-color" content="#06080D" id="athena-theme-color">
 	<script>
 	/* Athena 首屏主题：必须在 CSS 加载前执行，避免闪屏。
-	   深色磨砂为默认首屏：无已存偏好时默认 dark；已存偏好优先
-	   （light 保持浅色，旧值 auto 跟随系统）。与 js/theme.js 的
+	   自适应为默认：无已存偏好时跟随系统明暗；已存偏好优先
+	   （light 浅色 / dark 深色 / auto 跟随系统）。与 js/theme.js 的
 	   ThemeManager 用同一个 localStorage key（athena-theme-preference）。 */
 	(function () {
 		try {
-			var pref = localStorage.getItem('athena-theme-preference') || 'dark';
+			var pref = localStorage.getItem('athena-theme-preference') || 'auto';
 			var dark = pref === 'dark' || (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 			document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
 			var meta = document.getElementById('athena-theme-color');
 			if (meta) meta.setAttribute('content', dark ? '#06080D' : '#EEF1F8');
 		} catch (e) {
-			document.documentElement.setAttribute('data-theme', 'dark');
+			document.documentElement.setAttribute('data-theme',
+				window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 		}
 	})();
 	</script>

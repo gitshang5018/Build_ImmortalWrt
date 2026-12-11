@@ -22,7 +22,7 @@
 浅色模式是同一套玻璃语言的浅色磨砂版（见 §2 浅色列）：珍珠灰底 +
 同色光晕（降低不透明度）+ 白色半透明玻璃 + 深色文字，不是简单反色。
 
-**主题选择规则：** 无已存偏好时默认深色首屏；用户切换后写入
+**主题选择规则：** 无已存偏好时自适应跟随系统（`prefers-color-scheme`）；用户切换后写入
 `localStorage['athena-theme-preference']`（`dark` / `light` / `auto`），
 已存偏好优先于默认与系统偏好。`header.ut` 在 `<head>` 最前面用内联脚本
 读偏好并立即写 `document.documentElement.dataset.theme`，再加载 CSS，
@@ -330,7 +330,7 @@ Pills 在宽度不足时优先隐藏 kernel、uptime，保 hostname 与 WAN；
   统计大数字降至 24px。
 - **防闪烁：** `header.ut` 的 `<head>` 最前面（任何 CSS 之前）放内联脚本：
   读 `localStorage['athena-theme-preference']`，有已存偏好（dark/light）
-  直接用；`auto` 或无偏好时——无偏好默认深色（不跟随系统变浅），
+  直接用；`auto` 或无偏好时跟随系统明暗，系统切换时实时跟随，
   `auto` 才看 `prefers-color-scheme`；立即写
   `documentElement.dataset.theme` 后再加载 `cascade.css` / `dark.css` /
   `mobile.css`。登录页 `sysauth.ut` 同样处理。主题切换只改
@@ -413,7 +413,7 @@ Pills 在宽度不足时优先隐藏 kernel、uptime，保 hostname 与 WAN；
   ```
 
   遮罩底色更新为 `--overlay-bg` 时此规则必须原样保留。
-- **深色默认 + 偏好优先：** 无已存偏好首屏深色；已存
+- **自适应默认 + 偏好优先：** 无已存偏好跟随系统；已存
   `localStorage['athena-theme-preference']` 优先；`header.ut` /
   `sysauth.ut` 防闪内联脚本必须在 CSS 之前执行（§5），
   不得出现先浅后深（或反之）的闪烁。

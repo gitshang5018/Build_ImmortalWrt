@@ -31,12 +31,13 @@
     KEY: 'athena-theme-preference',
 
     init() {
-      // 深色磨砂为默认首屏：无已存偏好默认 dark，已存偏好优先（auto 跟随系统）
-      const saved = localStorage.getItem(this.KEY) || 'dark';
+      // 自适应为默认：无已存偏好跟随系统（auto），已存 light/dark 优先
+      const saved = localStorage.getItem(this.KEY) || 'auto';
       this.apply(saved);
 
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-        if (localStorage.getItem(this.KEY) === 'auto') {
+        const pref = localStorage.getItem(this.KEY);
+        if (!pref || pref === 'auto') {
           this.apply('auto');
         }
       });
@@ -62,16 +63,21 @@
       // 内联 SVG 图标（离线可用，不用 emoji / 图标字体）
       var sunSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
       var moonSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+      var autoSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/></svg>';
       const icon = document.getElementById('athena-theme-icon');
       if (icon) {
-        icon.innerHTML = isDark ? sunSvg : moonSvg;
-        icon.setAttribute('title', isDark ? '切换至明亮模式' : '切换至暗黑模式');
+        icon.innerHTML = mode === 'auto' ? autoSvg : (isDark ? sunSvg : moonSvg);
+        icon.setAttribute('title',
+          mode === 'auto' ? '自适应（跟随系统），点击切换至明亮模式'
+          : isDark ? '暗黑模式，点击切换至自适应'
+          : '明亮模式，点击切换至暗黑模式');
       }
     },
 
     toggle() {
-      const current = document.documentElement.getAttribute('data-theme') === 'dark';
-      const next = current ? 'light' : 'dark';
+      // 三档循环：自适应 → 明亮 → 暗黑 → 自适应
+      const pref = localStorage.getItem(this.KEY) || 'auto';
+      const next = pref === 'auto' ? 'light' : pref === 'light' ? 'dark' : 'auto';
       localStorage.setItem(this.KEY, next);
       this.apply(next);
     }

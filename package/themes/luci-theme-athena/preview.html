@@ -292,11 +292,21 @@
 </nav>
 
 <script>
-  // 预览专属：明暗切换（默认深色）+ 移动端抽屉
-  function toggleTheme() {
-    var root = document.documentElement;
-    root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  // 预览专属：自适应（跟随系统）→ 明亮 → 暗黑 三档循环 + 移动端抽屉
+  var previewMode = 'auto';
+  function applyPreviewMode() {
+    var dark = previewMode === 'dark' ||
+      (previewMode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   }
+  function toggleTheme() {
+    previewMode = previewMode === 'auto' ? 'light' : previewMode === 'light' ? 'dark' : 'auto';
+    applyPreviewMode();
+  }
+  applyPreviewMode();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    if (previewMode === 'auto') applyPreviewMode();
+  });
   function toggleDrawer() {
     document.querySelector('.main-left').classList.toggle('active');
     document.querySelector('.darkMask').classList.toggle('active');
