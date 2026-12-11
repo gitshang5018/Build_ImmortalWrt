@@ -2,9 +2,12 @@ package updater
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,6 +72,70 @@ func (u *Updater) EnsureAdBlockRuleSet(dir, proxy string) (bool, error) {
 		lastErr = fmt.Errorf("%s: all mirrors failed", AdBlockRuleSetName)
 	}
 	return false, lastErr
+}
+
+// CustomAdBlockTag 由自定义规则来源 URL 派生规则集 tag (与文件名同名去后缀):
+// adblock-custom-<sha256(url) 前 8 位 hex>。生成器用同一函数找文件, 两边永不脱节;
+// 同一个 URL 永远对应同一个文件, 换 URL 不会残留旧文件 (旧文件无来源后不再被注册,
+// 但仍留在 rules 目录, 下次同 URL 回来时直接复用)。
+func CustomAdBlockTag(rawURL string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(rawURL)))
+	return "adblock-custom-" + hex.EncodeToString(sum[:])[:8]
+}
+
+// CustomAdBlockFileName 由自定义规则来源 URL 派生本地文件名。
+func CustomAdBlockFileName(rawURL string) string {
+	return CustomAdBlockTag(rawURL) + ".srs"
+}
+
+// cleanAdBlockSources 清洗自定义规则来源: 去空白、去重 (按 URL, 顺带按 tag 防哈希碰撞),
+// 只保留 http/https 地址; 非法项静默丢弃, 绝不因用户填错让下载或配置生成失败。
+func cleanAdBlockSources(urls []string) []string {
+	seenURL := map[string]bool{}
+	seenTag := map[string]bool{}
+	var out []string
+	for _, raw := range urls {
+		u := strings.TrimSpace(raw)
+		if u == "" || seenURL[u] {
+			continue
+		}
+		parsed, err := url.Parse(u)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			continue
+		}
+		tag := CustomAdBlockTag(u)
+		if seenTag[tag] {
+			continue
+		}
+		seenURL[u] = true
+		seenTag[tag] = true
+		out = append(out, u)
+	}
+	return out
+}
+
+// EnsureCustomAdBlockRuleSets 确保 dir 下存在全部自定义广告规则来源的 .srs 文件,
+// 返回是否有文件被新增或更新。每个来源单独下载、单独校验 (SRS 魔数, 与 downloadRuleSet 共用),
+// 某个来源失败只记入 lastErr, 其余继续; 已存在且未过期 (7 天) 时不重复下载。
+// 全部来源都失败时返回 lastErr; 下载失败不阻塞配置应用, 后台维护循环会继续重试。
+func (u *Updater) EnsureCustomAdBlockRuleSets(dir string, urls []string, proxy string) (bool, error) {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return false, err
+	}
+	changed := false
+	var lastErr error
+	for _, raw := range cleanAdBlockSources(urls) {
+		dst := filepath.Join(dir, CustomAdBlockFileName(raw))
+		if st, err := os.Stat(dst); err == nil && st.Size() > 0 && time.Since(st.ModTime()) < RuleSetMaxAge {
+			continue
+		}
+		if err := u.downloadRuleSet(ApplyProxy(raw, proxy), dst); err != nil {
+			lastErr = fmt.Errorf("%s: %w", CustomAdBlockTag(raw), err)
+			continue
+		}
+		changed = true
+	}
+	return changed, lastErr
 }
 
 // RuleSetMaxAge 超过该时长的规则集会尝试刷新 (刷新失败继续用旧文件)

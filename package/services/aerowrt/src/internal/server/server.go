@@ -134,6 +134,8 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.DnsOptimisticCache = data.Settings.DnsOptimisticCache
 	s.settings.FakeIP = data.Settings.FakeIP
 	s.settings.AdBlock = data.Settings.AdBlock
+	s.settings.AdBlockSources = data.Settings.AdBlockSources
+	s.settings.AdBlockCustomDomains = data.Settings.AdBlockCustomDomains
 	// ADG 上游端口: 直接覆盖, 0 为关闭
 	s.settings.AdgPort = data.Settings.AdgPort
 	s.settings.LocalServicePorts = data.Settings.LocalServicePorts
@@ -1094,6 +1096,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.DnsOptimisticCache = req.DnsOptimisticCache
 	s.settings.FakeIP = req.FakeIP
 	s.settings.AdBlock = req.AdBlock
+	s.settings.AdBlockSources = req.AdBlockSources
+	s.settings.AdBlockCustomDomains = req.AdBlockCustomDomains
 	// ADG 上游端口: 0 为关闭; 负数当 0 处理
 	if req.AdgPort < 0 {
 		req.AdgPort = 0
@@ -1118,6 +1122,11 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 					s.supervisor.AddLog("WARN", fmt.Sprintf("Ad-block rule-set download failed, retrying later: %v", err))
 				} else if changed {
 					s.supervisor.AddLog("SUCCESS", "Ad-block rule-set downloaded")
+				}
+				if changed, err := s.updater.EnsureCustomAdBlockRuleSets(s.rulesDir, settingsCopy.AdBlockSources, ""); err != nil {
+					s.supervisor.AddLog("WARN", fmt.Sprintf("Custom ad-block sources failed, retrying later: %v", err))
+				} else if changed {
+					s.supervisor.AddLog("SUCCESS", "Custom ad-block rule-sets downloaded")
 				}
 			}
 			if err := s.supervisor.ApplyConfigWithGroups(settingsCopy, nodesCopy, s.groups); err != nil {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"aerowrt/internal/model"
+	"aerowrt/internal/updater"
 )
 
 // 生成的配置只使用 sing-box 1.12+ 的新格式 (新 DNS server 结构、rule action、rule_set),
@@ -241,13 +242,21 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": "geoip-cn", "format": "binary", "path": geoipCN})
 	}
 	// 广告拦截规则集: 开关打开且文件已下载才注册, 文件缺失时静默不启用 (后台会继续下载),
-	// 绝不因规则集缺失让 sing-box 启动失败。
-	adsSRS := ""
+	// 绝不因规则集缺失让 sing-box 启动失败。内置规则集 + 自定义来源走同一条路:
+	// 每个自定义来源按 URL 派生 tag (updater.CustomAdBlockTag), 文件在磁盘上才注册。
+	adsTags := []string{}
 	if settings.AdBlock {
-		adsSRS = findRuleSet("geosite-category-ads-all")
-	}
-	if adsSRS != "" {
-		ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": adsRuleSetTag, "format": "binary", "path": adsSRS})
+		if p := findRuleSet("geosite-category-ads-all"); p != "" {
+			ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": adsRuleSetTag, "format": "binary", "path": p})
+			adsTags = append(adsTags, adsRuleSetTag)
+		}
+		for _, raw := range settings.AdBlockSources {
+			tag := updater.CustomAdBlockTag(raw)
+			if p := findRuleSet(tag); p != "" {
+				ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": tag, "format": "binary", "path": p})
+				adsTags = append(adsTags, tag)
+			}
+		}
 	}
 
 	route := map[string]interface{}{
@@ -256,7 +265,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		// 否则节点连接和 dns-direct 查询会被路由回 tun0 形成自环, 表现为"开了就断网"
 		"auto_detect_interface": true,
 		"final":                 finalOutbound(settings),
-		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", adsSRS != "", settings.FakeIP),
+		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", adsTags, settings.FakeIP),
 	}
 	if len(ruleSets) > 0 {
 		route["rule_set"] = ruleSets
@@ -274,7 +283,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"default_mode":        "rule",
 			},
 		},
-		"dns": g.buildDNS(settings, geositeCN != "", adsSRS != "", settings.FakeIP),
+		"dns": g.buildDNS(settings, geositeCN != "", adsTags, settings.FakeIP),
 		"inbounds": append([]map[string]interface{}{
 			{
 				"type":           "tun",
@@ -668,7 +677,7 @@ const tunAddr = "172.19.0.1/30"
 // tunAddr6 为 TUN 网卡 IPv6 地址 (ULA), 作用同 tunAddr
 const tunAddr6 = "fdfe:dcba:9876::1/126"
 
-func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip, hasAds, fakeIP bool) []map[string]interface{} {
+func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool, adsTags []string, fakeIP bool) []map[string]interface{} {
 	// 只按"源端口"放行路由器自身服务的回包 (LuCI/SSH/控制台被外网访问时)。
 	// 注意不能按目的端口放行 80/443: 那样所有网页流量都会直连, 代理形同虚设。
 	srcPorts := []int{22, 80, 443}
@@ -735,10 +744,16 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		rules = append(rules, map[string]interface{}{"ip_cidr": proxyIPs, "outbound": "proxy"})
 	}
 
-	if hasAds {
-		// 广告拦截: 放在自定义规则之后 (用户显式规则优先)、分流规则之前;
+	if len(adsTags) > 0 {
+		// 广告拦截 (内置 + 自定义来源规则集): 放在自定义规则之后 (用户显式规则优先)、分流规则之前;
 		// no_drop: 避免触发 50 次/30 秒后自动改静默丢弃, 广告拦截要稳定拒绝而不是时有时无。
-		rules = append(rules, map[string]interface{}{"rule_set": []string{adsRuleSetTag}, "action": "reject", "no_drop": true})
+		rules = append(rules, map[string]interface{}{"rule_set": adsTags, "action": "reject", "no_drop": true})
+	}
+	if settings.AdBlock {
+		// 广告拦截自定义域名: 与规则集同位置拦截 (含子域名)。
+		if domains := cleanRuleList(settings.AdBlockCustomDomains); len(domains) > 0 {
+			rules = append(rules, map[string]interface{}{"domain_suffix": domains, "action": "reject", "no_drop": true})
+		}
 	}
 	if fakeIP && dnsMode != model.DNSModeMosDNS && settings.RoutingMode != "direct" {
 		// Fake-IP: 命中假 IP 段的连接走代理。放在广告拦截之后 (sniff 出的广告域名先被拦截),
@@ -842,7 +857,7 @@ func parseDNSServer(raw, tag string) map[string]interface{} {
 //
 // 所有模式都保留 dns-direct, 作为节点域名的解析器 (route.default_domain_resolver)。
 // 广告拦截 (hasAds) 在所有模式的 DNS 层先生效: 命中规则集的查询直接 REFUSED, 不再发给上游。
-func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite, hasAds, fakeIP bool) map[string]interface{} {
+func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, adsTags []string, fakeIP bool) map[string]interface{} {
 	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5"}
 	mode := EffectiveDNSMode(settings)
 	// Fake-IP 与 MosDNS 互斥: MosDNS 的 remote_then_check 依赖真实 IP, 假 IP 会让它误判;
@@ -850,14 +865,22 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite, hasAds, 
 	useFakeIP := fakeIP && mode != model.DNSModeMosDNS && settings.RoutingMode != "direct"
 
 	// 在 DNS 规则最前面插入广告拦截 (sing-box 1.14: {"action": "reject"} 默认回 REFUSED,
-	// no_drop 避免触发限流后改静默丢弃)。
+	// no_drop 避免触发限流后改静默丢弃)。内置 + 自定义来源规则集一条规则, 自定义域名另起一条。
 	prependAdsReject := func(cfg map[string]interface{}) map[string]interface{} {
-		if !hasAds {
+		var prepend []map[string]interface{}
+		if len(adsTags) > 0 {
+			prepend = append(prepend, map[string]interface{}{"rule_set": adsTags, "action": "reject", "no_drop": true})
+		}
+		if settings.AdBlock {
+			if domains := cleanRuleList(settings.AdBlockCustomDomains); len(domains) > 0 {
+				prepend = append(prepend, map[string]interface{}{"domain_suffix": domains, "action": "reject", "no_drop": true})
+			}
+		}
+		if len(prepend) == 0 {
 			return cfg
 		}
 		rules, _ := cfg["rules"].([]map[string]interface{})
-		rules = append([]map[string]interface{}{{"rule_set": []string{adsRuleSetTag}, "action": "reject", "no_drop": true}}, rules...)
-		cfg["rules"] = rules
+		cfg["rules"] = append(prepend, rules...)
 		return cfg
 	}
 	// 乐观缓存只在 sing-box 自己做解析的模式下生效; MosDNS 模式由 MosDNS 的 cache 插件接管。

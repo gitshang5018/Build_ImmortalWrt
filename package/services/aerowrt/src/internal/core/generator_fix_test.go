@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"aerowrt/internal/model"
+	"aerowrt/internal/updater"
 )
 
 func init() {
@@ -163,6 +164,48 @@ func TestOptionalDnsFeatures(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"rule_set":["geosite-ads"]`) || strings.Count(string(raw), `"action":"reject"`) < 2 {
 		t.Fatalf("expected ads reject in both dns and route rules: %s", raw)
+	}
+}
+
+func TestCustomAdBlockSources(t *testing.T) {
+	srcURL := "https://example.com/my-ads.srs"
+	missingURL := "https://example.com/not-downloaded.srs"
+	tag := updater.CustomAdBlockTag(srcURL)
+
+	// 默认关闭: 自定义来源与自定义域名都不出现
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdBlockSources: []string{srcURL}, AdBlockCustomDomains: []string{"ads.example.com"}}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if strings.Contains(string(raw), "adblock-custom") || strings.Contains(string(raw), "ads.example.com") {
+		t.Fatalf("custom adblock must stay off when AdBlock is off: %s", raw)
+	}
+
+	// 开关打开但文件未下载: 自定义来源静默跳过, 自定义域名照常拦截 (不需要下载)
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdBlock: true, AdBlockSources: []string{srcURL}, AdBlockCustomDomains: []string{"ads.example.com"}}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if strings.Contains(string(raw), tag) {
+		t.Fatalf("custom source must be skipped when its file is missing: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"domain_suffix":["ads.example.com"]`) || strings.Count(string(raw), `"action":"reject"`) < 2 {
+		t.Fatalf("expected custom domains rejected in both dns and route rules: %s", raw)
+	}
+
+	// 文件已下载: 内置 + 自定义来源一起注册, 一条 rule_set 拒绝规则同时覆盖两者
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "geosite-category-ads-all.srs"), []byte("SRS\x01data"), 0644)
+	os.WriteFile(filepath.Join(dir, updater.CustomAdBlockFileName(srcURL)), []byte("SRS\x01data"), 0644)
+	old := RuleSetDirs
+	RuleSetDirs = []string{dir}
+	defer func() { RuleSetDirs = old }()
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdBlock: true, AdBlockSources: []string{srcURL, missingURL}, AdBlockCustomDomains: []string{"ads.example.com"}}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if !strings.Contains(string(raw), `"tag":"`+tag+`"`) {
+		t.Fatalf("expected custom rule-set registered: %s", raw)
+	}
+	if !strings.Contains(string(raw), `"rule_set":["geosite-ads","`+tag+`"]`) {
+		t.Fatalf("expected one reject rule covering built-in and custom rule-sets: %s", raw)
+	}
+	if strings.Contains(string(raw), updater.CustomAdBlockTag(missingURL)) {
+		t.Fatalf("missing custom source must not be registered: %s", raw)
 	}
 }
 

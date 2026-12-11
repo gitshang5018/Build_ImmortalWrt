@@ -73,6 +73,8 @@ export interface SystemSettings {
   dns_optimistic_cache: boolean;
   fake_ip: boolean;
   adblock: boolean;
+  adblock_sources: string[];
+  adblock_custom_domains: string[];
   adg_port: number;
   local_service_ports: string;
   console_password_set?: boolean;

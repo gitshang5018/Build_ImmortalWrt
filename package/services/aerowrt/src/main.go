@@ -75,6 +75,13 @@ func main() {
 				if adsErr != nil && err == nil {
 					err = adsErr
 				}
+				customChanged, customErr := apiServer.Updater().EnsureCustomAdBlockRuleSets(ruleDir, apiServer.GetSettings().AdBlockSources, "")
+				if customChanged {
+					changed = true
+				}
+				if customErr != nil && err == nil {
+					err = customErr
+				}
 			}
 			if err != nil {
 				supervisor.AddLog("WARN", fmt.Sprintf("Rule-set update incomplete: %v", err))

@@ -36,6 +36,66 @@ func TestEnsureAdBlockRuleSet(t *testing.T) {
 	}
 }
 
+func TestCustomAdBlockTag(t *testing.T) {
+	a := CustomAdBlockTag("https://example.com/a.srs")
+	b := CustomAdBlockTag("https://example.com/b.srs")
+	if a == b {
+		t.Fatalf("different URLs must give different tags: %s", a)
+	}
+	if CustomAdBlockTag("  https://example.com/a.srs ") != a {
+		t.Fatalf("tag must ignore surrounding whitespace")
+	}
+	if CustomAdBlockFileName("https://example.com/a.srs") != a+".srs" {
+		t.Fatalf("file name must be tag + .srs")
+	}
+}
+
+func TestEnsureCustomAdBlockRuleSets(t *testing.T) {
+	body := append([]byte("SRS"), make([]byte, 2048)...)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/bad.srs" {
+			w.Write([]byte("not a rule set, too short"))
+			return
+		}
+		w.Write(body)
+	}))
+	defer ts.Close()
+
+	u := NewUpdater()
+	dir := t.TempDir()
+	urls := []string{
+		ts.URL + "/one.srs",
+		ts.URL + "/two.srs",
+		"  " + ts.URL + "/one.srs  ", // 重复 + 空白: 只下载一次
+		"ftp://example.com/x.srs",    // 非 http(s): 跳过
+		ts.URL + "/bad.srs",          // 内容非法: 失败但不影响其他
+		"not a url",
+	}
+	changed, err := u.EnsureCustomAdBlockRuleSets(dir, urls, "")
+	if err == nil {
+		t.Fatalf("expected an error for the bad source, got nil")
+	}
+	if !changed {
+		t.Fatalf("expected downloads, changed=false")
+	}
+	for _, raw := range []string{ts.URL + "/one.srs", ts.URL + "/two.srs"} {
+		if _, err := os.Stat(filepath.Join(dir, CustomAdBlockFileName(raw))); err != nil {
+			t.Fatalf("expected custom rule-set file for %s: %v", raw, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, CustomAdBlockFileName(ts.URL+"/bad.srs"))); err == nil {
+		t.Fatalf("bad source must not leave a file behind")
+	}
+	// 第二次: 未过期, 不重复下载; 坏来源仍报错 (但不影响已下载的)
+	changed, err = u.EnsureCustomAdBlockRuleSets(dir, urls, "")
+	if changed {
+		t.Fatalf("expected no re-download, changed=true")
+	}
+	if err == nil {
+		t.Fatalf("expected the bad source to keep failing")
+	}
+}
+
 func TestApplyProxy(t *testing.T) {
 	rawUrl := "https://github.com/SagerNet/sing-box/releases/download/v1.9.3/sing-box-1.9.3-linux-amd64.tar.gz"
 

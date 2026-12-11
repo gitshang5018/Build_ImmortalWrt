@@ -228,6 +228,29 @@ export function SettingsPage(): JSX.Element {
               </div>
               <Toggle checked={Boolean(form.adblock)} onChange={(v) => set('adblock', v)} label="广告拦截" />
             </div>
+            {form.adblock ? (
+              <div className="flex flex-col gap-4 border-t border-hairline pt-3">
+                <Field
+                  label="自定义规则来源"
+                  hint="每行一个 .srs 订阅地址（如 sing-geosite 的其他分类、anti-AD 规则集）；下载后与内置规则集一起拦截，单个来源失败不影响其他，7 天自动刷新一次。"
+                >
+                  <TextAreaInput
+                    rows={3}
+                    value={joinLines(form.adblock_sources)}
+                    onChange={(e) => set('adblock_sources', splitLines(e.target.value))}
+                    placeholder="https://example.com/my-ads.srs"
+                  />
+                </Field>
+                <Field label="自定义拦截域名" hint="每行一个域名（含子域名），DNS 层 + 路由层直接拦截；不用下载，保存即生效。">
+                  <TextAreaInput
+                    rows={3}
+                    value={joinLines(form.adblock_custom_domains)}
+                    onChange={(e) => set('adblock_custom_domains', splitLines(e.target.value))}
+                    placeholder="ads.example.com"
+                  />
+                </Field>
+              </div>
+            ) : null}
           </div>
         </div>
       </Card>
