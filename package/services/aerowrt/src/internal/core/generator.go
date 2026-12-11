@@ -426,13 +426,8 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 			"level":     "warn",
 			"timestamp": true,
 		},
-		"experimental": map[string]interface{}{
-			"clash_api": map[string]interface{}{
-				"external_controller": "127.0.0.1:9090",
-				"default_mode":        "rule",
-			},
-		},
-		"dns": g.buildDNS(settings, geositeCN != "", rej, settings.FakeIP),
+		"experimental": g.buildExperimental(settings),
+		"dns":          g.buildDNS(settings, geositeCN != "", rej, settings.FakeIP),
 		"inbounds": append([]map[string]interface{}{
 			{
 				"type":           "tun",
@@ -1290,6 +1285,28 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 	}
 }
 
+// CacheFilePath 为 sing-box cache_file 路径。放在 /etc (闪存) 而非 /tmp: 路由器重启后
+// 局域网 (如 NAS 上的 AdGuard Home) 仍可能缓存着假 IP, 映射必须跨重启保留, 否则报
+// missing fakeip record。bbolt 只在新分配假 IP 时写入, 写入量很小。
+var CacheFilePath = "/etc/aerowrt/cache.db"
+
+func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]interface{} {
+	exp := map[string]interface{}{
+		"clash_api": map[string]interface{}{
+			"external_controller": "127.0.0.1:9090",
+			"default_mode":        "rule",
+		},
+	}
+	if settings.FakeIP {
+		exp["cache_file"] = map[string]interface{}{
+			"enabled":      true,
+			"path":         CacheFilePath,
+			"store_fakeip": true,
+		}
+	}
+	return exp
+}
+
 // fakeIPDNSRule: 非 CN 域名的 A/AAAA 查询走 fakeip。
 // 必须限定查询类型: fakeip 只能回答 A/AAAA, PTR/NS/MX/TXT 等落到 fakeip 会直接报错
 // ("only IP queries are supported by fakeip") 且不给客户端任何回应, 反向解析、
@@ -1304,6 +1321,9 @@ func fakeIPDNSRule() map[string]interface{} {
 			{"query_type": []string{"A", "AAAA"}},
 		},
 		"server": dnsFakeIPTag,
+		// 短 TTL: 局域网里 AdGuard Home 等下游会按 TTL 缓存假 IP; sing-box 重启后映射
+		// 若丢失, 客户端拿旧假 IP 连接就报 missing fakeip record。TTL 压短让缓存很快过期。
+		"rewrite_ttl": 60,
 	}
 }
 
