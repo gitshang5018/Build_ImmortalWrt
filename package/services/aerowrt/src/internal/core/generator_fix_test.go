@@ -225,6 +225,48 @@ func TestCustomAdBlockSources(t *testing.T) {
 	}
 }
 
+func TestDNSHardening(t *testing.T) {
+	// 默认全关: 没有 Type 65 规则, 没有 DoH 域名
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if strings.Contains(string(raw), "query_type") || strings.Contains(string(raw), "dns.google") {
+		t.Fatalf("type65/doh blocking must be off by default: %s", raw)
+	}
+
+	// 禁用 Type 65: DNS 层拒绝查询 (query_type 65, sing-box 接受整数或类型名),
+	// 路由层没有等价物, 所以整份配置里只出现一次
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, BlockType65: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if n := strings.Count(string(raw), `"query_type":[65]`); n != 1 {
+		t.Fatalf("expected exactly one query_type 65 reject (dns only), got %d: %s", n, raw)
+	}
+	if !strings.Contains(string(raw), `"action":"reject"`) {
+		t.Fatalf("expected reject action for type 65: %s", raw)
+	}
+
+	// 拦截 DoH 端点: DNS 层 + 路由层 (SNI) 各一条, 与广告拦截相互独立 (不开广告拦截也生效)
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, BlockDoH: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if n := strings.Count(string(raw), `"dns.google"`); n != 2 {
+		t.Fatalf("expected doh domains in both dns and route rules, got %d: %s", n, raw)
+	}
+	for _, want := range []string{"one.one.one.one", "dns.quad9.net", "doh.opendns.com", "dns.nextdns.io"} {
+		if !strings.Contains(string(raw), `"`+want+`"`) {
+			t.Fatalf("expected built-in doh domain %s: %s", want, raw)
+		}
+	}
+
+	// MosDNS 模式下同样生效 (DNS 拒绝规则在 MosDNS 分支也会前置)
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeMosDNS, MosDNSPort: 5335, BlockType65: true, BlockDoH: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if n := strings.Count(string(raw), `"query_type":[65]`); n != 1 {
+		t.Fatalf("expected type 65 reject in mosdns mode, got %d: %s", n, raw)
+	}
+	if n := strings.Count(string(raw), `"dns.google"`); n != 2 {
+		t.Fatalf("expected doh domains in mosdns mode, got %d: %s", n, raw)
+	}
+}
+
 func TestAdgUpstreamPort(t *testing.T) {
 	// 默认关闭: 没有 dns-adg 入站
 	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)

@@ -75,6 +75,8 @@ export interface SystemSettings {
   adblock: boolean;
   adblock_sources: string[];
   adblock_custom_domains: string[];
+  block_type65: boolean;
+  block_doh: boolean;
   adg_port: number;
   local_service_ports: string;
   console_password_set?: boolean;

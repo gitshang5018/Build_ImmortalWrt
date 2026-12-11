@@ -251,6 +251,20 @@ export function SettingsPage(): JSX.Element {
                 </Field>
               </div>
             ) : null}
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">禁用 HTTPS 记录 (Type 65)</p>
+                <p className="text-body-sm text-secondary">DNS 层直接拒绝 HTTPS/SVCB 查询，客户端回退到 A/AAAA；同时阻断 ECH 配置发现</p>
+              </div>
+              <Toggle checked={Boolean(form.block_type65)} onChange={(v) => set('block_type65', v)} label="禁用 HTTPS 记录 (Type 65)" />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">拦截 DoH 端点</p>
+                <p className="text-body-sm text-secondary">内置知名公共 DoH 服务商域名，DNS 层 + 路由层 (SNI) 同时拦截，迫使客户端走路由器 DNS；自定义域名可用广告拦截的自定义域名补充</p>
+              </div>
+              <Toggle checked={Boolean(form.block_doh)} onChange={(v) => set('block_doh', v)} label="拦截 DoH 端点" />
+            </div>
           </div>
         </div>
       </Card>

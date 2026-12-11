@@ -88,6 +88,8 @@ type SystemSettings struct {
 	AdBlock             bool     `json:"adblock"`               // 广告拦截: geosite-category-ads-all 规则集, DNS 层 + 路由层拦截; 全部 DNS 模式生效
 	AdBlockSources      []string `json:"adblock_sources,omitempty"` // 广告拦截自定义规则来源: 每行一个 .srs 或 .txt 订阅地址 (.txt 为 MosDNS v5/纯域名列表), 下载后与内置规则集一起拦截
 	AdBlockCustomDomains []string `json:"adblock_custom_domains,omitempty"` // 广告拦截自定义域名: 每行一个域名 (含子域名), DNS 层 + 路由层直接拦截
+	BlockType65         bool     `json:"block_type65"`              // 禁用 HTTPS 记录 (Type 65/SVCB): DNS 层直接拒绝, 客户端回退到 A/AAAA; 同时阻断 ECH 配置发现
+	BlockDoH            bool     `json:"block_doh"`                 // 拦截 DoH 端点: 内置知名公共 DoH 服务商域名, DNS 层 + 路由层 (SNI) 同时拦截, 迫使客户端走路由器 DNS
 	AdgPort             int      `json:"adg_port"`              // 供其他设备上的 AdGuard Home 做上游的 DNS 端口: 0 为关闭, 建议 5353 (53 已被 dnsmasq 占用不可用); 监听 0.0.0.0, 局域网可达, WAN 默认被防火墙拦截
 	LocalServicePorts  string   `json:"local_service_ports"`   // 路由器本机服务端口 (逗号分隔, 如 8080,8443): 手动补充直连; 本机监听端口会自动枚举直连, 这里只需填服务尚未启动、当时未监听的端口
 	ConsolePasswordHash string   `json:"console_password_hash,omitempty"` // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)

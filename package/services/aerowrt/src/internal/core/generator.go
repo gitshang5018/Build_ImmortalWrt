@@ -204,13 +204,49 @@ func findRuleSet(name string) string {
 	return ""
 }
 
-// adsReject 为广告拦截的拒绝条件, 由 Generate 一次算好传给 buildRouteRules/buildDNS,
-// 避免两个 builder 各读一次磁盘。开关关闭时全为空。
-type adsReject struct {
-	ruleSets []string // .srs 规则集 tag (内置 geosite-ads + 自定义来源)
-	suffix   []string // domain_suffix: 设置里的自定义域名 + 文本来源的 domain:/裸域名
-	full     []string // domain: 文本来源的 full:
-	keyword  []string // domain_keyword: 文本来源的 keyword:
+// dnsRejects 为 DNS 层与路由层的拒绝条件, 由 Generate 一次算好传给 buildRouteRules/buildDNS,
+// 避免两个 builder 各读一次磁盘。开关关闭时对应字段为空。
+// 广告拦截 (ruleSets/suffix/full/keyword) 与 DNS 加固 (blockType65/dohDomains) 共用这组拒绝规则,
+// 位置相同: 自定义规则之后、分流规则之前; DNS 层插在规则最前面。
+type dnsRejects struct {
+	ruleSets    []string // .srs 规则集 tag (内置 geosite-ads + 自定义来源)
+	suffix      []string // domain_suffix: 设置里的自定义域名 + 文本来源的 domain:/裸域名
+	full        []string // domain: 文本来源的 full:
+	keyword     []string // domain_keyword: 文本来源的 keyword:
+	blockType65 bool     // 禁用 HTTPS 记录 (Type 65/SVCB): 仅 DNS 层 (路由层无法按查询类型匹配)
+	dohDomains  []string // 拦截 DoH 端点: 内置知名公共 DoH 服务商域名 (DNS 层 + 路由层 SNI)
+}
+
+// dohBlockDomains 为内置的知名公共 DoH 服务商域名 (拦截 DoH 端点时使用):
+// DNS 层拒绝解析 + 路由层按 SNI 拒绝连接, 迫使客户端走路由器 DNS。
+// 用 domain_suffix 匹配 (含子域名)。自定义 DoH 域名可用广告拦截的自定义域名补充
+// (同样 DNS 层 + 路由层拦截)。
+var dohBlockDomains = []string{
+	// Cloudflare
+	"dns.cloudflare.com", "cloudflare-dns.com", "one.one.one.one", "chrome.cloudflare-dns.com",
+	// Google
+	"dns.google", "dns.google.com",
+	// Quad9
+	"dns.quad9.net", "dns9.quad9.net", "dns10.quad9.net", "dns11.quad9.net",
+	// OpenDNS / Cisco
+	"doh.opendns.com", "doh.sandbox.opendns.com",
+	// AdGuard
+	"dns.adguard.com", "dns.adguard-dns.com", "dns-unfiltered.adguard-dns.com", "dns-family.adguard-dns.com",
+	// NextDNS / Control D
+	"dns.nextdns.io", "dns.controld.com",
+	// CleanBrowsing / Mullvad / LibreDNS
+	"doh.cleanbrowsing.org", "dns.mullvad.net", "doh.mullvad.net", "doh.libredns.gr",
+	// 其他常见公共 DoH
+	"doh.applied-privacy.net", "doh.blahdns.com", "doh.nic.cz", "doh.powerdns.org",
+	"dns.digitale-gesellschaft.ch", "doh.digitale-gesellschaft.ch",
+	"dns.ffmuc.net", "doh.ffmuc.net", "doh.fi", "doh.tiarap.org",
+	"common.dot.dns.yandex.net", "dns.alidns.com", "dot.360.cn",
+	"doh.onedns.net", "doh.pub", "dot.pub", "ordns.he.net",
+	"doh.ahadns.net", "basic.rethinkdns.com", "max.rethinkdns.com",
+	"dns.decloudus.com", "dns.njalla.net", "dns.switch.ch", "doh.switch.ch",
+	"doh.sunet.se", "public.dns.iij.jp",
+	"doh.canadianshield.cira.ca", "private.canadianshield.cira.ca", "protected.canadianshield.cira.ca",
+	"doh.keweon.center", "doh.dns.sb", "doh.securedns.eu", "doh.safedns.com",
 }
 
 // findCustomAdBlockText 在规则集目录里找 <tag>.txt (文本广告来源的规范化文件)。
@@ -290,27 +326,34 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 	// 绝不因规则集缺失让 sing-box 启动失败。内置规则集 + 自定义来源走同一条路:
 	// 每个自定义来源按 URL 派生 tag (updater.CustomAdBlockTag); .srs 来源有文件才注册规则集,
 	// .txt 来源有文件则解析出域名列表并入拒绝条件。
-	ads := adsReject{}
+	rej := dnsRejects{}
 	if settings.AdBlock {
 		if p := findRuleSet("geosite-category-ads-all"); p != "" {
 			ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": adsRuleSetTag, "format": "binary", "path": p})
-			ads.ruleSets = append(ads.ruleSets, adsRuleSetTag)
+			rej.ruleSets = append(rej.ruleSets, adsRuleSetTag)
 		}
-		ads.suffix = cleanRuleList(settings.AdBlockCustomDomains)
+		rej.suffix = cleanRuleList(settings.AdBlockCustomDomains)
 		for _, raw := range settings.AdBlockSources {
 			tag := updater.CustomAdBlockTag(raw)
 			if updater.IsAdBlockTextSource(raw) {
 				if p := findCustomAdBlockText(tag); p != "" {
 					f, s, k := loadAdBlockTextFile(p)
-					ads.full = appendUnique(ads.full, f)
-					ads.suffix = appendUnique(ads.suffix, s)
-					ads.keyword = appendUnique(ads.keyword, k)
+					rej.full = appendUnique(rej.full, f)
+					rej.suffix = appendUnique(rej.suffix, s)
+					rej.keyword = appendUnique(rej.keyword, k)
 				}
 			} else if p := findRuleSet(tag); p != "" {
 				ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": tag, "format": "binary", "path": p})
-				ads.ruleSets = append(ads.ruleSets, tag)
+				rej.ruleSets = append(rej.ruleSets, tag)
 			}
 		}
+	}
+	// DNS 加固开关与广告拦截相互独立: 不开广告拦截也能单独启用。
+	if settings.BlockType65 {
+		rej.blockType65 = true
+	}
+	if settings.BlockDoH {
+		rej.dohDomains = dohBlockDomains
 	}
 
 	route := map[string]interface{}{
@@ -319,7 +362,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		// 否则节点连接和 dns-direct 查询会被路由回 tun0 形成自环, 表现为"开了就断网"
 		"auto_detect_interface": true,
 		"final":                 finalOutbound(settings),
-		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", ads, settings.FakeIP),
+		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", rej, settings.FakeIP),
 	}
 	if len(ruleSets) > 0 {
 		route["rule_set"] = ruleSets
@@ -337,7 +380,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"default_mode":        "rule",
 			},
 		},
-		"dns": g.buildDNS(settings, geositeCN != "", ads, settings.FakeIP),
+		"dns": g.buildDNS(settings, geositeCN != "", rej, settings.FakeIP),
 		"inbounds": append([]map[string]interface{}{
 			{
 				"type":           "tun",
@@ -731,7 +774,7 @@ const tunAddr = "172.19.0.1/30"
 // tunAddr6 为 TUN 网卡 IPv6 地址 (ULA), 作用同 tunAddr
 const tunAddr6 = "fdfe:dcba:9876::1/126"
 
-func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool, ads adsReject, fakeIP bool) []map[string]interface{} {
+func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool, rej dnsRejects, fakeIP bool) []map[string]interface{} {
 	// 只按"源端口"放行路由器自身服务的回包 (LuCI/SSH/控制台被外网访问时)。
 	// 注意不能按目的端口放行 80/443: 那样所有网页流量都会直连, 代理形同虚设。
 	srcPorts := []int{22, 80, 443}
@@ -798,20 +841,27 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		rules = append(rules, map[string]interface{}{"ip_cidr": proxyIPs, "outbound": "proxy"})
 	}
 
-	if len(ads.ruleSets) > 0 {
+	if len(rej.ruleSets) > 0 {
 		// 广告拦截 (内置 + 自定义来源规则集): 放在自定义规则之后 (用户显式规则优先)、分流规则之前;
 		// no_drop: 避免触发 50 次/30 秒后自动改静默丢弃, 广告拦截要稳定拒绝而不是时有时无。
-		rules = append(rules, map[string]interface{}{"rule_set": ads.ruleSets, "action": "reject", "no_drop": true})
+		rules = append(rules, map[string]interface{}{"rule_set": rej.ruleSets, "action": "reject", "no_drop": true})
 	}
 	// 广告拦截自定义域名与文本来源域名: 与规则集同位置拦截。
-	if len(ads.suffix) > 0 {
-		rules = append(rules, map[string]interface{}{"domain_suffix": ads.suffix, "action": "reject", "no_drop": true})
+	if len(rej.suffix) > 0 {
+		rules = append(rules, map[string]interface{}{"domain_suffix": rej.suffix, "action": "reject", "no_drop": true})
 	}
-	if len(ads.full) > 0 {
-		rules = append(rules, map[string]interface{}{"domain": ads.full, "action": "reject", "no_drop": true})
+	if len(rej.full) > 0 {
+		rules = append(rules, map[string]interface{}{"domain": rej.full, "action": "reject", "no_drop": true})
 	}
-	if len(ads.keyword) > 0 {
-		rules = append(rules, map[string]interface{}{"domain_keyword": ads.keyword, "action": "reject", "no_drop": true})
+	if len(rej.keyword) > 0 {
+		rules = append(rules, map[string]interface{}{"domain_keyword": rej.keyword, "action": "reject", "no_drop": true})
+	}
+	if len(rej.dohDomains) > 0 {
+		// 拦截 DoH 端点 (路由层, 按 SNI): 客户端绕过 DNS 直连 DoH 服务商 IP 时,
+		// 仍可凭 TLS SNI 识别并拒绝; 与 DNS 层拦截互为补充。ECH 加密了 SNI 时此层失效,
+		// 但 DNS 层拦截 (DoH 域名无法解析) 与 Type 65 禁用 (ECH 配置无法发现) 仍能兜底。
+		// Type 65 没有路由层等价物 (路由规则无法按查询类型匹配), 只在 DNS 层处理。
+		rules = append(rules, map[string]interface{}{"domain_suffix": rej.dohDomains, "action": "reject", "no_drop": true})
 	}
 	if fakeIP && dnsMode != model.DNSModeMosDNS && settings.RoutingMode != "direct" {
 		// Fake-IP: 命中假 IP 段的连接走代理。放在广告拦截之后 (sniff 出的广告域名先被拦截),
@@ -915,28 +965,39 @@ func parseDNSServer(raw, tag string) map[string]interface{} {
 //
 // 所有模式都保留 dns-direct, 作为节点域名的解析器 (route.default_domain_resolver)。
 // 广告拦截 (ads) 在所有模式的 DNS 层先生效: 命中规则集/域名的查询直接 REFUSED, 不再发给上游。
-func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, ads adsReject, fakeIP bool) map[string]interface{} {
+func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej dnsRejects, fakeIP bool) map[string]interface{} {
 	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5"}
 	mode := EffectiveDNSMode(settings)
 	// Fake-IP 与 MosDNS 互斥: MosDNS 的 remote_then_check 依赖真实 IP, 假 IP 会让它误判;
 	// 全局直连模式下开 Fake-IP 也没有意义 (最终全部直连)。
 	useFakeIP := fakeIP && mode != model.DNSModeMosDNS && settings.RoutingMode != "direct"
 
-	// 在 DNS 规则最前面插入广告拦截 (sing-box 1.14: {"action": "reject"} 默认回 REFUSED,
-	// no_drop 避免触发限流后改静默丢弃)。内置 + 自定义来源规则集、后缀域名、精确域名、关键字各一条。
-	prependAdsReject := func(cfg map[string]interface{}) map[string]interface{} {
+	// 在 DNS 规则最前面插入拒绝规则 (sing-box 1.14: {"action": "reject"} 默认回 REFUSED,
+	// no_drop 避免触发限流后改静默丢弃)。广告拦截 (规则集、后缀域名、精确域名、关键字各一条)
+	// 与 DNS 加固 (Type 65、DoH 端点) 共用这组前置拒绝规则, 所有 DNS 模式都生效。
+	prependRejects := func(cfg map[string]interface{}) map[string]interface{} {
 		var prepend []map[string]interface{}
-		if len(ads.ruleSets) > 0 {
-			prepend = append(prepend, map[string]interface{}{"rule_set": ads.ruleSets, "action": "reject", "no_drop": true})
+		if len(rej.ruleSets) > 0 {
+			prepend = append(prepend, map[string]interface{}{"rule_set": rej.ruleSets, "action": "reject", "no_drop": true})
 		}
-		if len(ads.suffix) > 0 {
-			prepend = append(prepend, map[string]interface{}{"domain_suffix": ads.suffix, "action": "reject", "no_drop": true})
+		if len(rej.suffix) > 0 {
+			prepend = append(prepend, map[string]interface{}{"domain_suffix": rej.suffix, "action": "reject", "no_drop": true})
 		}
-		if len(ads.full) > 0 {
-			prepend = append(prepend, map[string]interface{}{"domain": ads.full, "action": "reject", "no_drop": true})
+		if len(rej.full) > 0 {
+			prepend = append(prepend, map[string]interface{}{"domain": rej.full, "action": "reject", "no_drop": true})
 		}
-		if len(ads.keyword) > 0 {
-			prepend = append(prepend, map[string]interface{}{"domain_keyword": ads.keyword, "action": "reject", "no_drop": true})
+		if len(rej.keyword) > 0 {
+			prepend = append(prepend, map[string]interface{}{"domain_keyword": rej.keyword, "action": "reject", "no_drop": true})
+		}
+		if rej.blockType65 {
+			// 禁用 HTTPS/SVCB 记录 (Type 65, sing-box query_type 接受整数或类型名):
+			// 查询直接 REFUSED, 客户端回退到 A/AAAA; 同时阻断 ECH 配置发现
+			// (ECH 配置正是通过 HTTPS 记录下发的)。
+			prepend = append(prepend, map[string]interface{}{"query_type": []int{65}, "action": "reject", "no_drop": true})
+		}
+		if len(rej.dohDomains) > 0 {
+			// 拦截 DoH 端点 (DNS 层): DoH 服务商域名无法解析, 客户端建不起 DoH 连接。
+			prepend = append(prepend, map[string]interface{}{"domain_suffix": rej.dohDomains, "action": "reject", "no_drop": true})
 		}
 		if len(prepend) == 0 {
 			return cfg
@@ -959,7 +1020,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, ads
 		if port <= 0 {
 			port = 5335
 		}
-		return prependAdsReject(map[string]interface{}{
+		return prependRejects(map[string]interface{}{
 			"servers": []map[string]interface{}{
 				// auto_detect_interface 会把出站绑到 WAN 网卡, 绑定后 127.0.0.1 不可达, 必须显式绑 lo
 				{"type": "udp", "tag": dnsMosTag, "server": "127.0.0.1", "server_port": port, "bind_interface": "lo"},
@@ -1002,11 +1063,11 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, ads
 				{"rule_set": []string{"geosite-cn"}, "server": first},
 			}
 		}
-		return applyOptimisticCache(prependAdsReject(dnsCfg))
+		return applyOptimisticCache(prependRejects(dnsCfg))
 
 	default: // smart
 		if settings.RoutingMode == "direct" {
-			return prependAdsReject(map[string]interface{}{
+			return prependRejects(map[string]interface{}{
 				"servers":  []map[string]interface{}{direct},
 				"final":    dnsDirectTag,
 				"strategy": "prefer_ipv4",
@@ -1033,7 +1094,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, ads
 				{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag},
 			}
 		}
-		return applyOptimisticCache(prependAdsReject(dnsCfg))
+		return applyOptimisticCache(prependRejects(dnsCfg))
 	}
 }
 
