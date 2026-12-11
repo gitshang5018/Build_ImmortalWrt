@@ -606,12 +606,36 @@ func TestDirectBindsDefaultInterface(t *testing.T) {
 }
 
 func TestDnsmasqHijack(t *testing.T) {
-	// 默认关闭: 没有 dns-dnsmasq 入站, dnsmasq 不转发
-	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	// MosDNS 在跑且开关关闭: 没有 dns-dnsmasq 入站, dnsmasq 不转发
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeMosDNS, MosDNSPort: 5335}, twoNodes, nil)
 	raw, _ := json.Marshal(m)
 	if strings.Contains(string(raw), "dns-dnsmasq") {
-		t.Fatalf("dnsmasq hijack must be off by default: %s", raw)
+		t.Fatalf("dnsmasq hijack must be off by default in MosDNS mode: %s", raw)
 	}
+
+	// Smart/自定义模式, 以及选了 MosDNS 但它没在跑: 开关关着也强制转发,
+	// 否则 dnsmasq 上游仍指着已关闭的 MosDNS 时全网断解析 ("不开 MosDNS 就上不了网")。
+	orig := MosDNSAvailable
+	defer func() { MosDNSAvailable = orig }()
+	for _, c := range []struct {
+		mode model.DNSMode
+		up   bool
+	}{{model.DNSModeSmart, true}, {model.DNSModeCustom, true}, {model.DNSModeMosDNS, false}} {
+		MosDNSAvailable = func(int) bool { return c.up }
+		s := model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: c.mode, MosDNSPort: 5335}
+		if !DNSForwardEnabled(s) {
+			t.Fatalf("mode %s (mosdns up=%v): forwarding must be forced", c.mode, c.up)
+		}
+		raw, _ := json.Marshal(gen(t, s, twoNodes, nil))
+		if !strings.Contains(string(raw), `"action":"hijack-dns","inbound":["dns-dnsmasq"]`) {
+			t.Fatalf("mode %s: expected forced dnsmasq forward: %s", c.mode, raw)
+		}
+		// 本机经 TUN 的 DNS (源为 TUN 地址) 不再劫持, 防自环
+		if !strings.Contains(string(raw), `"invert":true,"source_ip_cidr":["172.19.0.1/30","fdfe:dcba:9876::1/126"]`) {
+			t.Fatalf("mode %s: tun-source DNS must be excluded from hijack: %s", c.mode, raw)
+		}
+	}
+	MosDNSAvailable = orig
 
 	// 打开开关: 所有 DNS 模式下都有 dns-dnsmasq 入站 (127.0.0.1:5354) + 专属 hijack-dns 规则,
 	// dnsmasq 把本地查询发到这里, 由 sing-box DNS 按当前 DNS 模式解析 (DNS 劫持)。

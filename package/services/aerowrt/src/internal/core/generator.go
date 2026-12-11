@@ -26,7 +26,7 @@ const (
 	dnsDirectTag  = "dns-direct" // 直连国内 DNS, 同时作为节点域名解析器, 避免"解析节点要先走节点"的死循环
 	dnsRemoteTag  = "dns-remote" // 经代理的海外 DoH
 	dnsMosTag     = "dns-upstream"
-	dnsFakeIPTag  = "dns-fakeip" // Fake-IP 服务器
+	dnsFakeIPTag  = "dns-fakeip"  // Fake-IP 服务器
 	adsRuleSetTag = "geosite-ads" // 广告拦截规则集 (geosite-category-ads-all.srs)
 )
 
@@ -862,7 +862,7 @@ func dotInbound(settings model.SystemSettings) []map[string]interface{} {
 // MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存。
 // 未开启时返回空, 不改变现有入站列表。
 func dnsmasqInbound(settings model.SystemSettings) []map[string]interface{} {
-	if !settings.DNSHijack {
+	if !DNSForwardEnabled(settings) {
 		return nil
 	}
 	return []map[string]interface{}{
@@ -873,6 +873,18 @@ func dnsmasqInbound(settings model.SystemSettings) []map[string]interface{} {
 			"listen_port": dnsmasq.ForwardPort,
 		},
 	}
+}
+
+// DNSForwardEnabled 返回是否让 dnsmasq 把本地查询转发到 AeroWrt (127.0.0.1:5354)。
+// 用户打开 DNS 转发开关时当然要转; 此外, 只要实际 DNS 模式不是 MosDNS (选了 Smart/自定义,
+// 或选了 MosDNS 但它没在跑) 就强制转发:
+// LAN 设备的 DNS 都发给路由器上的 dnsmasq, 而 dnsmasq 的上游常常还指着 MosDNS
+// (127.0.0.1#5335, 由 luci-app-mosdns 的 DNS 重定向或手动设置写入)。MosDNS 一关,
+// dnsmasq 就无处转发, 全网解析失败 (REFUSED/超时), 表现为"不开 MosDNS 就上不了网"——
+// sing-box 的 Smart DNS 根本收不到这些查询。强制转发后 dnsmasq 直接问 sing-box,
+// 不再依赖 dnsmasq 原来的上游, 也不依赖本机 DNS 包经 TUN 被劫持。
+func DNSForwardEnabled(settings model.SystemSettings) bool {
+	return settings.DNSHijack || EffectiveDNSMode(settings) != model.DNSModeMosDNS
 }
 
 // optionalInbounds 合并所有可选的 direct DNS 入站 (ADG 上游 / DoT 入口 / dnsmasq 转发)。
@@ -918,21 +930,21 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	srcPorts = append(srcPorts, parseLocalPorts(settings.LocalServicePorts)...)
 	srcPorts = dedupeInts(srcPorts)
 
-	hijack := map[string]interface{}{"protocol": "dns", "action": "hijack-dns"}
-	if dnsMode == model.DNSModeMosDNS {
-		// MosDNS 联动: sing-box 的 DNS 全交给 MosDNS, 而 MosDNS 自己的上游查询 (本机发出, 源地址为 TUN 地址)
-		// 不能再被劫持回 sing-box, 否则 sing-box -> MosDNS -> sing-box 无限循环。
-		// 这些查询按普通流量走路由: 国内上游 (geoip-cn) 直连, 海外上游 (8.8.8.8 等) 经代理, 天然防污染。
-		hijack = map[string]interface{}{
-			"type": "logical",
-			"mode": "and",
-			"rules": []map[string]interface{}{
-				{"protocol": "dns"},
-				{"source_ip_cidr": []string{tunAddr, tunAddr6}, "invert": true},
-			},
-			"action": "hijack-dns",
-		}
+	// 本机发出、经 TUN 的 DNS 包 (源地址为 TUN 地址) 不劫持, 所有模式一致:
+	//   - MosDNS 模式: MosDNS 自己的上游查询若被劫持回 sing-box, 会 sing-box -> MosDNS -> sing-box 无限循环;
+	//   - Smart/自定义模式: dnsmasq 已强制转发到 sing-box (DNSForwardEnabled), 本机 DNS 不需要再靠 TUN 劫持;
+	//     sing-box 自己的 dns-direct 查询万一漏进 TUN, 劫持回来就是自环 (全网解析超时)。
+	// 这些查询按普通流量走路由: 国内上游 (geoip-cn) 直连, 海外上游经代理。LAN 设备直接发往外部 DNS 的查询照常劫持。
+	hijack := map[string]interface{}{
+		"type": "logical",
+		"mode": "and",
+		"rules": []map[string]interface{}{
+			{"protocol": "dns"},
+			{"source_ip_cidr": []string{tunAddr, tunAddr6}, "invert": true},
+		},
+		"action": "hijack-dns",
 	}
+	_ = dnsMode
 	rules := []map[string]interface{}{
 		{"action": "sniff"},
 	}
@@ -945,7 +957,7 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		rules = append(rules, map[string]interface{}{"inbound": []string{dotInboundTag}, "action": "hijack-dns"})
 	}
 	// dnsmasq 转发入口的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
-	if settings.DNSHijack {
+	if DNSForwardEnabled(settings) {
 		rules = append(rules, map[string]interface{}{"inbound": []string{dnsmasq.ForwardTag}, "action": "hijack-dns"})
 	}
 	rules = append(rules,
@@ -1110,6 +1122,11 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 	// 路由规则 geoip-cn -> direct (223.5.5.5 属 CN IP) + TUN
 	// route_exclude_address 含 223.5.5.5/32 (v79), 不再依赖 detour。
 	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5"}
+	// dns-direct 没有 detour, 用的是 sing-box 默认拨号器而不是 direct 出站, direct 出站上的
+	// bind_interface 管不到它; 这里同样绑物理 WAN 口, 保证 Bootstrap/国内解析永远不进 TUN。
+	if iface := defaultInterface(); iface != "" {
+		direct["bind_interface"] = iface
+	}
 	mode := EffectiveDNSMode(settings)
 	// Fake-IP 与 MosDNS 互斥: MosDNS 的 remote_then_check 依赖真实 IP, 假 IP 会让它误判;
 	// 全局直连模式下开 Fake-IP 也没有意义 (最终全部直连)。

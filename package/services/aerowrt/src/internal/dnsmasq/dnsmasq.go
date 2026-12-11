@@ -45,7 +45,10 @@ func confContent() string {
 	return "# AeroWrt DNS hijack: force all local DNS queries through AeroWrt (sing-box DNS).\n" +
 		"# Managed by AeroWrt; do not edit. Removed automatically when AeroWrt stops.\n" +
 		fmt.Sprintf("server=127.0.0.1#%d\n", ForwardPort) +
-		"no-resolv\n"
+		"no-resolv\n" +
+		// dnsmasq 原有的 server= (如指向已关闭的 MosDNS 127.0.0.1#5335) 仍会保留在列表里;
+		// all-servers 让每个查询同时发给所有上游、取最先回来的, 死掉的旧上游不会拖住解析。
+		"all-servers\n"
 }
 
 // EnsureForward 写入 dnsmasq 转发配置; 内容已正确时不做任何事 (不重启 dnsmasq)。

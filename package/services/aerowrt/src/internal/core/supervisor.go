@@ -114,8 +114,11 @@ func (s *Supervisor) ApplyConfig(settings model.SystemSettings, nodes []model.No
 // ApplyConfigWithGroups：在生成配置时考虑用户自定义出站分组（groups 为 nil 时退化为旧行为）
 func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) error {
 	s.mu.Lock()
-	s.dnsHijack = settings.DNSHijack
+	s.dnsHijack = DNSForwardEnabled(settings)
 	s.mu.Unlock()
+	if s.dnsHijack && !settings.DNSHijack {
+		s.AddLog("INFO", "DNS mode is not MosDNS: forwarding dnsmasq to AeroWrt (127.0.0.1:5354) automatically")
+	}
 	configJSON, err := s.generator.GenerateSingboxConfig(settings, nodes, groups)
 	if err != nil {
 		s.AddLog("ERROR", fmt.Sprintf("Failed to generate Sing-box config: %v", err))

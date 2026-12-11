@@ -332,7 +332,7 @@ export function SettingsPage(): JSX.Element {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-body-md text-ink">DNS 转发（DNS 劫持）</p>
-                <p className="text-body-sm text-secondary">dnsmasq 把本地查询转发到 AeroWrt，强制所有本地 DNS 走 AeroWrt；所有 DNS 模式均可用，MosDNS 模式下与 MosDNS 共存。关闭后 dnsmasq 恢复正常上游</p>
+                <p className="text-body-sm text-secondary">dnsmasq 把本地查询转发到 AeroWrt，强制所有本地 DNS 走 AeroWrt；MosDNS 模式下可选，与 MosDNS 共存；Smart/自定义模式（或 MosDNS 未运行）时自动强制开启，防止 dnsmasq 仍指向已关闭的 MosDNS 导致断网</p>
               </div>
               <Toggle checked={Boolean(form.dns_hijack)} onChange={(v) => set('dns_hijack', v)} label="DNS 转发（DNS 劫持）" />
             </div>
