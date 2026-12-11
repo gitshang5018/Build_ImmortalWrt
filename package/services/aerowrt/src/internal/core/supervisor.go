@@ -49,6 +49,9 @@ type Supervisor struct {
 	cnBypassWarned bool
 	// NSS 硬件加速只检查/开启一次, 避免每次重应用都 reload 防火墙
 	hwOffloadChecked bool
+	// 入站模式 (settings.InboundMode, ApplyConfigWithGroups 写入): tun / tproxy
+	inboundMode string
+	tproxyWarned bool
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -124,6 +127,7 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 	s.dnsHijack = DNSForwardEnabled(settings)
 	s.cnBypass = settings.KernelCNBypassEnabled() &&
 		(settings.RoutingMode == "bypass_cn" || settings.RoutingMode == "")
+	s.inboundMode = settings.InboundMode
 	s.mu.Unlock()
 	if s.dnsHijack && !settings.DNSHijack {
 		s.AddLog("INFO", "DNS mode is not MosDNS: forwarding dnsmasq to AeroWrt (127.0.0.1:5354) automatically")
@@ -509,6 +513,9 @@ func (s *Supervisor) applySourceRoutingRules() {
 	// 内核级 CN 绕过: 中国 IP 流量打标记走 main 表, 不进 TUN (可被 NSS 硬件加速)
 	s.ensureCNBypass()
 
+	// TProxy 入站劫持 (仅 tproxy 模式; tun 模式时清除残留)
+	s.ensureTProxy()
+
 	// 1. 设置系统所有接口为宽松反向路径校验 (Loose rp_filter = 2)
 	// 彻底防止 Linux 内核在 Sing-box TUN 建立 table 2022 默认路由后，
 	// 因 Strict rp_filter=1 将来自物理 WAN 口（如外网反代 VPS）的合法入站请求当成火星包 (martian) 静默丢弃
@@ -602,6 +609,9 @@ func (s *Supervisor) cleanSourceRoutingRules() {
 	}
 
 	s.cleanDnatBypass()
+	// TProxy 劫持随核心停止而清除, 否则流量被转交到已死的监听端口导致断网;
+	// 重新启动后 applySourceRoutingRules 会按模式补回
+	s.cleanTProxy()
 
 	wanIfaces := []string{"pppoe-wan", "wan", "wan6"}
 	if ifaces, err := net.Interfaces(); err == nil {

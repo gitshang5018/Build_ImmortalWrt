@@ -429,40 +429,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		"experimental": g.buildExperimental(settings),
 		"dns":          g.buildDNS(settings, geositeCN != "", rej, settings.FakeIP),
 		"inbounds": append([]map[string]interface{}{
-			{
-				"type":           "tun",
-				"tag":            "tun-in",
-				"interface_name": "tun0",
-				// 必须同时配 IPv6 地址, 否则 auto_route 只接管 IPv4, IPv6 流量绕过代理直连
-				"address":      []string{tunAddr, tunAddr6},
-				"mtu":          9000,
-				"auto_route":   true,
-				"strict_route": false,
-				// mixed 栈: TCP 走 system 栈, UDP 走 gvisor; 路由器上 CPU 与内存占用最低
-				"stack": "mixed",
-				"route_exclude_address": []string{
-					"192.168.0.0/16",
-					"10.0.0.0/8",
-					"172.16.0.0/12",
-					"127.0.0.0/8",
-					"100.64.0.0/10",
-					"169.254.0.0/16",
-					"224.0.0.0/4",
-					"::1/128",
-					"fc00::/7",
-					"fe80::/10",
-					"ff00::/8",
-					// Bootstrap DNS 直连上游必须绕过 TUN: auto_detect_interface 在个别
-					// 路由器上取不到正确 WAN 口时, dns-direct 到 223.5.5.5 的查询会被
-					// 路由回 tun0 自环, 表现为 Smart 模式下 DNS 全 REFUSED (直连
-					// nslookup 223.5.5.5 能通, 经 sing-box 就 REFUSED)。把上游 IP
-					// 排除在 TUN 之外, 查询强制走物理口直出, 不依赖接口探测。
-					"223.5.5.5/32",
-					"223.6.6.6/32",
-					"1.1.1.1/32",
-					"8.8.8.8/32",
-				},
-			},
+			primaryInbound(settings),
 			{
 				// 给 MosDNS 用的 socks5 入口: MosDNS 国外上游 (DoH/DoT/TCP) 经此走代理, 强制走 proxy 不受分流影响
 				"type":        "socks",
@@ -486,6 +453,53 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		return "", err
 	}
 	return string(data), nil
+}
+
+// primaryInbound 主入站: TUN (默认) 或 TProxy (nft 劫持, 内核协议栈, CPU 更低)。
+// TProxy 的 nft 劫持规则由 Supervisor 维护 (tproxy.go), 这里只生成监听入站。
+func primaryInbound(settings model.SystemSettings) map[string]interface{} {
+	if settings.InboundMode == "tproxy" {
+		return map[string]interface{}{
+			"type":        "tproxy",
+			"tag":         "tproxy-in",
+			"listen":      "::",
+			"listen_port": TProxyPort,
+		}
+	}
+	return 		{
+			"type":           "tun",
+			"tag":            "tun-in",
+			"interface_name": "tun0",
+			// 必须同时配 IPv6 地址, 否则 auto_route 只接管 IPv4, IPv6 流量绕过代理直连
+			"address":      []string{tunAddr, tunAddr6},
+			"mtu":          9000,
+			"auto_route":   true,
+			"strict_route": false,
+			// mixed 栈: TCP 走 system 栈, UDP 走 gvisor; 路由器上 CPU 与内存占用最低
+			"stack": "mixed",
+			"route_exclude_address": []string{
+				"192.168.0.0/16",
+				"10.0.0.0/8",
+				"172.16.0.0/12",
+				"127.0.0.0/8",
+				"100.64.0.0/10",
+				"169.254.0.0/16",
+				"224.0.0.0/4",
+				"::1/128",
+				"fc00::/7",
+				"fe80::/10",
+				"ff00::/8",
+				// Bootstrap DNS 直连上游必须绕过 TUN: auto_detect_interface 在个别
+				// 路由器上取不到正确 WAN 口时, dns-direct 到 223.5.5.5 的查询会被
+				// 路由回 tun0 自环, 表现为 Smart 模式下 DNS 全 REFUSED (直连
+				// nslookup 223.5.5.5 能通, 经 sing-box 就 REFUSED)。把上游 IP
+				// 排除在 TUN 之外, 查询强制走物理口直出, 不依赖接口探测。
+				"223.5.5.5/32",
+				"223.6.6.6/32",
+				"1.1.1.1/32",
+				"8.8.8.8/32",
+			},
+		}
 }
 
 func tlsBlock(n model.Node, sni string) map[string]interface{} {

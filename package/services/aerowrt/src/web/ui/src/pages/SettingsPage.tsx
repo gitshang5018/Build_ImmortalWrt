@@ -154,6 +154,12 @@ export function SettingsPage(): JSX.Element {
                 ))}
               </SelectInput>
             </Field>
+            <Field label="入站模式" hint="TProxy 由 nft 劫持转发流量、走内核协议栈，CPU 占用更低（UDP 改善明显）；与内核级 CN 绕过互补。切换后保存即生效，异常时切回 TUN">
+              <SelectInput value={form.inbound_mode || 'tun'} onChange={(e) => set('inbound_mode', e.target.value)}>
+                <option value="tun">TUN（默认）</option>
+                <option value="tproxy">TProxy（低 CPU）</option>
+              </SelectInput>
+            </Field>
             <Field label="出站策略">
               <SelectInput value={form.strategy_mode} onChange={(e) => set('strategy_mode', e.target.value as StrategyMode)}>
                 {STRATEGY_MODE_OPTIONS.map((o) => (

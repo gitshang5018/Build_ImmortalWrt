@@ -73,6 +73,7 @@ func main() {
 			// 防火墙 reload 会清空运行时 nft 规则, 这里定期补回 (include 文件是第二层保障)
 			supervisor.EnsureDnatBypass()
 			supervisor.EnsureCNBypass()
+			supervisor.EnsureTProxy()
 			changed, err := apiServer.Updater().EnsureRuleSets(ruleDir, "")
 			if apiServer.GetSettings().AdBlock {
 				adsChanged, adsErr := apiServer.Updater().EnsureAdBlockRuleSet(ruleDir, "")
