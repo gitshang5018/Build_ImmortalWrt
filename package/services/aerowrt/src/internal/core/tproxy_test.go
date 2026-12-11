@@ -33,3 +33,29 @@ func TestTProxyChainText(t *testing.T) {
 		}
 	}
 }
+
+func TestDirectDomainRealDNS(t *testing.T) {
+	// 自定义直连域名必须真实解析 (dns-direct), 不能进 Fake-IP:
+	// 假 IP + direct 出站 = 连不上
+	m := gen(t, model.SystemSettings{
+		RoutingMode:   "bypass_cn",
+		DNSMode:       model.DNSModeSmart,
+		FakeIP:        true,
+		DirectDomains: []string{"a.com"},
+	}, twoNodes, nil)
+	dns := m["dns"].(map[string]interface{})
+	rules, _ := dns["rules"].([]interface{})
+	found := false
+	for _, r := range rules {
+		rm := r.(map[string]interface{})
+		if suffix, ok := rm["domain_suffix"].([]interface{}); ok && len(suffix) == 1 && suffix[0] == "a.com" {
+			if rm["server"] != dnsDirectTag {
+				t.Fatalf("direct domain must resolve via dns-direct, got %v", rm)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("direct domain DNS rule missing: %v", rules)
+	}
+}

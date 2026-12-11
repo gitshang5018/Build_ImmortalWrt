@@ -1253,11 +1253,14 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 		}
 		if useFakeIP && hasGeosite {
 			// Fake-IP 下国内域名仍走真实解析, 用用户自定义的第一个上游; 非 CN 域名走 fakeip
-			dnsCfg["rules"] = []map[string]interface{}{
+			// 自定义直连域名排在 fakeip 之前真实解析 (见 directDomainDNSRule)
+			dnsCfg["rules"] = append(directDomainDNSRule(settings, first), []map[string]interface{}{
 				{"rule_set": []string{"geosite-cn"}, "server": first},
 				reservedDomainRule(),
 				fakeIPDNSRule(),
-			}
+			}...)
+		} else if rules := directDomainDNSRule(settings, first); rules != nil {
+			dnsCfg["rules"] = rules
 		}
 		return applyOptimisticCache(prependRejects(dnsCfg))
 
@@ -1287,13 +1290,15 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			"final":    final,
 			"strategy": "prefer_ipv4",
 		}
+		// 自定义直连域名真实解析 (dns-direct), 排在 geosite-cn 与 fakeip 之前
+		rules := directDomainDNSRule(settings, dnsDirectTag)
 		if hasGeosite {
-			rules := []map[string]interface{}{
-				{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag},
-			}
+			rules = append(rules, map[string]interface{}{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag})
 			if useFakeIP {
 				rules = append(rules, reservedDomainRule(), fakeIPDNSRule())
 			}
+		}
+		if len(rules) > 0 {
 			dnsCfg["rules"] = rules
 		}
 		return applyOptimisticCache(prependRejects(dnsCfg))
@@ -1320,6 +1325,18 @@ func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]
 		}
 	}
 	return exp
+}
+
+
+// directDomainDNSRule: 自定义直连域名必须真实解析, 不能进 Fake-IP。
+// 否则客户端拿到 198.18 假 IP, 路由层 domain_suffix 虽命中 direct,
+// direct 出站却去拨假 IP, 表现为"加了直连域名反而连不上"。
+func directDomainDNSRule(settings model.SystemSettings, serverTag string) []map[string]interface{} {
+	domains := cleanRuleList(settings.DirectDomains)
+	if len(domains) == 0 {
+		return nil
+	}
+	return []map[string]interface{}{{"domain_suffix": domains, "server": serverTag}}
 }
 
 // reservedDomainRule: RFC 6761/6762/8375 保留域名直接回 NXDOMAIN, 不进 fakeip。
