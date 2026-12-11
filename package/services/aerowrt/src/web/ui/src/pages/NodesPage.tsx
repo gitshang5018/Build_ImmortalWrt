@@ -118,14 +118,14 @@ export function NodesPage(): JSX.Element {
         <span className="text-body-sm text-secondary">
           共 {nodes.length} 个节点{selected.size > 0 ? ` · 已选 ${selected.size} 个` : ''}
         </span>
-        <div className="ml-auto flex items-center gap-2">
-          <div className="relative">
+        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+          <div className="relative w-full sm:w-auto">
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tertiary" />
             <TextInput
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索节点名称 / 服务器 / 协议"
-              className="w-64 pl-9"
+              className="w-full pl-9 sm:w-64"
               aria-label="搜索节点"
             />
           </div>
@@ -197,7 +197,7 @@ export function NodesPage(): JSX.Element {
                         />
                       </td>
                       <td className="max-w-[240px] truncate px-2 py-3 font-medium text-ink" title={n.tag}>
-                        {n.sub_id ? '📡 ' : ''}
+                        {n.sub_id ? <Icon name="link" className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-secondary" /> : null}
                         {n.tag}
                       </td>
                       <td className="px-2 py-3 text-secondary">{PROTOCOL_LABELS[n.protocol] ?? n.protocol}</td>

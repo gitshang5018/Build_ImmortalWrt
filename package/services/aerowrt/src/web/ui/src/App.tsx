@@ -16,10 +16,17 @@ function Shell(): JSX.Element {
   const { pingAllNodes } = useApp();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [pinging, setPinging] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
     document.title = 'AeroWrt 控制中心';
+  }, [location.pathname]);
+
+  // 移动端切页面后自动收起抽屉
+  useEffect(() => {
+    setSidebarOpen(false);
   }, [location.pathname]);
 
   const handlePingAll = (): void => {
@@ -29,19 +36,27 @@ function Shell(): JSX.Element {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink">
-      <TopBar onPingAll={handlePingAll} pinging={pinging} />
+      <TopBar onPingAll={handlePingAll} pinging={pinging} onOpenSidebar={() => setSidebarOpen(true)} />
       <div className="flex min-h-0 flex-1">
-        <Sidebar onOpenUpgrade={() => setUpgradeOpen(true)} />
-        <main className="min-w-0 flex-1 overflow-y-auto p-6">
-          <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/nodes" element={<NodesPage />} />
-            <Route path="/subscriptions" element={<SubscriptionsPage />} />
-            <Route path="/groups" element={<GroupsPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/logs" element={<LogsPage />} />
-            <Route path="*" element={<DashboardPage />} />
-          </Routes>
+        <Sidebar
+          onOpenUpgrade={() => setUpgradeOpen(true)}
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+        />
+        <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="mx-auto w-full max-w-[1200px]">
+            <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/nodes" element={<NodesPage />} />
+              <Route path="/subscriptions" element={<SubscriptionsPage />} />
+              <Route path="/groups" element={<GroupsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/logs" element={<LogsPage />} />
+              <Route path="*" element={<DashboardPage />} />
+            </Routes>
+          </div>
         </main>
       </div>
       <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />

@@ -109,6 +109,17 @@ const ICON_PATHS: Readonly<Record<string, ReactNode>> = {
     </>
   ),
   chevronDown: <path d="M6 9l6 6 6-6" />,
+  menu: (
+    <>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </>
+  ),
+  panelLeft: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M9 3v18" />
+    </>
+  ),
 };
 
 export interface IconProps {
@@ -150,7 +161,7 @@ export function Button({ variant = 'secondary', size = 'md', className = '', ...
     md: 'h-10 px-4 text-label-lg',
   };
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-accent text-on-accent hover:opacity-90',
+    primary: 'bg-gradient-to-br from-accent to-[#0ea5e9] text-on-accent shadow-sm hover:brightness-110',
     secondary: 'border border-hairline bg-card text-ink hover:bg-surface',
     danger: 'border border-hairline bg-card text-on-error hover:bg-error-bg',
     ghost: 'text-secondary hover:bg-surface hover:text-ink',
@@ -166,7 +177,7 @@ export interface CardProps {
 
 export function Card({ children, className = '' }: CardProps): JSX.Element {
   return (
-    <section className={`rounded-card border border-hairline bg-card ${className}`}>{children}</section>
+    <section className={`rounded-card border border-hairline bg-card shadow-card ${className}`}>{children}</section>
   );
 }
 

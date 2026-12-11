@@ -234,7 +234,7 @@ export function SettingsPage(): JSX.Element {
 
       <Card>
         <SectionHeader
-          title="🔐 控制中心登录密码"
+          title="控制中心登录密码"
           subtitle={
             auth?.password_set
               ? '已设置登录密码。修改密码后所有已登录会话立即失效，需重新登录。'

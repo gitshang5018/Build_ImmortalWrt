@@ -68,7 +68,7 @@ export function LoginPage(): JSX.Element {
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <div className="w-full max-w-sm rounded-card border border-hairline bg-card p-8 shadow-xl">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-inner bg-accent-soft text-label-lg font-semibold text-on-accent-soft">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-inner bg-gradient-to-br from-accent to-[#0ea5e9] text-label-lg font-semibold text-white shadow-sm">
             AW
           </div>
           <h1 className="text-headline-md text-ink">{APP_TITLE}</h1>

@@ -61,7 +61,15 @@ body,
 
 body {
   @apply bg-canvas text-ink font-sans antialiased;
+  /* 顶部微光：浅色/深色下都只是淡淡一层，不影响阅读 */
+  background-image: radial-gradient(720px 240px at 50% -100px, rgb(var(--accent) / 0.09), transparent 70%);
+  background-attachment: fixed;
   transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+
+/* 卡片微阴影：浅色下提层次，深色下几乎不可见但无害 */
+.shadow-card {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -16px rgb(15 23 42 / 0.18);
 }
 
 * {

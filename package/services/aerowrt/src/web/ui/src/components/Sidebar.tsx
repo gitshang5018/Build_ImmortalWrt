@@ -5,68 +5,147 @@ import { Button, Icon } from './ui';
 
 interface SidebarProps {
   readonly onOpenUpgrade: () => void;
+  /** 移动端抽屉是否打开 */
+  readonly open: boolean;
+  readonly onClose: () => void;
+  /** 桌面端是否收起为图标栏 */
+  readonly collapsed: boolean;
+  readonly onToggleCollapse: () => void;
 }
 
-export function Sidebar({ onOpenUpgrade }: SidebarProps): JSX.Element {
+export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleCollapse }: SidebarProps): JSX.Element {
   const { auth, coreVersion, logout } = useApp();
   const showLogout = Boolean(auth?.password_set && auth?.authenticated);
 
   return (
-    <aside className="flex w-sidebar shrink-0 flex-col border-r border-hairline bg-card">
-      <nav className="flex flex-col gap-1 p-3">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-control px-3 py-2.5 text-label-lg transition-colors ${
-                isActive ? 'bg-accent-soft font-medium text-on-accent-soft' : 'text-secondary hover:bg-surface hover:text-ink'
-              }`
-            }
+    <>
+      {/* 移动端遮罩：点空白处收起抽屉 */}
+      {open ? <div className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={onClose} aria-hidden="true" /> : null}
+      <aside
+        className={`flex shrink-0 flex-col border-r border-hairline bg-card transition-all duration-200 ${
+          collapsed ? 'md:w-[68px]' : 'md:w-sidebar'
+        } fixed inset-y-0 left-0 z-50 w-sidebar ${open ? 'translate-x-0' : '-translate-x-full'} md:static md:z-auto md:translate-x-0`}
+      >
+        {/* 移动端抽屉顶栏（桌面端不显示） */}
+        <div className="flex items-center justify-between border-b border-hairline px-4 py-3 md:hidden">
+          <span className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-inner bg-gradient-to-br from-accent to-[#0ea5e9] text-label-md font-semibold text-white shadow-sm">
+              AW
+            </span>
+            <span className="text-headline-sm text-ink">AeroWrt</span>
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭菜单"
+            className="rounded-control p-1.5 text-secondary hover:bg-surface hover:text-ink"
           >
-            <Icon name={item.icon} className="h-5 w-5" />
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
-
-      <div className="mt-auto p-3">
-        <div className="rounded-inner border border-hairline bg-surface p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-label-lg font-medium text-ink">内核信息</span>
-            <Button variant="secondary" size="sm" onClick={onOpenUpgrade} title="检查并在线更新内核">
-              <Icon name="refresh" className="h-3.5 w-3.5" />
-              升级
-            </Button>
-          </div>
-          <dl className="flex flex-col gap-2 text-body-sm">
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-secondary">引擎：</dt>
-              <dd className="font-mono text-mono-sm text-on-success">Sing-box {coreVersion || '检测中…'}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-secondary">内存保护：</dt>
-              <dd className="text-ink">GOMEMLIMIT 20MB</dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-secondary">驱动模式：</dt>
-              <dd className="text-ink">TUN (Auto-Route)</dd>
-            </div>
-          </dl>
-          {showLogout ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mt-3 w-full justify-start text-on-error"
-              onClick={() => void logout()}
-            >
-              <Icon name="logout" className="h-4 w-4" />
-              退出登录
-            </Button>
-          ) : null}
+            <Icon name="x" className="h-5 w-5" />
+          </button>
         </div>
-      </div>
-    </aside>
+
+        <nav className={`flex flex-col gap-1 ${collapsed ? 'p-2 md:items-center' : 'p-3'}`}>
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              title={collapsed ? item.label : undefined}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-control py-2.5 text-label-lg transition-colors ${
+                  collapsed ? 'justify-center px-2' : 'px-3'
+                } ${
+                  isActive
+                    ? 'bg-accent-soft font-medium text-on-accent-soft shadow-[inset_3px_0_0_rgb(var(--accent))]'
+                    : 'text-secondary hover:bg-surface hover:text-ink'
+                }`
+              }
+            >
+              <Icon name={item.icon} className="h-5 w-5 shrink-0" />
+              {collapsed ? null : item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* 收起时只留图标按钮，内核信息卡片隐藏 */}
+        {collapsed ? (
+          <div className="mt-auto flex flex-col items-center gap-2 p-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="px-2"
+              onClick={onOpenUpgrade}
+              title="检查并在线更新内核"
+              aria-label="升级内核"
+            >
+              <Icon name="refresh" className="h-4 w-4" />
+            </Button>
+            {showLogout ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-2 text-on-error"
+                onClick={() => void logout()}
+                title="退出登录"
+                aria-label="退出登录"
+              >
+                <Icon name="logout" className="h-4 w-4" />
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-auto p-3">
+            <div className="rounded-inner border border-hairline bg-surface p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-label-lg font-medium text-ink">内核信息</span>
+                <Button variant="secondary" size="sm" onClick={onOpenUpgrade} title="检查并在线更新内核">
+                  <Icon name="refresh" className="h-3.5 w-3.5" />
+                  升级
+                </Button>
+              </div>
+              <dl className="flex flex-col gap-2 text-body-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-secondary">引擎：</dt>
+                  <dd className="font-mono text-mono-sm text-on-success">Sing-box {coreVersion || '检测中…'}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-secondary">内存保护：</dt>
+                  <dd className="text-ink">GOMEMLIMIT 20MB</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-secondary">驱动模式：</dt>
+                  <dd className="text-ink">TUN (Auto-Route)</dd>
+                </div>
+              </dl>
+              {showLogout ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-3 w-full justify-start text-on-error"
+                  onClick={() => void logout()}
+                >
+                  <Icon name="logout" className="h-4 w-4" />
+                  退出登录
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        )}
+
+        {/* 桌面端收起/展开开关（移动端抽屉里不需要） */}
+        <div className="hidden border-t border-hairline p-2 md:block">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title={collapsed ? '展开侧栏' : '收起侧栏'}
+            aria-label={collapsed ? '展开侧栏' : '收起侧栏'}
+            className="flex w-full items-center justify-center rounded-control py-2 text-secondary transition-colors hover:bg-surface hover:text-ink"
+          >
+            <Icon name="panelLeft" className="h-5 w-5" />
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }
