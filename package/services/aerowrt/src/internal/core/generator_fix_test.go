@@ -11,10 +11,11 @@ import (
 )
 
 func init() {
-	// 测试默认: MosDNS 在线, 无本地规则集, 无本机监听端口 (避免 CI 机器的监听端口干扰精确断言)
+	// 测试默认: MosDNS 在线, 无本地规则集, 无本机监听端口、无端口转发 (避免 CI 机器的状态干扰精确断言)
 	MosDNSAvailable = func(int) bool { return true }
 	RuleSetDirs = []string{"/nonexistent"}
 	ProcNetDir = "/nonexistent"
+	FirewallConfigPath = "/nonexistent"
 }
 
 func gen(t *testing.T, s model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) map[string]interface{} {
@@ -240,6 +241,63 @@ func TestListeningTCPPorts(t *testing.T) {
 	raw, _ := json.Marshal(m)
 	if !strings.Contains(string(raw), `"source_port":[22,80,443,8080,8443]`) {
 		t.Fatalf("expected auto-detected listening ports in source_port: %s", raw)
+	}
+}
+
+func TestForwardedServicePorts(t *testing.T) {
+	dir := t.TempDir()
+	fw := "config redirect\n" +
+		"\toption target 'DNAT'\n" +
+		"\toption src 'wan'\n" +
+		"\toption dest 'lan'\n" +
+		"\toption src_dport '8443'\n" +
+		"\toption dest_ip '10.10.10.5'\n" +
+		"\toption dest_port '8080'\n" +
+		"config redirect\n" +
+		"\toption src 'wan'\n" +
+		"\toption dest 'lan'\n" +
+		"\toption src_dport '9443'\n" +
+		"\toption dest_ip '10.10.10.5'\n" +
+		"config redirect\n" +
+		"\toption enabled '0'\n" +
+		"\toption src_dport '7443'\n" +
+		"\toption dest_port '7080'\n" +
+		"config redirect\n" +
+		"\toption target 'SNAT'\n" +
+		"\toption src_dport '6443'\n" +
+		"\toption dest_port '6080'\n" +
+		"config redirect\n" +
+		"\toption src_dport '9000-9002'\n" +
+		"\toption dest_port '9000-9002'\n" +
+		"config redirect\n" +
+		"\toption src_dport '10000-20000'\n" +
+		"\toption dest_port '10000-20000'\n" +
+		"config rule\n" +
+		"\toption dest_port '5443'\n"
+	fwPath := filepath.Join(dir, "firewall")
+	if err := os.WriteFile(fwPath, []byte(fw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	old := FirewallConfigPath
+	FirewallConfigPath = fwPath
+	defer func() { FirewallConfigPath = old }()
+
+	ports := forwardedServicePorts()
+	want := []int{8080, 9443, 9000, 9001, 9002}
+	if len(ports) != len(want) {
+		t.Fatalf("forwarded ports = %v, want %v", ports, want)
+	}
+	for i, p := range want {
+		if ports[i] != p {
+			t.Fatalf("forwarded ports = %v, want %v", ports, want)
+		}
+	}
+
+	// 生成器: 端口转发的内部服务端口同样进直连列表 (反代在 NAS 上也能自动过滤)
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if !strings.Contains(string(raw), `"source_port":[22,80,443,8080,9443,9000,9001,9002]`) {
+		t.Fatalf("expected forwarded service ports in source_port: %s", raw)
 	}
 }
 

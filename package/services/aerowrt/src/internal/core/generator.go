@@ -41,6 +41,94 @@ var RuleSetDirs = []string{"/etc/aerowrt/rules", "/usr/share/sing-box", "/etc/si
 // ProcNetDir 为 /proc/net 的位置 (可在测试中覆盖): 用于枚举本机监听端口。
 var ProcNetDir = "/proc/net"
 
+// FirewallConfigPath 为 OpenWrt 防火墙配置文件的位置 (可在测试中覆盖):
+// 用于枚举端口转发 (redirect) 的内部服务端口。
+var FirewallConfigPath = "/etc/config/firewall"
+
+// forwardedServicePorts 枚举防火墙端口转发 (config redirect, DNAT) 的内部服务端口:
+// 反代装在 NAS 等其他设备上时, 其监听端口不在本机 /proc/net/tcp 里, 自动枚举不到;
+// 但端口转发的 dest_port 就是该服务的监听端口, 其回包的源端口正是它, 自动放行直连。
+// dest_port 缺失时用 src_dport; 端口段只展开 <=64 个, 更大的段跳过; 读不到文件返回空。
+func forwardedServicePorts() []int {
+	data, err := os.ReadFile(FirewallConfigPath)
+	if err != nil {
+		return nil
+	}
+	seen := map[int]bool{}
+	var out []int
+	add := func(p int) {
+		if p >= 1 && p <= 65535 && !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	inRedirect := false
+	target := ""
+	enabled := true
+	destPort := ""
+	srcPort := ""
+	flush := func() {
+		if !inRedirect || !enabled || (target != "" && target != "DNAT") {
+			return
+		}
+		spec := destPort
+		if spec == "" {
+			spec = srcPort
+		}
+		if spec == "" {
+			return
+		}
+		if strings.Contains(spec, "-") {
+			parts := strings.SplitN(spec, "-", 2)
+			lo, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
+			hi, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
+			if err1 != nil || err2 != nil || lo < 1 || hi > 65535 || hi < lo || hi-lo+1 > 64 {
+				return
+			}
+			for p := lo; p <= hi; p++ {
+				add(p)
+			}
+			return
+		}
+		if p, err := strconv.Atoi(strings.TrimSpace(spec)); err == nil {
+			add(p)
+		}
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "config ") {
+			flush()
+			parts := strings.Fields(line)
+			inRedirect = len(parts) >= 2 && parts[1] == "redirect"
+			target, enabled, destPort, srcPort = "", true, "", ""
+			continue
+		}
+		if !inRedirect || !strings.HasPrefix(line, "option ") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		val := strings.Trim(strings.Join(fields[2:], " "), `'"`)
+		switch fields[1] {
+		case "target":
+			target = val
+		case "enabled":
+			enabled = val != "0"
+		case "dest_port":
+			destPort = val
+		case "src_dport":
+			srcPort = val
+		}
+	}
+	flush()
+	return out
+}
+
 // listeningTCPPorts 枚举本机正在监听的 TCP 端口 (读 /proc/net/tcp 与 tcp6, 只取 LISTEN 状态):
 // 路由器上跑的服务 (LuCI、反代 nginx/caddy、其他 WebUI) 回包的源端口就是这些端口,
 // 自动放行直连, 自定义管理端口、反代端口不用手动填。读不到时返回空 (不影响已有规则)。
@@ -594,6 +682,13 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		log.Printf("[INFO] 本机监听端口自动直连: %v", autoPorts)
 	}
 	srcPorts = append(srcPorts, autoPorts...)
+	// 端口转发自动过滤: 反代装在 NAS 等其他设备上时, 其端口不在本机监听列表里,
+	// 但防火墙 redirect 的 dest_port 就是它的监听端口, 回包源端口正是它, 同样直连。
+	fwdPorts := forwardedServicePorts()
+	if len(fwdPorts) > 0 {
+		log.Printf("[INFO] 端口转发服务端口自动直连: %v", fwdPorts)
+	}
+	srcPorts = append(srcPorts, fwdPorts...)
 	// 手动补充: 服务尚未启动、或端口当时未监听时用 (如 LuCI 自定义管理端口)
 	srcPorts = append(srcPorts, parseLocalPorts(settings.LocalServicePorts)...)
 	srcPorts = dedupeInts(srcPorts)
