@@ -72,6 +72,28 @@ return view.extend({
 			});
 		};
 
+		// 「启动服务」按钮用：先把 UCI 的 enabled 开关打开再启动。
+		// 否则 enabled=0 时 init 脚本的 start_service 会静默返回，按钮点了也没反应。
+		// 注意：LuCI 的 setInitAction 只放行 enable/disable/start/stop/restart/reload，
+		// 自定义 init 动作会被它以 Invalid action 拒绝，所以这里直接用 uci 接口改开关。
+		window.aerowrtStart = function(btn) {
+			if (btn) {
+				btn.disabled = true;
+				btn.innerText = _('正在执行中...');
+			}
+			uci.set('aerowrt', 'main', 'enabled', '1');
+			uci.save().then(function() {
+				return callInitAction('aerowrt', 'start');
+			}).then(function() {
+				setTimeout(function() {
+					window.location.reload();
+				}, 1500);
+			}).catch(function(err) {
+				alert(_('操作失败: ') + (err.message || err));
+				if (btn) btn.disabled = false;
+			});
+		};
+
 		o = s.option(form.DummyValue, '_status', _('运行状态'));
 		o.rawhtml = true;
 		o.cfgvalue = function() {
@@ -89,8 +111,8 @@ return view.extend({
 			} else {
 				return '<span style="color: #c62828; font-weight: bold; font-size: 14px;">🔴 ' + _('已停止') + '</span>' +
 					'<div style="margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">' +
-					'<button type="button" class="cbi-button cbi-button-apply" style="padding: 7px 18px; font-weight: bold; font-size: 14px; border-radius: 6px;" onclick="window.aerowrtAction(\'start\', this)">▶️ ' + _('启动服务') + '</button>' +
-					'<span style="color: #666; font-size: 12px;">' + _('（点击上方按钮直接启动，或勾选下方“启用服务”后点击页面底部的“保存并应用”）') + '</span>' +
+					'<button type="button" class="cbi-button cbi-button-apply" style="padding: 7px 18px; font-weight: bold; font-size: 14px; border-radius: 6px;" onclick="window.aerowrtStart(this)">▶️ ' + _('启动服务') + '</button>' +
+					'<span style="color: #666; font-size: 12px;">' + _('（点击上方按钮直接启动并打开“启用服务”，或勾选下方“启用服务”后点击页面底部的“保存并应用”）') + '</span>' +
 					'</div>';
 			}
 		};

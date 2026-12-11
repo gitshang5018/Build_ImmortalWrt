@@ -16,7 +16,12 @@ start_service() {
 	config_get port "main" "port" 9099
 	config_get mosdns_port "main" "mosdns_port" 5335
 
-	[ "$enabled" -eq 1 ] || return 0
+	# enabled=0 时静默返回曾让 LuCI 的「启动服务」按钮点了没反应 (也无报错);
+	# 现在打一条日志, 方便从 logread 里看出是开关关着, 不是启动失败。
+	[ "$enabled" -eq 1 ] || {
+		logger -t aerowrt "Service is disabled (aerowrt.main.enabled=0), not starting"
+		return 0
+	}
 
 	[ -x "$PROG" ] || {
 		logger -t aerowrt "Error: $PROG is not executable or not found"
