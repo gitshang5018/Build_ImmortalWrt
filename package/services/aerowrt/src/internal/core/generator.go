@@ -179,6 +179,34 @@ func dedupeInts(in []int) []int {
 	return out
 }
 
+// defaultInterface 读 /proc/net/route 取默认路由 (Destination 00000000) 的出口:
+// sing-box 的 auto_detect_interface 在 TUN auto_route 已改写路由表后可能拿到 tun0,
+// 导致 direct 出站 (含 dns-direct 到 223.5.5.5 的查询) 被绑进 TUN 自环, Smart
+// 模式 DNS 全 REFUSED。配置生成时 sing-box 尚未启动、路由表还是原始状态,
+// 此时读到的默认口 (如 pppoe-wan) 就是正确的物理 WAN 口。读不到返回 ""。
+func defaultInterface() string {
+	data, err := os.ReadFile(filepath.Join(ProcNetDir, "route"))
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 8 || fields[0] == "Iface" {
+			continue
+		}
+		// 默认路由: 目标 00000000 且掩码 00000000; 取 Flags 含 RTF_UP (0x1) 的第一条。
+		if fields[1] == "00000000" && fields[7] == "00000000" {
+			if flags, err := strconv.ParseUint(fields[3], 16, 32); err == nil && flags&0x1 != 0 {
+				iface := strings.TrimSpace(fields[0])
+				if iface != "" && iface != "tun0" {
+					return iface
+				}
+			}
+		}
+	}
+	return ""
+}
+
 // MosDNSAvailable 检测本机 MosDNS 端口是否在监听 (可在测试中覆盖)。
 var MosDNSAvailable = func(port int) bool {
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 300*time.Millisecond)
@@ -506,11 +534,16 @@ func transportBlock(n model.Node, sni string) map[string]interface{} {
 }
 
 func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) []map[string]interface{} {
+	directOutbound := map[string]interface{}{"type": "direct", "tag": "direct"}
+	// direct 出站明确绑物理 WAN 口: auto_detect_interface 在 TUN auto_route
+	// 已改写路由表后可能拿到 tun0, 导致直连流量 (含 dns-direct 查询) 进 TUN
+	// 自环、Smart 模式 DNS 全 REFUSED。配置生成时路由表尚未被改写, 此时读到
+	// 的默认口 (如 pppoe-wan) 可靠；读不到则不设, 退化为自动探测。
+	if iface := defaultInterface(); iface != "" {
+		directOutbound["bind_interface"] = iface
+	}
 	outbounds := []map[string]interface{}{
-		// 裸 direct 出站即可: dns-direct 已不再挂 detour (v80), 不存在
-		// “detour 指向空 direct 出站” 的问题；route.default_domain_resolver
-		// (dns-direct) 仍负责直连流量的域名解析, 与 v78 之前一致。
-		{"type": "direct", "tag": "direct"},
+		directOutbound,
 	}
 
 	// 标签唯一性处理，避免因重复标签导致 sing-box 解析失败; 保留字也要避开

@@ -555,6 +555,56 @@ func TestTunExcludesBootstrapDNS(t *testing.T) {
 	}
 }
 
+func TestDirectBindsDefaultInterface(t *testing.T) {
+	// direct 出站明确绑物理 WAN 口: auto_detect_interface 在 TUN auto_route
+	// 已改写路由表后可能拿到 tun0, 导致直连流量 (含 dns-direct 查询) 进 TUN
+	// 自环、Smart 模式 DNS 全 REFUSED。配置生成时路由表尚未被改写, 此时读到
+	// 的默认口 (如 pppoe-wan) 可靠；读不到则不设, 退化为自动探测。
+	dir := t.TempDir()
+	route := "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n" +
+		"pppoe-wan\t00000000\t01406E7D\t0003\t0\t0\t0\t00000000\t0\t0\t0\n" +
+		"br-lan\t000A0A0A\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"
+	if err := os.WriteFile(filepath.Join(dir, "route"), []byte(route), 0644); err != nil {
+		t.Fatal(err)
+	}
+	old := ProcNetDir
+	ProcNetDir = dir
+	defer func() { ProcNetDir = old }()
+
+	if got := defaultInterface(); got != "pppoe-wan" {
+		t.Fatalf("defaultInterface() = %q, want pppoe-wan", got)
+	}
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	found := false
+	for _, o := range m["outbounds"].([]interface{}) {
+		ob := o.(map[string]interface{})
+		if ob["tag"] == "direct" {
+			found = true
+			if ob["bind_interface"] != "pppoe-wan" {
+				t.Fatalf("direct outbound bind_interface = %v, want pppoe-wan", ob["bind_interface"])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("direct outbound missing")
+	}
+
+	// 读不到路由表时不设 bind_interface, 退化为自动探测 (不影响已有行为)。
+	ProcNetDir = "/nonexistent"
+	if got := defaultInterface(); got != "" {
+		t.Fatalf("defaultInterface() with missing route file = %q, want empty", got)
+	}
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	for _, o := range m["outbounds"].([]interface{}) {
+		ob := o.(map[string]interface{})
+		if ob["tag"] == "direct" {
+			if _, has := ob["bind_interface"]; has {
+				t.Fatalf("direct outbound must not carry bind_interface when route unreadable, got %v", ob["bind_interface"])
+			}
+		}
+	}
+}
+
 func TestDnsmasqHijack(t *testing.T) {
 	// 默认关闭: 没有 dns-dnsmasq 入站, dnsmasq 不转发
 	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
