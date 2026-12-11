@@ -301,15 +301,16 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
-// AuthGate 保护静态页面 (main.go 里包住 AssetHandler): 未登录时进控制中心先跳登录页;
-// login.html 本身放行, 未设密码时直接放行
+// AuthGate 包住静态页面 (main.go 里包住 AssetHandler)。
+// 注意: 这里不能把未登录请求重定向到 /login.html: React 登录页在 /#/login,
+// 而 hash 不会发给服务端, 未登录时每次请求 / 都会被重定向到 /login.html,
+// login.html 又跳回 /#/login, 造成登录页无限刷新 (v1.1.0-54/55/57 的 bug)。
+// 静态文件本身不敏感 (旧版 app.js 也是未登录可加载), 真正的鉴权由 /api/* 的
+// requireAuth 负责 (未登录回 401 JSON), 前端收到 401 后自己跳 #/login。
+// 因此 AuthGate 直接放行, 仅保留包装以便日后收紧。
 func (s *Server) AuthGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/login.html" || s.IsAuthenticated(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		http.Redirect(w, r, "/login.html", http.StatusFound)
+		next.ServeHTTP(w, r)
 	})
 }
 

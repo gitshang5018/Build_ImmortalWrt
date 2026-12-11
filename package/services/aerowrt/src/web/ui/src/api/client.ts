@@ -1,5 +1,7 @@
 // 统一的 API 请求层：与旧版 app.js 的 readJSON() 行为一致，
-// 后端出错时可能返回纯文本；401 时跳登录页（login.html 自身不加载本应用，不会循环跳转）。
+// 后端出错时可能返回纯文本；401 时跳 #/login（已在登录页时不重复跳转）。
+// 注意：不能跳 /login.html 再由垫片跳回 #/login——AuthGate 不再拦静态文件，
+// 但旧垫片路径多一次往返；直接跳 #/login 最短且无循环。
 import type { ApiError, AuthStatus } from './types';
 
 export type JsonValue = Record<string, unknown> | unknown[] | string | number | boolean | null;
@@ -10,7 +12,7 @@ function isLoginHash(): boolean {
 
 export async function readJSON(res: Response): Promise<Record<string, any>> {
   if (res.status === 401 && !isLoginHash()) {
-    window.location.href = '/login.html';
+    window.location.href = '/#/login';
     return { success: false, error: 'unauthorized' };
   }
   const text = await res.text();

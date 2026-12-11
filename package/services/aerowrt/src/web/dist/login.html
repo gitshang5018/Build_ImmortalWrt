@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AeroWrt 控制中心 · 登录</title>
   <!--
-    兼容垫片：Go 后端的 AuthGate 在未登录时仍会把静态请求重定向到 /login.html。
-    登录页已并入 React 应用（路由 #/login），本文件只做跳转，不再保留旧的独立登录页。
-    如后续把 AuthGate 的重定向目标改为 /，可直接删除本文件。
+    兼容垫片：旧版登录入口（书签、旧链接）仍指向 /login.html，本文件只做跳转，不再保留旧的独立登录页。
+    登录页已并入 React 应用（路由 #/login）；未登录时由前端收到 API 401 后跳 #/login，
+    AuthGate 不再重定向静态请求（否则 / → /login.html → /#/login 会无限循环）。
   -->
   <meta http-equiv="refresh" content="0; url=/#/login" />
   <script>

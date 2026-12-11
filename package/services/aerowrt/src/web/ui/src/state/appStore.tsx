@@ -326,7 +326,7 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
     } catch {
       /* 无论成功与否都跳登录页（与旧版一致） */
     }
-    window.location.href = '/login.html';
+    window.location.href = '/#/login';
   }, []);
 
   const checkUpdate = useCallback(async (proxy: string) => {
