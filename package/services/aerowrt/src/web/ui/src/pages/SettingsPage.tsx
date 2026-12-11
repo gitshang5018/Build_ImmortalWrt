@@ -336,6 +336,13 @@ export function SettingsPage(): JSX.Element {
               </div>
               <Toggle checked={Boolean(form.dns_hijack)} onChange={(v) => set('dns_hijack', v)} label="DNS 转发（DNS 劫持）" />
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">内核级 CN 绕过（NSS 硬件加速）</p>
+                <p className="text-body-sm text-secondary">中国 IP 流量在内核层直接走主路由、不进 TUN，国内直连可被 NSS/ECM 硬件加速，大幅降低 CPU 占用；仅 bypass_cn 分流模式生效，默认开启。代理流量不受影响；自定义「代理 IP」若落在国内段内将不再走代理</p>
+              </div>
+              <Toggle checked={form.kernel_cn_bypass !== false} onChange={(v) => set('kernel_cn_bypass', v)} label="内核级 CN 绕过" />
+            </div>
           </div>
         </div>
       </Card>

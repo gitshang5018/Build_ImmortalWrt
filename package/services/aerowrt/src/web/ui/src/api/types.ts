@@ -82,6 +82,7 @@ export interface SystemSettings {
   dot_tls: boolean;
   adg_port: number;
   dns_hijack: boolean;
+  kernel_cn_bypass?: boolean;
   local_service_ports: string;
   console_password_set?: boolean;
 }

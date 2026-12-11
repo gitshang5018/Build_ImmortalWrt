@@ -42,6 +42,13 @@ type Supervisor struct {
 	dnsHijack bool
 	// DNAT 绕行告警只报一次 (成功后重置), 避免每次重应用都刷 WARN
 	dnatBypassWarned bool
+	// 内核级 CN 绕过开关 (settings.KernelCNBypassEnabled && bypass_cn, ApplyConfigWithGroups 写入)
+	cnBypass bool
+	// 已加载的 cn-ip.txt 内容哈希, 相同则不重复加载集合
+	cnBypassHash string
+	cnBypassWarned bool
+	// NSS 硬件加速只检查/开启一次, 避免每次重应用都 reload 防火墙
+	hwOffloadChecked bool
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -115,6 +122,8 @@ func (s *Supervisor) ApplyConfig(settings model.SystemSettings, nodes []model.No
 func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) error {
 	s.mu.Lock()
 	s.dnsHijack = DNSForwardEnabled(settings)
+	s.cnBypass = settings.KernelCNBypassEnabled() &&
+		(settings.RoutingMode == "bypass_cn" || settings.RoutingMode == "")
 	s.mu.Unlock()
 	if s.dnsHijack && !settings.DNSHijack {
 		s.AddLog("INFO", "DNS mode is not MosDNS: forwarding dnsmasq to AeroWrt (127.0.0.1:5354) automatically")
@@ -496,6 +505,9 @@ func (s *Supervisor) applySourceRoutingRules() {
 
 	// 端口转发回包绕行 (DNAT bypass): 回包不命中下面的 pref 40/50, 必须先立标记规则
 	s.ensureDnatBypass()
+
+	// 内核级 CN 绕过: 中国 IP 流量打标记走 main 表, 不进 TUN (可被 NSS 硬件加速)
+	s.ensureCNBypass()
 
 	// 1. 设置系统所有接口为宽松反向路径校验 (Loose rp_filter = 2)
 	// 彻底防止 Linux 内核在 Sing-box TUN 建立 table 2022 默认路由后，

@@ -94,6 +94,7 @@ type SystemSettings struct {
 	DotPort             int      `json:"dot_port"`                  // DoT 入口端口 (0=关闭): 明文 DNS 入口, 供 NAS 反代把解密后的 DoT 转发到 路由器IP:端口; 仅 TCP, 仅供局域网 (NAS) 访问, 不要转发到外网
 	DotTLS              bool     `json:"dot_tls"`                   // DoT 服务 (853 端口, TLS 终止): Lucky 端口转发是原始字节转发, 不能终止 TLS, 所以 TLS 在路由器上终止; 证书需从 Lucky 复制到路由器 (dot-cert.pem/dot-key.pem), 续期后替换文件即可 (自动重载)
 	AdgPort             int      `json:"adg_port"`              // 供其他设备上的 AdGuard Home 做上游的 DNS 端口: 0 为关闭, 建议 5353 (53 已被 dnsmasq 占用不可用); 监听 0.0.0.0, 局域网可达, WAN 默认被防火墙拦截
+	KernelCNBypass      *bool    `json:"kernel_cn_bypass,omitempty"` // 内核级 CN 绕过: 中国 IP 流量在 nft 层打标记走 main 表, 不进 TUN, 可被 NSS/ECM 硬件加速; nil=默认开 (仅 bypass_cn 模式生效), 显式 false 关闭
 	DNSHijack           bool     `json:"dns_hijack"`            // DNS 转发 (DNS 劫持): dnsmasq 把本地查询转发到 AeroWrt (127.0.0.1:5354), 强制所有本地 DNS 走 AeroWrt; 所有 DNS 模式均可用, MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存; 关闭时 dnsmasq 恢复正常上游
 	LocalServicePorts  string   `json:"local_service_ports"`   // 路由器本机服务端口 (逗号分隔, 如 8080,8443): 手动补充直连; 本机监听端口会自动枚举直连, 这里只需填服务尚未启动、当时未监听的端口
 	ConsolePasswordHash string   `json:"console_password_hash,omitempty"` // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)
@@ -105,4 +106,9 @@ type Subscription struct {
 	URL       string `json:"url"`
 	UpdatedAt string `json:"updated_at"`
 	NodeCount int    `json:"node_count"`
+}
+
+// KernelCNBypassEnabled 内核级 CN 绕过是否启用: 未设置 (nil) 默认开。
+func (s SystemSettings) KernelCNBypassEnabled() bool {
+	return s.KernelCNBypass == nil || *s.KernelCNBypass
 }
