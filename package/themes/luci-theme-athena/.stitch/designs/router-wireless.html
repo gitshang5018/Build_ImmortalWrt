@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImmortalWrt — 无线网络</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .bg-athena-light-atmosphere {
+      background-color: #F6F7FB;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 55% 0%, rgba(30, 136, 229, 0.11) 0%, rgba(0, 188, 212, 0.05) 45%, rgba(246, 247, 251, 0) 75%),
+        radial-gradient(circle at 90% 18%, rgba(201, 162, 39, 0.05) 0%, rgba(201, 162, 39, 0) 35%);
+    }
+    .athena-card-shadow {
+      box-shadow:
+        0 12px 32px -8px rgba(22, 33, 58, 0.06),
+        0 2px 8px -2px rgba(22, 33, 58, 0.04),
+        0 0 0 1px rgba(226, 232, 240, 0.7);
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="bg-athena-light-atmosphere text-light-on-surface antialiased selection:bg-royal-blue/15 selection:text-light-on-surface">
+  <div class="min-h-screen w-full flex flex-col lg:flex-row">
+    <!-- Left Glass Sidebar Navigation (260px) -->
+    <aside class="w-full lg:w-sidebar lg:min-h-screen lg:sticky lg:top-0 lg:self-start shrink-0 bg-light-surface/80 backdrop-blur-[20px] border-b lg:border-b-0 lg:border-r border-light-outline/80 px-gutter-md py-gutter-lg flex flex-col justify-between gap-gutter-xl z-30">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Header: Athena Logo + ImmortalWrt -->
+        <div class="flex items-center gap-gutter-md px-gutter-sm">
+          <div class="p-1 rounded-lg border border-muted-gold/80 shadow-[0_0_16px_rgba(201,162,39,0.16)] shrink-0">
+            <div class="w-10 h-10 rounded-md bg-gradient-to-br from-royal-blue to-cyan-accent flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(30,136,229,0.4)]">
+              <svg class="w-6 h-6 text-light-surface" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M16 3L6 9.5V16.5C6 22.8 10.3 27.9 16 29.5C21.7 27.9 26 22.8 26 16.5V9.5L16 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M16 8L11.5 19.5H14.5L16 15.5L17.5 19.5H20.5L16 8Z" fill="currentColor"/>
+                <circle cx="16" cy="22.5" r="1.5" fill="currentColor"/>
+              </svg>
+            </div>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-light-on-surface tracking-tight" data-design-text-token="headline-sm">ImmortalWrt</span>
+            <span class="font-body text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Athena 智能路由</span>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="主导航" class="flex flex-col gap-gutter-xs">
+          <a
+            href="#overview"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">状态概览</span>
+          </a>
+
+          <a
+            href="#devices"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">devices</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">终端设备</span>
+          </a>
+
+          <a
+            href="#wireless"
+            aria-current="page"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md bg-gradient-to-r from-primary-30 to-primary-40 text-light-surface shadow-[0_8px_20px_-4px_rgba(30,136,229,0.45)] transition-opacity duration-state-change ease-state-change hover:opacity-95"
+          >
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">wifi</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">无线网络</span>
+          </a>
+
+          <a
+            href="#firewall"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">防火墙</span>
+          </a>
+
+          <a
+            href="#settings"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">系统设置</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Logout Link -->
+      <div class="pt-gutter-md border-t border-light-outline/70">
+        <a
+          href="#logout"
+          class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-error-vivid/10 hover:text-error-vivid"
+        >
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">退出登录</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Sticky Translucent Top Bar -->
+      <header class="sticky top-0 z-20 bg-light-surface/75 backdrop-blur-[16px] border-b border-light-outline/70 px-gutter-lg lg:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <!-- Left: Breadcrumb & Gold-Accent Online Badge -->
+        <div class="flex items-center gap-gutter-md">
+          <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">无线网络</h1>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-muted-gold/10 border border-muted-gold/45 text-light-on-surface">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-label-sm text-light-on-surface" data-design-text-token="label-sm">系统在线</span>
+          </span>
+        </div>
+
+        <!-- Right: Uptime, Theme Toggle, Logout -->
+        <div class="flex items-center gap-gutter-md">
+          <div class="hidden sm:flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-pearl-ivory border border-light-outline/80">
+            <span class="material-symbols-outlined text-[16px] text-royal-blue" aria-hidden="true">schedule</span>
+            <span class="font-body text-body-sm text-light-on-surface/75 tabular-nums" data-design-text-token="body-sm">运行时间 14天 08小时 23分</span>
+          </div>
+
+          <button
+            type="button"
+            aria-label="切换主题模式"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface border border-light-outline text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:border-royal-blue/50 hover:text-royal-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">light_mode</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="退出登录"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface border border-light-outline text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:border-error-vivid/50 hover:text-error-vivid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Wireless Settings Body -->
+      <main class="flex-1 px-gutter-lg lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg max-w-[1440px] w-full mx-auto">
+        <!-- Main Settings Page Card -->
+        <section
+          aria-label="5.2GHz 电竞频段配置"
+          class="relative overflow-hidden rounded-card bg-light-surface athena-card-shadow p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg"
+        >
+          <!-- 1px Gradient Top Edge -->
+          <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/60 via-cyan-accent/50 to-muted-gold/60"></div>
+
+          <!-- Card Header with Gold Underline Accent -->
+          <header class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="inline-flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">5.2GHz 电竞频段</h2>
+                <div class="h-0.5 w-16 rounded-full bg-gradient-to-r from-muted-gold to-muted-gold/30" aria-hidden="true"></div>
+              </div>
+
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-1 rounded-full bg-pearl-ivory border border-light-outline text-light-on-surface-variant">
+                <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                <span class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">Radio0 · Wi-Fi 6 160MHz</span>
+              </span>
+            </div>
+
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+              配置 5.2GHz 高速无线射频参数、频宽信道策略与低延迟漫游特性，适用于电竞主机与旗舰终端接入。
+            </p>
+          </header>
+
+          <!-- Pill Tabs Row -->
+          <div role="tablist" aria-label="无线配置分类" class="flex flex-wrap items-center gap-gutter-sm">
+            <button
+              id="tab-basic"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-basic"
+              onclick="switchWirelessTab('basic')"
+              class="px-gutter-md py-2 rounded-full bg-gradient-to-r from-primary-30 to-primary-40 text-light-surface font-label text-label-md shadow-[0_6px_16px_-4px_rgba(30,136,229,0.4)] transition-opacity duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+            >
+              <span data-design-text-token="label-md">基本设置</span>
+            </button>
+
+            <button
+              id="tab-advanced"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-advanced"
+              onclick="switchWirelessTab('advanced')"
+              class="px-gutter-md py-2 rounded-full bg-light-surface-muted text-light-on-surface/80 font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-light-outline/60 hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+            >
+              <span data-design-text-token="label-md">高级设置</span>
+            </button>
+
+            <button
+              id="tab-mac"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-mac"
+              onclick="switchWirelessTab('mac')"
+              class="px-gutter-md py-2 rounded-full bg-light-surface-muted text-light-on-surface/80 font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-light-outline/60 hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+            >
+              <span data-design-text-token="label-md">MAC 过滤</span>
+            </button>
+          </div>
+
+          <!-- Form Container -->
+          <form id="wireless-form" class="flex flex-col gap-gutter-xl" onsubmit="return handleSave(event);">
+            <!-- Panel 1: 基本设置 -->
+            <div id="panel-basic" role="tabpanel" aria-labelledby="tab-basic" class="flex flex-col divide-y divide-light-outline/70 border-t border-light-outline/70">
+              <!-- Row 1: SSID -->
+              <div class="py-gutter-lg flex flex-col md:flex-row md:items-start gap-gutter-sm md:gap-gutter-lg">
+                <label for="wireless-ssid" class="w-full md:w-[230px] shrink-0 pt-2 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">
+                  无线名称 (SSID)
+                </label>
+                <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs max-w-[520px]">
+                  <input
+                    id="wireless-ssid"
+                    name="ssid"
+                    type="text"
+                    value="ImmortalWrt_5G_Gaming"
+                    placeholder="输入无线网络名称"
+                    class="w-full rounded-md bg-light-surface border border-light-outline px-gutter-md py-2.5 font-headline text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/60 transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/25"
+                  >
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    无线网络对外广播的识别名称，建议使用英文字母、数字与下划线组合。
+                  </p>
+                </div>
+              </div>
+
+              <!-- Row 2: 信道与频宽 -->
+              <div class="py-gutter-lg flex flex-col md:flex-row md:items-start gap-gutter-sm md:gap-gutter-lg">
+                <label for="wireless-channel" class="w-full md:w-[230px] shrink-0 pt-2 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">
+                  信道与频宽
+                </label>
+                <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs max-w-[520px]">
+                  <select
+                    id="wireless-channel"
+                    name="channel"
+                    class="w-full rounded-md bg-light-surface border border-light-outline px-gutter-md py-2.5 font-body text-body-md text-light-on-surface transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/25"
+                  >
+                    <option value="auto-160" selected>自动优选 (推荐) · 160 MHz</option>
+                    <option value="36-160">信道 36 (5180 MHz) · 160 MHz</option>
+                    <option value="44-80">信道 44 (5220 MHz) · 80 MHz</option>
+                    <option value="149-80">信道 149 (5745 MHz) · 80 MHz</option>
+                  </select>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    160 MHz 超宽频段可释放最高 2402 Mbps 协商速率；若周边无线干扰较多，可切换至 80 MHz。
+                  </p>
+                </div>
+              </div>
+
+              <!-- Row 3: 射频增强与漫游协议 Toggle Pills -->
+              <div class="py-gutter-lg flex flex-col md:flex-row md:items-start gap-gutter-sm md:gap-gutter-lg">
+                <span class="w-full md:w-[230px] shrink-0 pt-1.5 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">
+                  射频增强与漫游
+                </span>
+                <div class="flex-1 min-w-0 flex flex-col gap-gutter-sm">
+                  <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <button
+                      type="button"
+                      aria-pressed="true"
+                      onclick="toggleFeaturePill(this, 'success')"
+                      class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-success/10 border border-success/40 text-success-dark font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-success/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md">802.11k 已开启</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-pressed="true"
+                      onclick="toggleFeaturePill(this, 'success')"
+                      class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-success/10 border border-success/40 text-success-dark font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-success/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md">802.11v 已开启</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-pressed="true"
+                      onclick="toggleFeaturePill(this, 'success')"
+                      class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-success/10 border border-success/40 text-success-dark font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-success/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md">MU-MIMO 已开启</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-pressed="false"
+                      onclick="toggleFeaturePill(this, 'warning')"
+                      class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-warning/15 border border-warning/45 text-light-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-warning/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+                      <span data-design-text-token="label-md">802.11r 关闭</span>
+                    </button>
+                  </div>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    802.11k/v 与 MU-MIMO 可提升多设备并发与智能切换体验；单台主路由组网建议保持 802.11r 关闭以确保老旧终端兼容性。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: 高级设置 (Hidden by default) -->
+            <div id="panel-advanced" role="tabpanel" aria-labelledby="tab-advanced" hidden class="flex flex-col divide-y divide-light-outline/70 border-t border-light-outline/70">
+              <div class="py-gutter-lg flex flex-col md:flex-row md:items-start gap-gutter-sm md:gap-gutter-lg">
+                <label for="tx-power" class="w-full md:w-[230px] shrink-0 pt-2 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">
+                  发射功率 (TX Power)
+                </label>
+                <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs max-w-[520px]">
+                  <select
+                    id="tx-power"
+                    name="tx_power"
+                    class="w-full rounded-md bg-light-surface border border-light-outline px-gutter-md py-2.5 font-body text-body-md text-light-on-surface transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/25"
+                  >
+                    <option value="max" selected>最大功率 (23 dBm · 穿墙增强)</option>
+                    <option value="high">标准高功率 (20 dBm)</option>
+                    <option value="medium">均衡节能 (17 dBm)</option>
+                  </select>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    调节射频放大器输出功率；大户型建议保持最大功率以提升边缘信号覆盖。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 3: MAC 过滤 (Hidden by default) -->
+            <div id="panel-mac" role="tabpanel" aria-labelledby="tab-mac" hidden class="flex flex-col divide-y divide-light-outline/70 border-t border-light-outline/70">
+              <div class="py-gutter-lg flex flex-col md:flex-row md:items-start gap-gutter-sm md:gap-gutter-lg">
+                <label for="mac-policy" class="w-full md:w-[230px] shrink-0 pt-2 font-label text-label-md text-light-on-surface" data-design-text-token="label-md">
+                  MAC 访问控制策略
+                </label>
+                <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs max-w-[520px]">
+                  <select
+                    id="mac-policy"
+                    name="mac_policy"
+                    class="w-full rounded-md bg-light-surface border border-light-outline px-gutter-md py-2.5 font-body text-body-md text-light-on-surface transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/25"
+                  >
+                    <option value="disabled" selected>禁用过滤 (允许所有设备接入)</option>
+                    <option value="allow">仅允许列表中的 MAC 地址</option>
+                    <option value="deny">禁止列表中的 MAC 地址</option>
+                  </select>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    按硬件物理地址控制无线客户端接入权限，启用白名单可进一步增强内网隔离安全性。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Page Actions Row -->
+            <footer class="pt-gutter-lg border-t border-light-outline flex flex-wrap items-center justify-end gap-gutter-md">
+              <button
+                type="reset"
+                class="inline-flex items-center justify-center rounded-md bg-light-surface border border-light-outline px-gutter-lg py-2.5 font-label text-label-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+              >
+                <span data-design-text-token="label-md">重置</span>
+              </button>
+
+              <button
+                type="submit"
+                class="inline-flex items-center justify-center gap-gutter-sm rounded-md bg-gradient-to-r from-primary-30 to-primary-40 px-gutter-lg py-2.5 font-label text-label-md text-light-surface shadow-[0_8px_20px_-4px_rgba(30,136,229,0.45)] transition-opacity duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent active:scale-[0.99]"
+              >
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+                <span data-design-text-token="label-md">保存并应用</span>
+              </button>
+            </footer>
+          </form>
+        </section>
+      </main>
+
+      <!-- Footer -->
+      <footer class="px-gutter-lg py-gutter-lg text-center">
+        <span class="font-label text-label-sm text-light-on-surface/75" data-design-text-token="label-sm">Powered by LuCI · Athena Theme</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    function switchWirelessTab(tabName) {
+      var tabs = ['basic', 'advanced', 'mac'];
+      var activeClasses = 'px-gutter-md py-2 rounded-full bg-gradient-to-r from-primary-30 to-primary-40 text-light-surface font-label text-label-md shadow-[0_6px_16px_-4px_rgba(30,136,229,0.4)] transition-opacity duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue';
+      var inactiveClasses = 'px-gutter-md py-2 rounded-full bg-light-surface-muted text-light-on-surface/80 font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-light-outline/60 hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue';
+
+      tabs.forEach(function(name) {
+        var btn = document.getElementById('tab-' + name);
+        var panel = document.getElementById('panel-' + name);
+        if (!btn || !panel) return;
+        var isActive = name === tabName;
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        btn.className = isActive ? activeClasses : inactiveClasses;
+        if (isActive) {
+          panel.removeAttribute('hidden');
+        } else {
+          panel.setAttribute('hidden', '');
+        }
+      });
+    }
+
+    function toggleFeaturePill(btn, mode) {
+      var pressed = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+    }
+
+    function handleSave(event) {
+      event.preventDefault();
+      return false;
+    }
+  </script>
+</body>
+</html>

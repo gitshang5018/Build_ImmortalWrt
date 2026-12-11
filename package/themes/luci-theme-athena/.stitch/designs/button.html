@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Button — ImmortalWrt Athena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-deep-navy text-text-primary p-gutter-xl max-w-5xl mx-auto min-h-screen">
+
+  <header class="mb-section">
+    <h1 class="font-headline text-headline-md text-text-primary mb-gutter-sm">Button</h1>
+    <p class="font-body text-body-md text-text-secondary">
+      Interactive action triggers for authentication submission, password visibility toggles, and secondary router controls.
+    </p>
+  </header>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">primary</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Use for the primary form submission action on the login card. Uses a deep royal-blue to cyan gradient with luminous outer glow.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-lg">
+      <div class="flex flex-col items-start gap-gutter-xs">
+        <span class="font-label text-label-sm text-text-secondary">Default</span>
+        <!-- COMPONENT: button-primary -->
+        <button
+          data-component-id="button-primary"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="inline-flex items-center justify-center rounded-md bg-gradient-to-r from-royal-blue to-cyan-accent px-gutter-lg py-3 text-deep-navy shadow-[0_8px_24px_-4px_rgba(30,136,229,0.45)] transition-opacity duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent active:scale-[0.99]"
+        >
+          <span class="font-body text-label-lg" data-design-text-token="label-lg">登 录</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col items-start gap-gutter-xs">
+        <span class="font-label text-label-sm text-text-secondary">Disabled</span>
+        <!-- COMPONENT: button-primary-disabled -->
+        <button
+          data-component-id="button-primary-disabled"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          disabled
+          class="inline-flex items-center justify-center rounded-md bg-neutral-20 px-gutter-lg py-3 text-text-secondary opacity-60 cursor-not-allowed"
+        >
+          <span class="font-body text-label-lg" data-design-text-token="label-lg">登 录</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">icon</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Use for compact inline controls such as password visibility toggles inside input fields.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-md">
+      <!-- COMPONENT: button-icon -->
+      <button
+        data-component-id="button-icon"
+        data-component-type="button"
+        data-component-variant="icon"
+        type="button"
+        aria-label="Toggle password visibility"
+        class="inline-flex items-center justify-center rounded-sm p-gutter-xs text-text-secondary transition-colors duration-state-change ease-state-change hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+      >
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">with-icon</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Use when an action benefits from a leading directional or security icon alongside its label.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-md">
+      <!-- COMPONENT: button-with-icon -->
+      <button
+        data-component-id="button-with-icon"
+        data-component-type="button"
+        data-component-variant="with-icon"
+        type="button"
+        class="inline-flex items-center justify-center gap-gutter-sm rounded-md bg-gradient-to-r from-royal-blue to-cyan-accent px-gutter-lg py-3 text-deep-navy shadow-[0_8px_24px_-4px_rgba(30,136,229,0.45)] transition-opacity duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent"
+      >
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock_open</span>
+        <span class="font-body text-label-lg" data-design-text-token="label-lg">登 录</span>
+      </button>
+    </div>
+  </section>
+
+</body>
+</html>

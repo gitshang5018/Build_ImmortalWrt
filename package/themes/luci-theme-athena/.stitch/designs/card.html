@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Card — ImmortalWrt Athena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-deep-navy text-text-primary p-gutter-xl max-w-5xl mx-auto min-h-screen">
+
+  <header class="mb-section">
+    <h1 class="font-headline text-headline-md text-text-primary mb-gutter-sm">Card</h1>
+    <p class="font-body text-body-md text-text-secondary">
+      Frosted glass surface containers with 24px backdrop blur, 24px rounded corners, and a 1px royal-blue to muted-gold gradient border.
+    </p>
+  </header>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">elevated</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Primary frosted glass container for the centered router login card and elevated status panels.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-lg">
+      <div class="p-[1px] rounded-xl bg-gradient-to-br from-royal-blue/60 via-cyan-accent/30 to-muted-gold/60 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.65)] max-w-[420px] w-full">
+        <!-- COMPONENT: card-elevated -->
+        <article
+          data-component-id="card-elevated"
+          data-component-type="card"
+          data-component-variant="elevated"
+          class="rounded-xl bg-surface-card/85 backdrop-blur-[24px] p-gutter-xl flex flex-col gap-gutter-lg"
+        >
+          <!-- SLOT: header -->
+          <header class="flex flex-col items-center text-center gap-gutter-xs">
+            <h3 class="font-headline text-headline-md text-text-primary" data-design-text-token="headline-md">ImmortalWrt</h3>
+            <p class="font-body text-body-sm text-text-secondary" data-design-text-token="body-sm">智能路由系统</p>
+          </header>
+          <!-- SLOT: body -->
+          <div class="flex flex-col gap-gutter-md">
+            <p class="font-body text-body-md text-text-secondary" data-design-text-token="body-md">Frosted glass container with deep ambient shadow and gradient hairline border.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">action</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Glass card with a dedicated footer slot for system attribution or action rows.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-lg">
+      <div class="p-[1px] rounded-xl bg-gradient-to-br from-royal-blue/60 via-cyan-accent/30 to-muted-gold/60 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.65)] max-w-[420px] w-full">
+        <!-- COMPONENT: card-action -->
+        <article
+          data-component-id="card-action"
+          data-component-type="card"
+          data-component-variant="action"
+          class="rounded-xl bg-surface-card/85 backdrop-blur-[24px] p-gutter-xl flex flex-col gap-gutter-lg"
+        >
+          <!-- SLOT: header -->
+          <header class="flex flex-col gap-gutter-xs">
+            <h3 class="font-headline text-headline-md text-text-primary" data-design-text-token="headline-md">Router Access</h3>
+            <p class="font-body text-body-sm text-text-secondary" data-design-text-token="body-sm">Secure gateway administration</p>
+          </header>
+          <!-- SLOT: body -->
+          <div>
+            <p class="font-body text-body-md text-text-secondary" data-design-text-token="body-md">Authenticate to manage interfaces, firewall rules, and wireless radios.</p>
+          </div>
+          <!-- SLOT: actions -->
+          <footer class="pt-gutter-sm border-t border-border-subtle/50 text-center">
+            <span class="font-label text-label-sm text-text-secondary" data-design-text-token="label-sm">Powered by LuCI</span>
+          </footer>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">interactive</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Clickable glass card for navigation or quick-action tiles.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-lg">
+      <!-- COMPONENT: card-interactive -->
+      <a
+        href="#status"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="rounded-xl bg-surface-card/85 backdrop-blur-[24px] border border-border-subtle/60 p-gutter-lg flex flex-col gap-gutter-sm transition-colors duration-state-change ease-state-change hover:border-royal-blue/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue max-w-[320px]"
+      >
+        <!-- SLOT: header -->
+        <header class="flex flex-col gap-gutter-xs">
+          <h3 class="font-headline text-headline-md text-text-primary" data-design-text-token="headline-md">System Status</h3>
+          <p class="font-body text-body-sm text-text-secondary" data-design-text-token="body-sm">View network diagnostics</p>
+        </header>
+        <!-- SLOT: body -->
+        <div>
+          <p class="font-body text-body-md text-text-secondary" data-design-text-token="body-md">Inspect uptime, memory, and active WAN links.</p>
+        </div>
+      </a>
+
+      <!-- COMPONENT: card-interactive-2 -->
+      <div
+        role="button"
+        tabindex="0"
+        data-component-id="card-interactive-2"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="rounded-xl bg-surface-card/85 backdrop-blur-[24px] border border-border-subtle/60 p-gutter-lg flex flex-col gap-gutter-sm transition-colors duration-state-change ease-state-change hover:border-royal-blue/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue max-w-[320px] cursor-pointer"
+      >
+        <!-- SLOT: header -->
+        <header class="flex flex-col gap-gutter-xs">
+          <h3 class="font-headline text-headline-md text-text-primary" data-design-text-token="headline-md">Quick Action</h3>
+          <p class="font-body text-body-sm text-text-secondary" data-design-text-token="body-sm">Trigger diagnostic check</p>
+        </header>
+        <!-- SLOT: body -->
+        <div>
+          <p class="font-body text-body-md text-text-secondary" data-design-text-token="body-md">Run an immediate gateway health check.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

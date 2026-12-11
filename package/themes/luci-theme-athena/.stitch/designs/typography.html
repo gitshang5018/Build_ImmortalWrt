@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Typography — ImmortalWrt Athena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-deep-navy text-text-primary p-gutter-xl max-w-5xl mx-auto min-h-screen">
+
+  <header class="mb-section">
+    <h1 class="font-headline text-headline-md text-text-primary mb-gutter-sm">Typography</h1>
+    <p class="font-body text-body-md text-text-secondary">
+      Bilingual sans-serif type scale pairing Inter for Latin hostnames and labels with Noto Sans SC for Simplified Chinese UI copy.
+    </p>
+  </header>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">display</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Bold 22px hostname title displayed below the Athena logo mark.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-md">
+      <!-- COMPONENT: typography-display -->
+      <h1
+        data-component-id="typography-display"
+        data-component-type="typography"
+        data-component-variant="display"
+        data-design-text-token="headline-md"
+        class="font-headline text-headline-md text-text-primary"
+      >ImmortalWrt</h1>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">body</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Muted subtitle copy in Simplified Chinese and standard body text.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-md">
+      <!-- COMPONENT: typography-body -->
+      <p
+        data-component-id="typography-body"
+        data-component-type="typography"
+        data-component-variant="body"
+        data-design-text-token="body-sm"
+        class="font-body text-body-sm text-text-secondary"
+      >智能路由系统</p>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">label</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Semibold 12.5px form field labels and muted footer attribution.
+    </p>
+    <div class="flex flex-wrap items-center gap-gutter-lg">
+      <!-- COMPONENT: typography-label -->
+      <span
+        data-component-id="typography-label"
+        data-component-type="typography"
+        data-component-variant="label"
+        data-design-text-token="label-md"
+        class="font-label text-label-md text-text-secondary"
+      >Username / 用户名</span>
+    </div>
+  </section>
+
+</body>
+</html>

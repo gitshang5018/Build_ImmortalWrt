@@ -54,10 +54,16 @@
         isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       }
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-      
+
+      var meta = document.getElementById('athena-theme-color');
+      if (meta) meta.setAttribute('content', isDark ? '#0B1120' : '#1E88E5');
+
+      // 内联 SVG 图标（离线可用，不用 emoji / 图标字体）
+      var sunSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+      var moonSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
       const icon = document.getElementById('athena-theme-icon');
       if (icon) {
-        icon.innerHTML = isDark ? '☀️' : '🌙';
+        icon.innerHTML = isDark ? sunSvg : moonSvg;
         icon.setAttribute('title', isDark ? '切换至明亮模式' : '切换至暗黑模式');
       }
     },
@@ -250,7 +256,7 @@
               <span class="temp-pill cool" id="athena-w24-badge">Radio1</span>
             </div>
             <div class="athena-stat-value" id="athena-w24-temp">-- °C</div>
-            <div class="athena-stat-subtitle">IPQ6010 内置 QCN5022</div>
+            <div class="athena-stat-subtitle">2.4GHz 射频温度</div>
           </div>
 
           <!-- 雅典娜 5.8G 频段 -->
@@ -260,7 +266,7 @@
               <span class="temp-pill cool" id="athena-w58-badge">Radio0</span>
             </div>
             <div class="athena-stat-value" id="athena-w58-temp">-- °C</div>
-            <div class="athena-stat-subtitle">IPQ6010 内置 QCN5052</div>
+            <div class="athena-stat-subtitle">5.8GHz 射频温度</div>
           </div>
 
           <!-- 雅典娜 5.2G 电竞频段 -->
@@ -270,7 +276,7 @@
               <span class="temp-pill cool" id="athena-w52-badge">Radio2</span>
             </div>
             <div class="athena-stat-value" id="athena-w52-temp">-- °C</div>
-            <div class="athena-stat-subtitle">QCN9074 4x4 160MHz</div>
+            <div class="athena-stat-subtitle">5.2GHz 射频温度</div>
           </div>
 
           <!-- 内存与一键清理 -->
@@ -280,7 +286,7 @@
               <div style="font-size: 12px; color: var(--text-secondary);">释放系统 PageCache / Slab 临时占用，提升高负载可用空间</div>
             </div>
             <button id="athena-drop-cache-btn" class="cbi-button" style="border-radius: 8px;">
-              🧹 立即释放缓存
+              立即释放缓存
             </button>
           </div>
         </div>
@@ -306,8 +312,8 @@
         .finally(() => {
           setTimeout(() => {
             btn.disabled = false;
-            btn.innerHTML = '✅ 释放完成';
-            setTimeout(() => { btn.innerHTML = '🧹 立即释放缓存'; }, 2000);
+            btn.innerHTML = '释放完成';
+            setTimeout(() => { btn.innerHTML = '立即释放缓存'; }, 2000);
           }, 600);
         });
     },

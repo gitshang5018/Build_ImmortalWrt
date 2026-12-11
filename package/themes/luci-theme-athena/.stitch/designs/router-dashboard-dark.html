@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImmortalWrt — 状态概览 (Dark)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .bg-athena-dark-atmosphere {
+      background-color: #0B1120;
+      background-image:
+        radial-gradient(ellipse 75% 45% at 20% 0%, rgba(30, 136, 229, 0.22) 0%, rgba(0, 188, 212, 0.08) 45%, rgba(11, 17, 32, 0) 75%),
+        radial-gradient(circle at 88% 85%, rgba(0, 188, 212, 0.14) 0%, rgba(11, 17, 32, 0) 45%);
+    }
+    .athena-dark-card-shadow {
+      box-shadow:
+        0 20px 44px -12px rgba(0, 0, 0, 0.65),
+        0 0 24px -4px rgba(0, 188, 212, 0.08),
+        0 0 0 1px rgba(51, 65, 85, 0.65);
+    }
+  </style>
+</head>
+<body class="bg-athena-dark-atmosphere text-dark-on-surface antialiased selection:bg-royal-blue/30 selection:text-dark-on-surface">
+  <div class="min-h-screen w-full flex flex-col lg:flex-row">
+    <!-- Left Glassy Deep Navy Sidebar Navigation (260px) -->
+    <aside class="w-full lg:w-sidebar lg:min-h-screen lg:sticky lg:top-0 lg:self-start shrink-0 bg-dark-surface-container/85 backdrop-blur-[20px] border-b lg:border-b-0 lg:border-r border-cyan-accent/20 shadow-[1px_0_24px_rgba(0,188,212,0.08)] px-gutter-md py-gutter-lg flex flex-col justify-between gap-gutter-xl z-30">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Header: Athena Logo + ImmortalWrt -->
+        <div class="flex items-center gap-gutter-md px-gutter-sm">
+          <div class="p-1 rounded-lg border border-muted-gold/80 shadow-[0_0_18px_rgba(201,162,39,0.22)] shrink-0">
+            <div class="w-10 h-10 rounded-md bg-gradient-to-br from-royal-blue to-cyan-accent flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(30,136,229,0.45)]">
+              <svg class="w-6 h-6 text-dark-surface" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M16 3L6 9.5V16.5C6 22.8 10.3 27.9 16 29.5C21.7 27.9 26 22.8 26 16.5V9.5L16 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M16 8L11.5 19.5H14.5L16 15.5L17.5 19.5H20.5L16 8Z" fill="currentColor"/>
+                <circle cx="16" cy="22.5" r="1.5" fill="currentColor"/>
+              </svg>
+            </div>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-dark-on-surface tracking-tight" data-design-text-token="headline-sm">ImmortalWrt</span>
+            <span class="font-body text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Athena 智能路由</span>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="主导航" class="flex flex-col gap-gutter-xs">
+          <a
+            href="#overview"
+            aria-current="page"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md bg-gradient-to-r from-primary-30 to-primary-40 text-dark-on-surface shadow-[0_8px_20px_-4px_rgba(30,136,229,0.5)] transition-opacity duration-state-change ease-state-change hover:opacity-95"
+          >
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">状态概览</span>
+          </a>
+
+          <a
+            href="#devices"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-dark-surface/70 hover:text-dark-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">devices</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">终端设备</span>
+          </a>
+
+          <a
+            href="#wireless"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-dark-surface/70 hover:text-dark-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">wifi</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">无线网络</span>
+          </a>
+
+          <a
+            href="#firewall"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-dark-surface/70 hover:text-dark-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">防火墙</span>
+          </a>
+
+          <a
+            href="#settings"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-dark-surface/70 hover:text-dark-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">系统设置</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Logout Link -->
+      <div class="pt-gutter-md border-t border-dark-outline/70">
+        <a
+          href="#logout"
+          class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-error-vivid/15 hover:text-error-vivid"
+        >
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">退出登录</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Sticky Translucent Top Bar -->
+      <header class="sticky top-0 z-20 bg-dark-surface/75 backdrop-blur-[16px] border-b border-dark-outline/70 px-gutter-lg lg:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <!-- Left: Breadcrumb & Gold-Accent Online Badge -->
+        <div class="flex items-center gap-gutter-md">
+          <h1 class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">状态概览</h1>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-muted-gold/15 border border-muted-gold/50 text-dark-on-surface">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-label-sm text-dark-on-surface" data-design-text-token="label-sm">系统在线</span>
+          </span>
+        </div>
+
+        <!-- Right: Uptime, Theme Toggle, Logout -->
+        <div class="flex items-center gap-gutter-md">
+          <div class="hidden sm:flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-dark-surface-container border border-dark-outline">
+            <span class="material-symbols-outlined text-[16px] text-cyan-accent" aria-hidden="true">schedule</span>
+            <span class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">运行时间 14天 08小时 23分</span>
+          </div>
+
+          <button
+            type="button"
+            aria-label="切换主题模式"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-dark-surface-container border border-dark-outline text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:border-cyan-accent/60 hover:text-cyan-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="退出登录"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-dark-surface-container border border-dark-outline text-dark-on-surface-variant transition-colors duration-state-change ease-state-change hover:border-error-vivid/60 hover:text-error-vivid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dashboard Body -->
+      <main class="flex-1 px-gutter-lg lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg max-w-[1440px] w-full mx-auto">
+        <!-- Traffic Waveform Card (Full Width) -->
+        <section
+          aria-label="实时流量监测"
+          class="relative overflow-hidden rounded-card bg-dark-surface-container/90 backdrop-blur-[18px] athena-dark-card-shadow p-gutter-lg flex flex-col gap-gutter-lg"
+        >
+          <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/70 via-cyan-accent/60 to-muted-gold/70"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-headline-sm text-dark-on-surface" data-design-text-token="headline-sm">实时流量监测</h2>
+              <p class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">WAN 2.5G 接口 · 过去 30 分钟吞吐量曲线</p>
+            </div>
+
+            <!-- Legend Chips -->
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <div class="inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-royal-blue/15 border border-royal-blue/40">
+                <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+                <span class="font-body text-label-md text-dark-on-surface tabular-nums" data-design-text-token="label-md">下载 48.6 MB/s</span>
+              </div>
+              <div class="inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-cyan-accent/15 border border-cyan-accent/40">
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-accent" aria-hidden="true"></span>
+                <span class="font-body text-label-md text-dark-on-surface tabular-nums" data-design-text-token="label-md">上传 12.4 MB/s</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual-Line Smooth Area Chart -->
+          <div class="w-full">
+            <svg viewBox="0 0 920 220" class="w-full h-56 overflow-visible" role="img" aria-label="实时下载与上传流量波形图">
+              <defs>
+                <linearGradient id="darkDownloadGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1E88E5" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#1E88E5" stop-opacity="0.02"/>
+                </linearGradient>
+                <linearGradient id="darkUploadGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#00BCD4" stop-opacity="0.32"/>
+                  <stop offset="100%" stop-color="#00BCD4" stop-opacity="0.02"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Horizontal Gridlines & Y-Axis Labels -->
+              <g stroke="#334155" stroke-width="1" stroke-dasharray="4 4">
+                <line x1="56" y1="24" x2="904" y2="24"/>
+                <line x1="56" y1="74" x2="904" y2="74"/>
+                <line x1="56" y1="124" x2="904" y2="124"/>
+              </g>
+              <line x1="56" y1="174" x2="904" y2="174" stroke="#334155" stroke-width="1"/>
+
+              <g fill="#94A3B8" font-family="Inter, sans-serif" font-size="11" text-anchor="end">
+                <text x="48" y="28">60M</text>
+                <text x="48" y="78">40M</text>
+                <text x="48" y="128">20M</text>
+                <text x="48" y="178">0</text>
+              </g>
+
+              <!-- Download Area + Smooth Line (Royal Blue) -->
+              <path
+                d="M56,142 C110,136 145,92 200,98 C255,104 285,62 340,66 C395,70 430,114 485,102 C540,90 575,44 630,52 C685,60 720,88 775,72 C830,56 865,48 904,56 L904,174 L56,174 Z"
+                fill="url(#darkDownloadGrad)"
+              />
+              <path
+                d="M56,142 C110,136 145,92 200,98 C255,104 285,62 340,66 C395,70 430,114 485,102 C540,90 575,44 630,52 C685,60 720,88 775,72 C830,56 865,48 904,56"
+                fill="none"
+                stroke="#1E88E5"
+                stroke-width="2.75"
+                stroke-linecap="round"
+              />
+
+              <!-- Upload Area + Smooth Line (Cyan) -->
+              <path
+                d="M56,160 C110,158 145,144 200,148 C255,152 285,134 340,138 C395,142 430,156 485,146 C540,136 575,122 630,128 C685,134 720,146 775,138 C830,130 865,126 904,132 L904,174 L56,174 Z"
+                fill="url(#darkUploadGrad)"
+              />
+              <path
+                d="M56,160 C110,158 145,144 200,148 C255,152 285,134 340,138 C395,142 430,156 485,146 C540,136 575,122 630,128 C685,134 720,146 775,138 C830,130 865,126 904,132"
+                fill="none"
+                stroke="#00BCD4"
+                stroke-width="2.25"
+                stroke-linecap="round"
+              />
+
+              <!-- Active Endpoint Markers -->
+              <circle cx="904" cy="56" r="5" fill="#141D33" stroke="#1E88E5" stroke-width="2.5"/>
+              <circle cx="904" cy="132" r="4.5" fill="#141D33" stroke="#00BCD4" stroke-width="2.5"/>
+
+              <!-- X-Axis Time Labels -->
+              <g fill="#94A3B8" font-family="Inter, sans-serif" font-size="11" text-anchor="middle">
+                <text x="56" y="200">10:05</text>
+                <text x="225" y="200">10:10</text>
+                <text x="395" y="200">10:15</text>
+                <text x="565" y="200">10:20</text>
+                <text x="735" y="200">10:25</text>
+                <text x="904" y="200">10:30</text>
+              </g>
+            </svg>
+          </div>
+        </section>
+
+        <!-- Stat Cards (4 Across) -->
+        <section aria-label="核心系统指标" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
+          <!-- Stat 1: CPU 负载 -->
+          <article class="relative overflow-hidden h-full rounded-card bg-dark-surface-container/90 backdrop-blur-[18px] athena-dark-card-shadow p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/70 via-cyan-accent/50 to-muted-gold/60"></div>
+
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-10 h-10 rounded-md bg-royal-blue/15 text-primary-70 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">memory</span>
+                </div>
+                <span class="font-body text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">CPU 负载</span>
+              </div>
+              <span class="px-gutter-sm py-1 rounded-full bg-success/15 border border-success/40 font-label text-label-sm text-success tabular-nums" data-design-text-token="label-sm">48.5°C</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <span class="font-headline text-stat-lg text-dark-on-surface tabular-nums" data-design-text-token="stat-lg">12%</span>
+              <div class="w-full h-2 rounded-full bg-dark-surface overflow-hidden" role="progressbar" aria-valuenow="12" aria-valuemin="0" aria-valuemax="100" aria-label="CPU 负载 12%">
+                <div class="h-full w-[12%] rounded-full bg-gradient-to-r from-royal-blue to-cyan-accent"></div>
+              </div>
+            </div>
+
+            <p class="font-body text-body-sm text-dark-on-surface-variant" data-design-text-token="body-sm">4 核心 · ARMv8 架构</p>
+          </article>
+
+          <!-- Stat 2: 内存 -->
+          <article class="relative overflow-hidden h-full rounded-card bg-dark-surface-container/90 backdrop-blur-[18px] athena-dark-card-shadow p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/70 via-cyan-accent/50 to-muted-gold/60"></div>
+
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-10 h-10 rounded-md bg-cyan-accent/15 text-cyan-accent flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">storage</span>
+                </div>
+                <span class="font-body text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">内存</span>
+              </div>
+              <span class="px-gutter-sm py-1 rounded-full bg-warning/15 border border-warning/40 font-label text-label-sm text-warning tabular-nums" data-design-text-token="label-sm">52.0°C</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <span class="font-headline text-stat-lg text-dark-on-surface tabular-nums" data-design-text-token="stat-lg">38%</span>
+              <div class="w-full h-2 rounded-full bg-dark-surface overflow-hidden" role="progressbar" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100" aria-label="内存使用率 38%">
+                <div class="h-full w-[38%] rounded-full bg-gradient-to-r from-royal-blue to-cyan-accent"></div>
+              </div>
+            </div>
+
+            <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">780 MB / 2.0 GB 已使用</p>
+          </article>
+
+          <!-- Stat 3: 2.4GHz Wi-Fi -->
+          <article class="relative overflow-hidden h-full rounded-card bg-dark-surface-container/90 backdrop-blur-[18px] athena-dark-card-shadow p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/70 via-cyan-accent/50 to-muted-gold/60"></div>
+
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-10 h-10 rounded-md bg-royal-blue/15 text-primary-70 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">wifi</span>
+                </div>
+                <span class="font-body text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">2.4GHz Wi-Fi</span>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-success" aria-label="已开启"></span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-baseline gap-gutter-xs">
+                <span class="font-headline text-stat-lg text-dark-on-surface tabular-nums" data-design-text-token="stat-lg">8</span>
+                <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">台在线</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-dark-surface overflow-hidden" role="progressbar" aria-valuenow="42" aria-valuemin="0" aria-valuemax="100" aria-label="2.4GHz 信道利用率 42%">
+                <div class="h-full w-[42%] rounded-full bg-gradient-to-r from-royal-blue to-cyan-accent"></div>
+              </div>
+            </div>
+
+            <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">Radio1 · 信道 1</p>
+          </article>
+
+          <!-- Stat 4: 5.8GHz Wi-Fi -->
+          <article class="relative overflow-hidden h-full rounded-card bg-dark-surface-container/90 backdrop-blur-[18px] athena-dark-card-shadow p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/70 via-cyan-accent/50 to-muted-gold/60"></div>
+
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <div class="w-10 h-10 rounded-md bg-cyan-accent/15 text-cyan-accent flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">wifi_tethering</span>
+                </div>
+                <span class="font-body text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">5.8GHz Wi-Fi</span>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-success" aria-label="已开启"></span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-baseline gap-gutter-xs">
+                <span class="font-headline text-stat-lg text-dark-on-surface tabular-nums" data-design-text-token="stat-lg">6</span>
+                <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">台在线</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-dark-surface overflow-hidden" role="progressbar" aria-valuenow="28" aria-valuemin="0" aria-valuemax="100" aria-label="5.8GHz 信道利用率 28%">
+                <div class="h-full w-[28%] rounded-full bg-gradient-to-r from-royal-blue to-cyan-accent"></div>
+              </div>
+            </div>
+
+            <p class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">Radio0 · 信道 149</p>
+          </article>
+        </section>
+
+        <!-- Port Matrix Card (Full Width) -->
+        <section
+          aria-label="物理端口矩阵"
+          class="relative overflow-hidden rounded-card bg-dark-surface-container/90 backdrop-blur-[18px] athena-dark-card-shadow p-gutter-lg flex flex-col gap-gutter-md"
+        >
+          <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/70 via-cyan-accent/60 to-muted-gold/70"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <h2 class="font-headline text-headline-sm text-dark-on-surface" data-design-text-token="headline-sm">物理端口状态</h2>
+            <span class="font-body text-body-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="body-sm">3 / 5 端口已连接</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-gutter-md">
+            <!-- WAN 2.5G (Active) -->
+            <div class="rounded-md bg-success/10 border border-success/40 shadow-[0_0_16px_rgba(52,199,89,0.12)] p-gutter-md flex items-center gap-gutter-md">
+              <div class="w-9 h-9 rounded-sm bg-success/15 text-success flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings_ethernet</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-dark-on-surface" data-design-text-token="label-md">WAN 2.5G</span>
+                <span class="font-body text-label-sm text-success tabular-nums" data-design-text-token="label-sm">2500Mb/s</span>
+              </div>
+            </div>
+
+            <!-- LAN 1 (Active) -->
+            <div class="rounded-md bg-success/10 border border-success/40 shadow-[0_0_16px_rgba(52,199,89,0.12)] p-gutter-md flex items-center gap-gutter-md">
+              <div class="w-9 h-9 rounded-sm bg-success/15 text-success flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings_ethernet</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-dark-on-surface" data-design-text-token="label-md">LAN 1 (1G)</span>
+                <span class="font-body text-label-sm text-success tabular-nums" data-design-text-token="label-sm">1000Mb/s</span>
+              </div>
+            </div>
+
+            <!-- LAN 2 (Active) -->
+            <div class="rounded-md bg-success/10 border border-success/40 shadow-[0_0_16px_rgba(52,199,89,0.12)] p-gutter-md flex items-center gap-gutter-md">
+              <div class="w-9 h-9 rounded-sm bg-success/15 text-success flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings_ethernet</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-dark-on-surface" data-design-text-token="label-md">LAN 2 (1G)</span>
+                <span class="font-body text-label-sm text-success tabular-nums" data-design-text-token="label-sm">1000Mb/s</span>
+              </div>
+            </div>
+
+            <!-- LAN 3 (Empty / Dimmed) -->
+            <div class="rounded-md bg-dark-surface/65 border border-dark-outline/70 p-gutter-md flex items-center gap-gutter-md">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-container text-dark-on-surface-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings_ethernet</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">LAN 3 (1G)</span>
+                <span class="font-body text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">未连接</span>
+              </div>
+            </div>
+
+            <!-- LAN 4 (Empty / Dimmed) -->
+            <div class="rounded-md bg-dark-surface/65 border border-dark-outline/70 p-gutter-md flex items-center gap-gutter-md">
+              <div class="w-9 h-9 rounded-sm bg-dark-surface-container text-dark-on-surface-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings_ethernet</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">LAN 4 (1G)</span>
+                <span class="font-body text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">未连接</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Footer -->
+      <footer class="px-gutter-lg py-gutter-lg text-center">
+        <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Powered by LuCI · Athena Theme</span>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

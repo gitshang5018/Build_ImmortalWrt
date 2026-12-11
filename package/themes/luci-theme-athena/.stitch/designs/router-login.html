@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImmortalWrt — 智能路由系统</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .bg-athena-atmosphere {
+      background-color: #0B1120;
+      background-image:
+        radial-gradient(circle at 15% 18%, rgba(30, 136, 229, 0.24) 0%, rgba(30, 136, 229, 0) 45%),
+        radial-gradient(circle at 85% 82%, rgba(0, 188, 212, 0.18) 0%, rgba(0, 188, 212, 0) 45%),
+        repeating-linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.025) 0px,
+          rgba(255, 255, 255, 0.025) 1px,
+          transparent 1px,
+          transparent 24px
+        );
+    }
+  </style>
+</head>
+<body class="bg-athena-atmosphere text-text-primary antialiased selection:bg-royal-blue/30 selection:text-text-primary">
+  <main class="min-h-screen w-full flex items-center justify-center p-page-margin">
+    <!-- Login Card Outer Gradient Border (Royal Blue to Muted Gold) -->
+    <div class="w-full max-w-[420px] p-[1px] rounded-xl bg-gradient-to-br from-royal-blue/75 via-cyan-accent/35 to-muted-gold/75 shadow-[0_25px_60px_-12px_rgba(0,0,0,0.75)]">
+      <!-- COMPONENT: card-elevated -->
+      <article
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="elevated"
+        class="rounded-xl bg-surface-card/85 backdrop-blur-[24px] px-gutter-xl py-section flex flex-col gap-gutter-xl"
+      >
+        <!-- Brand Header -->
+        <header class="flex flex-col items-center text-center gap-gutter-md">
+          <!-- Athena Logo Mark with Muted Gold Ring -->
+          <div class="p-1 rounded-lg border border-muted-gold/85 shadow-[0_0_24px_rgba(201,162,39,0.18)]">
+            <div class="w-14 h-14 rounded-md bg-gradient-to-br from-royal-blue to-cyan-accent flex items-center justify-center shadow-[0_8px_20px_-4px_rgba(30,136,229,0.45)]">
+              <svg class="w-8 h-8 text-deep-navy" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M16 3L6 9.5V16.5C6 22.8 10.3 27.9 16 29.5C21.7 27.9 26 22.8 26 16.5V9.5L16 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M16 8L11.5 19.5H14.5L16 15.5L17.5 19.5H20.5L16 8Z" fill="currentColor"/>
+                <circle cx="16" cy="22.5" r="1.5" fill="currentColor"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <!-- COMPONENT: typography-display -->
+            <h1
+              data-component-id="typography-display"
+              data-component-type="typography"
+              data-component-variant="display"
+              data-design-text-token="headline-md"
+              class="font-headline text-headline-md text-text-primary tracking-tight"
+            >ImmortalWrt</h1>
+            <!-- COMPONENT: typography-body -->
+            <p
+              data-component-id="typography-body"
+              data-component-type="typography"
+              data-component-variant="body"
+              data-design-text-token="body-sm"
+              class="font-body text-body-sm text-text-secondary"
+            >智能路由系统</p>
+          </div>
+        </header>
+
+        <!-- Authentication Form -->
+        <form id="login-form" class="flex flex-col gap-gutter-lg" onsubmit="return handleLogin(event);">
+          <div class="flex flex-col gap-gutter-md">
+            <!-- Username Field -->
+            <!-- COMPONENT: input-field-icon -->
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-sm w-full">
+              <span class="font-label text-label-md text-text-secondary" data-design-text-token="label-md">Username</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-gutter-md text-[18px] text-text-secondary pointer-events-none" aria-hidden="true">person</span>
+                <input
+                  id="luci_username"
+                  name="luci_username"
+                  type="text"
+                  value="root"
+                  autocomplete="username"
+                  placeholder="Enter username"
+                  class="w-full rounded-md bg-surface-input/75 border border-text-primary/15 pl-10 pr-gutter-md py-3 font-headline text-body-md text-text-primary placeholder:text-text-secondary/50 transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/35"
+                >
+              </div>
+            </label>
+
+            <!-- Password Field -->
+            <!-- COMPONENT: input-field-icon -->
+            <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-sm w-full">
+              <span class="font-label text-label-md text-text-secondary" data-design-text-token="label-md">Password</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-gutter-md text-[18px] text-text-secondary pointer-events-none" aria-hidden="true">lock</span>
+                <input
+                  id="luci_password"
+                  name="luci_password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter password"
+                  class="w-full rounded-md bg-surface-input/75 border border-text-primary/15 pl-10 pr-11 py-3 font-headline text-body-md text-text-primary placeholder:text-text-secondary/50 transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/35"
+                >
+                <!-- COMPONENT: button-icon -->
+                <button
+                  id="toggle-password"
+                  data-component-id="button-icon"
+                  data-component-type="button"
+                  data-component-variant="icon"
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  onclick="togglePasswordVisibility()"
+                  class="absolute right-gutter-sm inline-flex items-center justify-center rounded-sm p-gutter-xs text-text-secondary transition-colors duration-state-change ease-state-change hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                >
+                  <span id="toggle-password-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </label>
+          </div>
+
+          <!-- Submit Button -->
+          <!-- COMPONENT: button-primary -->
+          <button
+            data-component-id="button-primary"
+            data-component-type="button"
+            data-component-variant="primary"
+            type="submit"
+            class="w-full inline-flex items-center justify-center rounded-md bg-gradient-to-r from-royal-blue to-cyan-accent px-gutter-lg py-3 text-deep-navy shadow-[0_8px_24px_-4px_rgba(30,136,229,0.5)] transition-opacity duration-state-change ease-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-accent active:scale-[0.99]"
+          >
+            <span class="font-body text-label-lg" data-design-text-token="label-lg">登 录</span>
+          </button>
+        </form>
+
+        <!-- Card Footer -->
+        <footer class="pt-gutter-md border-t border-text-primary/10 text-center">
+          <span class="font-label text-label-sm text-text-secondary" data-design-text-token="label-sm">Powered by LuCI</span>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <script>
+    function togglePasswordVisibility() {
+      var input = document.getElementById('luci_password');
+      var icon = document.getElementById('toggle-password-icon');
+      if (!input || !icon) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+      return false;
+    }
+  </script>
+</body>
+</html>

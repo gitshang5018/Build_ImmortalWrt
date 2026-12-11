@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Input Field — ImmortalWrt Athena</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-deep-navy text-text-primary p-gutter-xl max-w-5xl mx-auto min-h-screen">
+
+  <header class="mb-section">
+    <h1 class="font-headline text-headline-md text-text-primary mb-gutter-sm">Input Field</h1>
+    <p class="font-body text-body-md text-text-secondary">
+      Dark glass form inputs with subtle light borders, semibold 12.5px labels, and royal-blue focus glow.
+    </p>
+  </header>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">text</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Standard dark glass input for username or hostname fields.
+    </p>
+    <div class="flex flex-wrap items-start gap-gutter-lg">
+      <!-- COMPONENT: input-field-text -->
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-sm w-full max-w-[340px]">
+        <span class="font-label text-label-md text-text-secondary" data-design-text-token="label-md">Username</span>
+        <input
+          type="text"
+          value="root"
+          placeholder="Enter username"
+          class="w-full rounded-md bg-surface-input/70 border border-text-primary/15 px-gutter-md py-3 font-headline text-body-md text-text-primary placeholder:text-text-secondary/60 transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/35"
+        >
+      </label>
+    </div>
+  </section>
+
+  <section class="mb-section">
+    <h2 class="font-headline text-headline-md text-text-primary mb-gutter-xs">with-icon</h2>
+    <p class="font-body text-body-sm text-text-secondary mb-gutter-lg">
+      Dark glass input with a leading icon for username or password authentication fields.
+    </p>
+    <div class="flex flex-wrap items-start gap-gutter-lg">
+      <!-- COMPONENT: input-field-icon -->
+      <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-sm w-full max-w-[340px]">
+        <span class="font-label text-label-md text-text-secondary" data-design-text-token="label-md">Password</span>
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-gutter-md text-[18px] text-text-secondary pointer-events-none" aria-hidden="true">lock</span>
+          <input
+            type="password"
+            placeholder="Enter password"
+            autocomplete="current-password"
+            class="w-full rounded-md bg-surface-input/70 border border-text-primary/15 pl-10 pr-gutter-md py-3 font-headline text-body-md text-text-primary placeholder:text-text-secondary/60 transition-colors duration-state-change ease-state-change focus:border-royal-blue focus:outline-none focus:ring-2 focus:ring-royal-blue/35"
+          >
+        </div>
+      </label>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -12,7 +12,7 @@
 	<div class="athena-login-card">
 		<img src="{{ media }}/img/logo.svg" alt="Logo" class="athena-login-logo">
 		<h1>{{ hostname }}</h1>
-		<p>雅典娜 AX6600 智能路由系统</p>
+		<p>智能路由系统</p>
 
 		{% if (fuser): %}
 			<div class="athena-error-box">

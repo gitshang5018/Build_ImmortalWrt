@@ -1,15 +1,39 @@
 /**
- * luci-theme-athena - Mobile & Responsive Layout Stylesheet
+ * luci-theme-athena — 移动端与响应式
+ *
+ * 只放媒体查询。桌面端样式见 cascade.css，深色令牌见 dark.css。
+ * 加载顺序：cascade.css → dark.css → mobile.css。
  */
 
+/* ================================================================
+   ≤992px：侧栏变抽屉（DESIGN.md §5）
+   ================================================================ */
 @media (max-width: 992px) {
+  /* 顶栏只留图标按钮：隐藏品牌徽章与文字型状态 */
+  a.showSide {
+    display: inline-flex;
+  }
+
+  .brand-badge {
+    display: none;
+  }
+
+  #indicators .label {
+    display: none;
+  }
+
+  header.athena-header {
+    padding: 0 16px;
+  }
+
+  /* 侧栏抽屉：默认移出，.active / .open 滑入 */
   .main-left {
     transform: translateX(-100%);
     box-shadow: 0 0 30px rgba(0, 0, 0, 0.25);
   }
 
-  .main-left.open,
-  .main-left.active {
+  .main-left.active,
+  .main-left.open {
     transform: translateX(0);
   }
 
@@ -17,6 +41,7 @@
     margin-left: 0;
   }
 
+  /* 遮罩：半透明 + blur 4px */
   .darkMask,
   .athena-mobile-backdrop {
     display: none;
@@ -25,49 +50,131 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(11, 17, 32, 0.55);
     backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     z-index: 95;
   }
 
   .darkMask.active,
   .athena-mobile-backdrop.active {
-    display: block !important;
+    display: block;
+  }
+
+  /* 顶栏 tab 横向滚动，避免挤占 */
+  #tabmenu ul.tabs,
+  ul.tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  #tabmenu ul.tabs > li,
+  ul.tabs > li {
+    flex-shrink: 0;
   }
 }
 
+/* ================================================================
+   ≤768px：表单堆叠、单列卡片、表格横向滚动
+   ================================================================ */
 @media (max-width: 768px) {
-  .container {
+  /* 容器内边距 16px 12px */
+  #maincontent {
     padding: 16px 12px;
   }
 
-  header.athena-header {
-    padding: 0 16px;
+  .container {
+    padding: 0;
   }
 
+  /* 表单上下结构：label 在上、字段全宽 */
   .cbi-value {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 6px;
   }
 
   .cbi-value-title {
     width: 100%;
+    padding-top: 0;
     margin-bottom: 2px;
   }
 
-  input[type="text"], input[type="password"], input[type="number"], select, textarea {
+  .cbi-value-field {
+    width: 100%;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input[type="email"],
+  input[type="url"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="date"],
+  input[type="time"],
+  input[type="range"],
+  input[type="file"],
+  select,
+  textarea {
     max-width: 100%;
   }
 
+  /* 统计卡单列 */
   .athena-grid {
     grid-template-columns: 1fr;
   }
 
-  table.cbi-section-table, table.table {
+  /* 表格横向滚动 */
+  .cbi-section-node,
+  .cbi-section-table {
+    overflow-x: auto;
+  }
+
+  table.cbi-section-table,
+  table.table,
+  .table {
     display: block;
     overflow-x: auto;
     white-space: nowrap;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* 卡片内边距收窄 */
+  .cbi-map,
+  .cbi-section,
+  .panel,
+  .cbi-section-node,
+  .cbi-tabgroup {
+    padding: 16px;
+  }
+
+  /* 操作按钮区左对齐、可换行 */
+  .cbi-page-actions,
+  .cbi-section-actions,
+  .page-actions {
+    justify-content: flex-start;
+  }
+
+  /* 顶栏 tab 胶囊收窄 */
+  .cbi-tabmenu {
+    gap: 6px;
+  }
+
+  .cbi-tabmenu > li > a {
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+
+  /* 登录卡收窄 */
+  .athena-login-card {
+    padding: 28px 20px;
+  }
+
+  /* 统计大数字收小一档 */
+  .athena-stat-value {
+    font-size: 26px;
   }
 }

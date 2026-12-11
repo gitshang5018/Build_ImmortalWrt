@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImmortalWrt — 终端设备</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .bg-athena-light-atmosphere {
+      background-color: #F6F7FB;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 55% 0%, rgba(30, 136, 229, 0.11) 0%, rgba(0, 188, 212, 0.05) 45%, rgba(246, 247, 251, 0) 75%),
+        radial-gradient(circle at 90% 18%, rgba(201, 162, 39, 0.05) 0%, rgba(201, 162, 39, 0) 35%);
+    }
+    .athena-card-shadow {
+      box-shadow:
+        0 12px 32px -8px rgba(22, 33, 58, 0.06),
+        0 2px 8px -2px rgba(22, 33, 58, 0.04),
+        0 0 0 1px rgba(226, 232, 240, 0.7);
+    }
+  </style>
+</head>
+<body class="bg-athena-light-atmosphere text-light-on-surface antialiased selection:bg-royal-blue/15 selection:text-light-on-surface">
+  <div class="min-h-screen w-full flex flex-col lg:flex-row">
+    <!-- Left Glass Sidebar Navigation (260px) -->
+    <aside class="w-full lg:w-sidebar lg:min-h-screen lg:sticky lg:top-0 lg:self-start shrink-0 bg-light-surface/80 backdrop-blur-[20px] border-b lg:border-b-0 lg:border-r border-light-outline/80 px-gutter-md py-gutter-lg flex flex-col justify-between gap-gutter-xl z-30">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Header: Athena Logo + ImmortalWrt -->
+        <div class="flex items-center gap-gutter-md px-gutter-sm">
+          <div class="p-1 rounded-lg border border-muted-gold/80 shadow-[0_0_16px_rgba(201,162,39,0.16)] shrink-0">
+            <div class="w-10 h-10 rounded-md bg-gradient-to-br from-royal-blue to-cyan-accent flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(30,136,229,0.4)]">
+              <svg class="w-6 h-6 text-light-surface" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M16 3L6 9.5V16.5C6 22.8 10.3 27.9 16 29.5C21.7 27.9 26 22.8 26 16.5V9.5L16 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M16 8L11.5 19.5H14.5L16 15.5L17.5 19.5H20.5L16 8Z" fill="currentColor"/>
+                <circle cx="16" cy="22.5" r="1.5" fill="currentColor"/>
+              </svg>
+            </div>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-light-on-surface tracking-tight" data-design-text-token="headline-sm">ImmortalWrt</span>
+            <span class="font-body text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Athena 智能路由</span>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="主导航" class="flex flex-col gap-gutter-xs">
+          <a
+            href="#overview"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">状态概览</span>
+          </a>
+
+          <a
+            href="#devices"
+            aria-current="page"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md bg-gradient-to-r from-primary-30 to-primary-40 text-light-surface shadow-[0_8px_20px_-4px_rgba(30,136,229,0.45)] transition-opacity duration-state-change ease-state-change hover:opacity-95"
+          >
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">devices</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">终端设备</span>
+          </a>
+
+          <a
+            href="#wireless"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">wifi</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">无线网络</span>
+          </a>
+
+          <a
+            href="#firewall"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">防火墙</span>
+          </a>
+
+          <a
+            href="#settings"
+            class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">系统设置</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Logout Link -->
+      <div class="pt-gutter-md border-t border-light-outline/70">
+        <a
+          href="#logout"
+          class="flex items-center gap-gutter-md px-gutter-md py-3 rounded-md text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:bg-error-vivid/10 hover:text-error-vivid"
+        >
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">退出登录</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Sticky Translucent Top Bar -->
+      <header class="sticky top-0 z-20 bg-light-surface/75 backdrop-blur-[16px] border-b border-light-outline/70 px-gutter-lg lg:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <!-- Left: Breadcrumb & Gold-Accent Online Badge -->
+        <div class="flex items-center gap-gutter-md">
+          <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">终端设备</h1>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-muted-gold/10 border border-muted-gold/45 text-light-on-surface">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-label-sm text-light-on-surface" data-design-text-token="label-sm">系统在线</span>
+          </span>
+        </div>
+
+        <!-- Right: Uptime, Theme Toggle, Logout -->
+        <div class="flex items-center gap-gutter-md">
+          <div class="hidden sm:flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-pearl-ivory border border-light-outline/80">
+            <span class="material-symbols-outlined text-[16px] text-royal-blue" aria-hidden="true">schedule</span>
+            <span class="font-body text-body-sm text-light-on-surface/75 tabular-nums" data-design-text-token="body-sm">运行时间 14天 08小时 23分</span>
+          </div>
+
+          <button
+            type="button"
+            aria-label="切换主题模式"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface border border-light-outline text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:border-royal-blue/50 hover:text-royal-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">light_mode</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="退出登录"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface border border-light-outline text-light-on-surface-variant transition-colors duration-state-change ease-state-change hover:border-error-vivid/50 hover:text-error-vivid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Client List Body -->
+      <main class="flex-1 px-gutter-lg lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-md max-w-[1440px] w-full mx-auto">
+        <!-- Summary Strip -->
+        <section aria-label="设备状态统计" class="flex flex-wrap items-center gap-gutter-sm">
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-light-surface border border-success/50 text-success-dark">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">在线 14 台</span>
+          </div>
+
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-light-surface-muted border border-light-outline text-light-on-surface/80">
+            <span class="w-2 h-2 rounded-full bg-light-on-surface-variant" aria-hidden="true"></span>
+            <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">离线 3 台</span>
+          </div>
+
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-full bg-royal-blue/10 border border-royal-blue/30 text-primary-30">
+            <span class="w-2 h-2 rounded-full bg-royal-blue" aria-hidden="true"></span>
+            <span class="font-label text-label-md tabular-nums" data-design-text-token="label-md">共 17 台</span>
+          </div>
+        </section>
+
+        <!-- Data Table Card -->
+        <section
+          aria-label="已连接终端列表"
+          class="relative overflow-hidden rounded-card bg-light-surface athena-card-shadow flex flex-col"
+        >
+          <!-- 1px Gradient Top Edge -->
+          <div class="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-royal-blue/60 via-cyan-accent/50 to-muted-gold/60"></div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-light-surface-muted border-b border-light-outline">
+                  <th scope="col" class="px-gutter-lg py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 whitespace-nowrap">状态</th>
+                  <th scope="col" class="px-gutter-md py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 whitespace-nowrap">设备名称</th>
+                  <th scope="col" class="px-gutter-md py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 whitespace-nowrap">IP 地址</th>
+                  <th scope="col" class="px-gutter-md py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 whitespace-nowrap">MAC 地址</th>
+                  <th scope="col" class="px-gutter-md py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 whitespace-nowrap">连接方式</th>
+                  <th scope="col" class="px-gutter-md py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 whitespace-nowrap">信号 / 速率</th>
+                  <th scope="col" class="px-gutter-md py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 whitespace-nowrap">厂商</th>
+                  <th scope="col" class="px-gutter-lg py-3.5 font-label text-label-sm uppercase tracking-wider text-light-on-surface/80 text-right whitespace-nowrap">操作</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline/70">
+                <!-- Row 1: Online 5.2G -->
+                <tr class="transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory/60">
+                  <td class="px-gutter-lg py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-success/10 border border-success/35 text-success-dark">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">在线</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-4">
+                    <div class="flex flex-col">
+                      <span class="font-headline text-body-md font-semibold text-light-on-surface whitespace-nowrap" data-design-text-token="body-md">MacBook-Pro-M3</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">主工作站</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">192.168.10.102</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">A4:83:E7:4C:19:02</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-royal-blue/10 border border-royal-blue/30 font-label text-label-sm text-primary-30" data-design-text-token="label-sm">5.2G</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">-42 dBm · 2402 Mbps</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Apple Inc.</span>
+                  </td>
+                  <td class="px-gutter-lg py-4 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center rounded-md border border-light-outline bg-light-surface px-gutter-sm py-1.5 font-label text-label-sm text-light-on-surface transition-colors duration-state-change ease-state-change hover:border-royal-blue hover:text-primary-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span data-design-text-token="label-sm">静态绑定</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Row 2: Online 5.2G -->
+                <tr class="transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory/60">
+                  <td class="px-gutter-lg py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-success/10 border border-success/35 text-success-dark">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">在线</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-4">
+                    <div class="flex flex-col">
+                      <span class="font-headline text-body-md font-semibold text-light-on-surface whitespace-nowrap" data-design-text-token="body-md">ROG-Strix-PC</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">书房电竞主机</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">192.168.10.108</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">3C:7C:3F:88:2B:91</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-royal-blue/10 border border-royal-blue/30 font-label text-label-sm text-primary-30" data-design-text-token="label-sm">5.2G</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">-46 dBm · 2402 Mbps</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">ASUSTeK</span>
+                  </td>
+                  <td class="px-gutter-lg py-4 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center rounded-md border border-light-outline bg-light-surface px-gutter-sm py-1.5 font-label text-label-sm text-light-on-surface transition-colors duration-state-change ease-state-change hover:border-royal-blue hover:text-primary-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span data-design-text-token="label-sm">静态绑定</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Row 3: Online LAN -->
+                <tr class="transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory/60">
+                  <td class="px-gutter-lg py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-success/10 border border-success/35 text-success-dark">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">在线</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-4">
+                    <div class="flex flex-col">
+                      <span class="font-headline text-body-md font-semibold text-light-on-surface whitespace-nowrap" data-design-text-token="body-md">DS923-NAS</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">私有云存储</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">192.168.10.20</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">00:11:32:E9:7A:54</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-success/10 border border-success/35 font-label text-label-sm text-success-dark" data-design-text-token="label-sm">LAN</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">有线全双工 · 1000 Mbps</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Synology</span>
+                  </td>
+                  <td class="px-gutter-lg py-4 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center rounded-md border border-light-outline bg-light-surface px-gutter-sm py-1.5 font-label text-label-sm text-light-on-surface transition-colors duration-state-change ease-state-change hover:border-royal-blue hover:text-primary-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span data-design-text-token="label-sm">静态绑定</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Row 4: Online 2.4G -->
+                <tr class="transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory/60">
+                  <td class="px-gutter-lg py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-success/10 border border-success/35 text-success-dark">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">在线</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-4">
+                    <div class="flex flex-col">
+                      <span class="font-headline text-body-md font-semibold text-light-on-surface whitespace-nowrap" data-design-text-token="body-md">Mi-Hub-Pro</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">客厅智能中枢</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">192.168.10.145</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">54:48:E6:1D:90:3C</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-cyan-accent/15 border border-cyan-accent/40 font-label text-label-sm text-secondary-20" data-design-text-token="label-sm">2.4G</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">-58 dBm · 144 Mbps</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Xiaomi</span>
+                  </td>
+                  <td class="px-gutter-lg py-4 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center rounded-md border border-light-outline bg-light-surface px-gutter-sm py-1.5 font-label text-label-sm text-light-on-surface transition-colors duration-state-change ease-state-change hover:border-royal-blue hover:text-primary-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span data-design-text-token="label-sm">静态绑定</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Row 5: Online 5.2G -->
+                <tr class="transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory/60">
+                  <td class="px-gutter-lg py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-success/10 border border-success/35 text-success-dark">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">在线</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-4">
+                    <div class="flex flex-col">
+                      <span class="font-headline text-body-md font-semibold text-light-on-surface whitespace-nowrap" data-design-text-token="body-md">Apple-TV-4K</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">客厅影音</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">192.168.10.161</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">D0:81:7A:33:F1:8E</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-royal-blue/10 border border-royal-blue/30 font-label text-label-sm text-primary-30" data-design-text-token="label-sm">5.2G</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">-49 dBm · 1201 Mbps</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Apple Inc.</span>
+                  </td>
+                  <td class="px-gutter-lg py-4 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center rounded-md border border-light-outline bg-light-surface px-gutter-sm py-1.5 font-label text-label-sm text-light-on-surface transition-colors duration-state-change ease-state-change hover:border-royal-blue hover:text-primary-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span data-design-text-token="label-sm">静态绑定</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <!-- Row 6: Offline (65% opacity) -->
+                <tr class="opacity-65 transition-opacity duration-state-change ease-state-change hover:opacity-100">
+                  <td class="px-gutter-lg py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-light-surface-muted border border-light-outline text-light-on-surface">
+                      <span class="w-1.5 h-1.5 rounded-full bg-light-on-surface-variant" aria-hidden="true"></span>
+                      <span class="font-label text-label-sm" data-design-text-token="label-sm">离线</span>
+                    </span>
+                  </td>
+                  <td class="px-gutter-md py-4">
+                    <div class="flex flex-col">
+                      <span class="font-headline text-body-md font-semibold text-light-on-surface whitespace-nowrap" data-design-text-token="body-md">iPad-Air-5</span>
+                      <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">备用平板</span>
+                    </div>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">192.168.10.174</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-mono text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">F8:4D:89:62:C4:11</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-royal-blue/10 border border-royal-blue/30 font-label text-label-sm text-primary-10" data-design-text-token="label-sm">5.2G</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface tabular-nums" data-design-text-token="body-sm">— · 已休眠</span>
+                  </td>
+                  <td class="px-gutter-md py-4 whitespace-nowrap">
+                    <span class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Apple Inc.</span>
+                  </td>
+                  <td class="px-gutter-lg py-4 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center rounded-md border border-light-outline bg-light-surface px-gutter-sm py-1.5 font-label text-label-sm text-light-on-surface transition-colors duration-state-change ease-state-change hover:border-royal-blue hover:text-primary-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+                    >
+                      <span data-design-text-token="label-sm">静态绑定</span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Table Footer -->
+          <footer class="px-gutter-lg py-gutter-md border-t border-light-outline/80 flex flex-wrap items-center justify-between gap-gutter-md">
+            <span class="font-body text-body-sm text-light-on-surface/80 tabular-nums" data-design-text-token="body-sm">显示 6 / 17 台设备</span>
+
+            <nav aria-label="分页导航" class="flex items-center gap-gutter-xs">
+              <button
+                type="button"
+                aria-label="上一页"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline bg-light-surface text-light-on-surface/80 transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+              >
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
+              </button>
+
+              <button
+                type="button"
+                aria-current="page"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-gradient-to-r from-primary-30 to-primary-40 font-label text-label-sm text-light-surface shadow-[0_4px_12px_-2px_rgba(30,136,229,0.4)] tabular-nums"
+              >1</button>
+
+              <button
+                type="button"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline bg-light-surface font-label text-label-sm text-light-on-surface/80 tabular-nums transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+              >2</button>
+
+              <button
+                type="button"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline bg-light-surface font-label text-label-sm text-light-on-surface/80 tabular-nums transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface"
+              >3</button>
+
+              <button
+                type="button"
+                aria-label="下一页"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md border border-light-outline bg-light-surface text-light-on-surface/80 transition-colors duration-state-change ease-state-change hover:bg-pearl-ivory hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-blue"
+              >
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+              </button>
+            </nav>
+          </footer>
+        </section>
+      </main>
+
+      <!-- Footer -->
+      <footer class="px-gutter-lg py-gutter-lg text-center">
+        <span class="font-label text-label-sm text-light-on-surface/75" data-design-text-token="label-sm">Powered by LuCI · Athena Theme</span>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

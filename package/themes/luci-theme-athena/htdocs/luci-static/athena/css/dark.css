@@ -1,68 +1,133 @@
 /**
- * luci-theme-athena - Dark Mode Theme Overrides
+ * luci-theme-athena — 深色模式
+ *
+ * 只放 [data-theme="dark"] 的令牌覆盖（DESIGN.md §2 深色列）+
+ * 深色下需要单独修正的组件。cascade.css 里不再重复写深色令牌块。
+ * 加载顺序：cascade.css → dark.css → mobile.css。
  */
 
 [data-theme="dark"] {
-  /* Dark Theme Surfaces */
+  /* ---------- §2 色板 · 深色 ---------- */
   --bg-main: #0B1120;
-  --bg-card: #1E293B;
-  --bg-sidebar: #1E293B;
-  --bg-header: rgba(30, 41, 59, 0.85);
-  --border-color: #334155;
-  --border-color-subtle: #293548;
+  --bg-card: #141D33;
+  --bg-sidebar: #101828;
+  --bg-header: rgba(20, 29, 51, 0.85);
+  --border-color: #263449;
+  --border-color-subtle: #1E2A3F;
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
   --text-muted: #64748B;
 
-  /* Form & Components */
+  /* 主色同浅色；焦点用青色 */
+  --primary-blue: #1E88E5;
+  --primary-blue-hover: #38BDF8;
+  --primary-blue-subtle: rgba(56, 189, 248, 0.12);
+  --secondary-cyan: #00BCD4;
+  --secondary-cyan-subtle: rgba(0, 188, 212, 0.12);
+  --primary-gradient: linear-gradient(135deg, #1E88E5, #00BCD4);
+  --gold: #C9A227;
+  --gold-subtle: rgba(201, 162, 39, 0.12);
+
+  --success-green: #34C759;
+  --success-green-subtle: rgba(52, 199, 89, 0.15);
+  --warning-orange: #FF9500;
+  --warning-orange-subtle: rgba(255, 149, 0, 0.15);
+  --error-red: #FF3B30;
+  --error-red-subtle: rgba(255, 59, 48, 0.15);
+  --info-blue: #38BDF8;
+  --info-blue-subtle: rgba(56, 189, 248, 0.12);
+
+  /* ---------- 输入（深色） ---------- */
   --input-bg: #0F172A;
   --input-border: #334155;
   --input-focus-border: #38BDF8;
   --input-focus-ring: rgba(56, 189, 248, 0.25);
 
-  /* Shadows */
+  /* ---------- 阴影（深色） ---------- */
   --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
   --elevated-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
-  --glow-primary: 0 4px 16px rgba(30, 136, 229, 0.5);
+  --glow-primary: 0 8px 24px rgba(30, 136, 229, 0.5);
 }
 
-[data-theme="dark"] input[type="text"],
-[data-theme="dark"] input[type="password"],
-[data-theme="dark"] input[type="number"],
-[data-theme="dark"] select,
-[data-theme="dark"] textarea {
-  background: var(--input-bg);
-  border-color: var(--input-border);
-  color: var(--text-primary);
+/* ---------- 深色页面底光晕 ---------- */
+[data-theme="dark"] body {
+  background-image: radial-gradient(ellipse 80% 50% at 50% -10%,
+    rgba(30, 136, 229, 0.16), transparent);
 }
 
-[data-theme="dark"] table.cbi-section-table th,
-[data-theme="dark"] table.table th {
-  background: #182234;
-  color: var(--text-secondary);
-  border-bottom-color: var(--border-color);
+/* ---------- 输入焦点底：深色变 #141D33（§4） ---------- */
+[data-theme="dark"] input[type="text"]:focus,
+[data-theme="dark"] input[type="password"]:focus,
+[data-theme="dark"] input[type="number"]:focus,
+[data-theme="dark"] input[type="email"]:focus,
+[data-theme="dark"] input[type="url"]:focus,
+[data-theme="dark"] input[type="search"]:focus,
+[data-theme="dark"] input[type="tel"]:focus,
+[data-theme="dark"] input[type="date"]:focus,
+[data-theme="dark"] input[type="time"]:focus,
+[data-theme="dark"] select:focus,
+[data-theme="dark"] textarea:focus,
+[data-theme="dark"] cbi-dropdown:focus,
+[data-theme="dark"] .cbi-dropdown:focus,
+[data-theme="dark"] cbi-dropdown[open],
+[data-theme="dark"] .cbi-dropdown[open] {
+  background: #141D33;
 }
 
-[data-theme="dark"] .cbi-value {
-  border-bottom-color: var(--border-color-subtle);
+/* 深色 select 箭头改为浅色 */
+[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
 }
 
+/* ---------- 按钮底 ---------- */
 [data-theme="dark"] .cbi-button,
-[data-theme="dark"] .btn {
+[data-theme="dark"] .btn,
+[data-theme="dark"] button {
   background: #273549;
   border-color: var(--border-color);
   color: var(--text-primary);
 }
 
 [data-theme="dark"] .cbi-button:hover,
-[data-theme="dark"] .btn:hover {
+[data-theme="dark"] .btn:hover,
+[data-theme="dark"] button:hover {
   background: #334155;
+  border-color: var(--text-secondary);
 }
 
-[data-theme="dark"] .cbi-progressbar {
+/* 主按钮 / 危险 / 变体在深色下保持原有配色（渐变与淡底不变） */
+[data-theme="dark"] .cbi-button-apply,
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .cbi-button-action {
+  background: var(--primary-gradient);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .cbi-button-save {
+  background: #273549;
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+[data-theme="dark"] .cbi-button-neutral {
+  background: #1E293B;
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+/* ---------- 表头底：#182234（§4） ---------- */
+[data-theme="dark"] .th,
+[data-theme="dark"] table th,
+[data-theme="dark"] table.cbi-section-table th,
+[data-theme="dark"] table.table th,
+[data-theme="dark"] .cbi-section-table-titles .th {
   background: #182234;
+  color: var(--text-secondary);
+  border-bottom-color: var(--border-color);
 }
 
+/* ---------- 顶栏图标按钮 ---------- */
 [data-theme="dark"] .athena-icon-btn {
   background: #1E293B;
   border-color: #334155;
@@ -73,4 +138,65 @@
   background: rgba(56, 189, 248, 0.15);
   color: #38BDF8;
   border-color: #38BDF8;
+}
+
+/* ---------- 侧栏激活项在深色下保持渐变 ---------- */
+[data-theme="dark"] .main-left .nav > li > a.active,
+[data-theme="dark"] .main-left .nav > li.active > a {
+  background: var(--primary-gradient);
+  color: #FFFFFF;
+}
+
+/* ---------- 进度条轨 + 文字（深色文字用白色 + 阴影，§4） ---------- */
+[data-theme="dark"] .cbi-progressbar {
+  background: #182234;
+}
+
+[data-theme="dark"] .cbi-progressbar::after {
+  color: #FFFFFF;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- 弹窗 ---------- */
+[data-theme="dark"] .cbi-modal,
+[data-theme="dark"] .modal {
+  background: rgba(11, 17, 32, 0.7);
+}
+
+[data-theme="dark"] .cbi-modal .modal-box,
+[data-theme="dark"] .modal .modal-box,
+[data-theme="dark"] .cbi-modal > div,
+[data-theme="dark"] .modal > div {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  box-shadow: var(--elevated-shadow);
+}
+
+/* ---------- 下拉弹出菜单 ---------- */
+[data-theme="dark"] cbi-dropdown > ul.dropdown,
+[data-theme="dark"] .cbi-dropdown > ul.dropdown {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  box-shadow: var(--elevated-shadow);
+}
+
+/* ---------- 表格行悬停：深色用更淡的蓝 ---------- */
+[data-theme="dark"] .tr:hover .td,
+[data-theme="dark"] table tbody tr:hover td,
+[data-theme="dark"] .cbi-section-table-row:hover .td {
+  background: rgba(56, 189, 248, 0.08);
+}
+
+/* ---------- 代码块 ---------- */
+[data-theme="dark"] code,
+[data-theme="dark"] pre {
+  background: var(--input-bg);
+  border-color: var(--border-color-subtle);
+  color: var(--text-primary);
+}
+
+/* ---------- 滚动条 ---------- */
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-color: var(--bg-main);
 }
