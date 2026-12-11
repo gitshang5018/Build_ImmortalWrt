@@ -466,8 +466,8 @@ func primaryInbound(settings model.SystemSettings) map[string]interface{} {
 			"listen_port": TProxyPort,
 		}
 	}
-	return 		{
-			"type":           "tun",
+	return map[string]interface{}{
+		"type":           "tun",
 			"tag":            "tun-in",
 			"interface_name": "tun0",
 			// 必须同时配 IPv6 地址, 否则 auto_route 只接管 IPv4, IPv6 流量绕过代理直连
