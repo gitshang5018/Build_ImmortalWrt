@@ -206,8 +206,9 @@ func TestApplyProxy(t *testing.T) {
 }
 
 func TestFetchReleasePrefersPlainTarball(t *testing.T) {
-	// release 里 -glibc 包排在前面时也不能选它: OpenWrt 是 musl, glibc 包跑不起来,
-	// 必须选静态链接的 plain 包 sing-box-1.14.8-linux-amd64.tar.gz
+	// OpenWrt 是 musl: 优先选 -musl 包; plain 包自 1.14.9 起是 glibc 链接,
+	// 在 musl 系统上 exec 会报 "no such file or directory", 只能作备选;
+	// -glibc 包明确跑不起来, 排最后
 	mockRelease := map[string]interface{}{
 		"tag_name": "v1.14.8",
 		"assets": []map[string]interface{}{
@@ -226,8 +227,8 @@ func TestFetchReleasePrefersPlainTarball(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchReleaseFromURL error: %v", err)
 	}
-	if info.AssetName != "sing-box-1.14.8-linux-amd64.tar.gz" {
-		t.Errorf("expected plain tarball, got %s (%s)", info.AssetName, info.DownloadURL)
+	if info.AssetName != "sing-box-1.14.8-linux-amd64-musl.tar.gz" {
+		t.Errorf("expected musl tarball, got %s (%s)", info.AssetName, info.DownloadURL)
 	}
 }
 

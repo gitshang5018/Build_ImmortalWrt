@@ -100,8 +100,9 @@ func (u *Updater) FetchReleaseFromURL(apiURL, targetOS, targetArch, proxy string
 	}
 
 	// 匹配最适合当前系统的 asset (如 sing-box-*-linux-amd64.tar.gz)
-	// 优先选静态链接的 plain 包: -glibc 包在 OpenWrt (musl) 上跑不起来, -musl 包次之;
-	// 之前按 release 顺序取第一个, amd64/mipsle 都会先命中 -glibc 包, 下下来也跑不了
+	// OpenWrt 用 musl libc: 优先选 -musl 包; plain 包自 1.14.9 起是 glibc 链接,
+	// 在 musl 系统上 exec 会报 "no such file or directory", 只能作备选;
+	// -glibc 包明确跑不起来, 排最后
 	var matchedURL, matchedName string
 	bestScore := 99
 	for _, asset := range ghRelease.Assets {
@@ -110,9 +111,9 @@ func (u *Updater) FetchReleaseFromURL(apiURL, targetOS, targetArch, proxy string
 			continue
 		}
 		score := 2
-		if strings.HasSuffix(lower, "-"+targetArch+".tar.gz") {
+		if strings.Contains(lower, "-musl") {
 			score = 0
-		} else if strings.Contains(lower, "-musl") {
+		} else if strings.HasSuffix(lower, "-"+targetArch+".tar.gz") {
 			score = 1
 		}
 		if score < bestScore {
