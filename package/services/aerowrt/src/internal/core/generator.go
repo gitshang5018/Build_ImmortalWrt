@@ -424,7 +424,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"listen":      "127.0.0.1",
 				"listen_port": 2080,
 			},
-		}, adgInbound(settings)..., dotInbound(settings)...),
+		}, append(adgInbound(settings), dotInbound(settings)...)...),
 		"outbounds": g.buildOutbounds(settings, nodes, effectiveGroups),
 		"route":     route,
 	}
