@@ -25,6 +25,8 @@ func TestTProxyChainText(t *testing.T) {
 		"priority mangle + 10",
 		"meta mark 0x100 return", // CN 绕过/回包不劫持
 		"fib daddr type local return",
+		"ip daddr 255.255.255.255 return",
+		"udp dport { 67, 68 } return",
 		"tproxy ip to :12345 meta mark set 0x200 accept",
 		"tproxy ip6 to :12345 meta mark set 0x200 accept",
 	} {

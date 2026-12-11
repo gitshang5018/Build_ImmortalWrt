@@ -50,6 +50,8 @@ func tproxyChainText() string {
 	meta mark %s return
 	ct direction reply return
 	fib daddr type local return
+	ip daddr 255.255.255.255 return
+	udp dport { 67, 68 } return
 	ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 224.0.0.0/4 } return
 	ip6 daddr { ::1/128, fc00::/7, fe80::/10, ff00::/8 } return
 	meta nfproto ipv4 meta l4proto { tcp, udp } tproxy ip to :%d meta mark set %s accept
