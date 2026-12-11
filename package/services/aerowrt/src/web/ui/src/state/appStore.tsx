@@ -14,8 +14,8 @@ import type {
 import { apiGet, apiPost } from '../api/client';
 
 // 全局应用状态：与旧版 app.js 的全局变量 + load*/save* 函数一一对应。
-// 数据加载策略与旧版一致：初始化时并行拉取；日志是唯一常驻轮询（3 秒）；
-// 其余数据只在初始化与操作成功后刷新。
+// 数据加载策略：初始化时并行拉取；常驻轮询：日志 3 秒、状态 5 秒、节点 30 秒；
+// 切回页面时立即刷新状态与节点；其余数据在初始化与操作成功后刷新。
 
 export interface AppStore {
   readonly status: StatusResponse | null;
@@ -78,6 +78,8 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [activeNodeId, setActiveNodeId] = useState('');
   const logTimerRef = useRef<number | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+  const nodesTimerRef = useRef<number | null>(null);
 
   const coreVersion = status?.core_version ?? '';
 
@@ -351,7 +353,8 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
     return Boolean(data.success);
   }, [loadStatus]);
 
-  // 初始化：与旧版 DOMContentLoaded 顺序一致，并行拉取；日志 3 秒轮询常驻
+  // 初始化：与旧版 DOMContentLoaded 顺序一致，并行拉取；常驻轮询：日志 3 秒、
+  // 状态 5 秒、节点 30 秒；切回页面时立即刷新状态与节点（开着页面回来不再是旧数据）
   useEffect(() => {
     void checkAuthStatus();
     void loadStatus();
@@ -364,6 +367,26 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
         void loadLogs();
       }, 3000);
     }
+    if (statusTimerRef.current === null) {
+      statusTimerRef.current = window.setInterval(() => {
+        void loadStatus();
+      }, 5000);
+    }
+    if (nodesTimerRef.current === null) {
+      nodesTimerRef.current = window.setInterval(() => {
+        void loadNodes();
+      }, 30000);
+    }
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') {
+        void loadStatus();
+        void loadNodes();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [checkAuthStatus, loadStatus, loadNodes, loadSettings, loadGroups, loadLogs]);
 
   const value = useMemo<AppStore>(
