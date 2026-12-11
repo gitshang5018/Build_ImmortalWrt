@@ -232,7 +232,7 @@ export function SettingsPage(): JSX.Element {
               <div className="flex flex-col gap-4 border-t border-hairline pt-3">
                 <Field
                   label="自定义规则来源"
-                  hint="每行一个 .srs 订阅地址（如 sing-geosite 的其他分类、anti-AD 规则集）；下载后与内置规则集一起拦截，单个来源失败不影响其他，7 天自动刷新一次。"
+                  hint="每行一个 .srs 或 .txt 订阅地址（.txt 支持 MosDNS v5 的 full:/domain:/keyword: 格式与纯域名列表，如 AWAvenue）；下载后与内置规则集一起拦截，单个来源失败不影响其他，7 天自动刷新一次。"
                 >
                   <TextAreaInput
                     rows={3}

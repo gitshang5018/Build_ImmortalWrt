@@ -204,6 +204,51 @@ func findRuleSet(name string) string {
 	return ""
 }
 
+// adsReject 为广告拦截的拒绝条件, 由 Generate 一次算好传给 buildRouteRules/buildDNS,
+// 避免两个 builder 各读一次磁盘。开关关闭时全为空。
+type adsReject struct {
+	ruleSets []string // .srs 规则集 tag (内置 geosite-ads + 自定义来源)
+	suffix   []string // domain_suffix: 设置里的自定义域名 + 文本来源的 domain:/裸域名
+	full     []string // domain: 文本来源的 full:
+	keyword  []string // domain_keyword: 文本来源的 keyword:
+}
+
+// findCustomAdBlockText 在规则集目录里找 <tag>.txt (文本广告来源的规范化文件)。
+func findCustomAdBlockText(tag string) string {
+	for _, dir := range RuleSetDirs {
+		p := filepath.Join(dir, tag+".txt")
+		if st, err := os.Stat(p); err == nil && st.Size() > 0 {
+			return p
+		}
+	}
+	return ""
+}
+
+// loadAdBlockTextFile 读回规范化的文本广告来源; 读不到或解析失败返回空,
+// 绝不因脏文件让配置生成失败。
+func loadAdBlockTextFile(path string) (full, suffix, keyword []string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, nil
+	}
+	return updater.ParseAdBlockTextList(data)
+}
+
+// appendUnique 合并去重保序。
+func appendUnique(dst, src []string) []string {
+	seen := map[string]bool{}
+	for _, d := range dst {
+		seen[d] = true
+	}
+	for _, d := range src {
+		if !seen[d] {
+			seen[d] = true
+			dst = append(dst, d)
+		}
+	}
+	return dst
+}
+
 // EffectiveDNSMode 返回实际使用的 DNS 模式: 选了 MosDNS 但 MosDNS 没在跑时自动回退到内置分流, 避免全网断解析。
 func EffectiveDNSMode(settings model.SystemSettings) model.DNSMode {
 	switch settings.DNSMode {
@@ -243,18 +288,27 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 	}
 	// 广告拦截规则集: 开关打开且文件已下载才注册, 文件缺失时静默不启用 (后台会继续下载),
 	// 绝不因规则集缺失让 sing-box 启动失败。内置规则集 + 自定义来源走同一条路:
-	// 每个自定义来源按 URL 派生 tag (updater.CustomAdBlockTag), 文件在磁盘上才注册。
-	adsTags := []string{}
+	// 每个自定义来源按 URL 派生 tag (updater.CustomAdBlockTag); .srs 来源有文件才注册规则集,
+	// .txt 来源有文件则解析出域名列表并入拒绝条件。
+	ads := adsReject{}
 	if settings.AdBlock {
 		if p := findRuleSet("geosite-category-ads-all"); p != "" {
 			ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": adsRuleSetTag, "format": "binary", "path": p})
-			adsTags = append(adsTags, adsRuleSetTag)
+			ads.ruleSets = append(ads.ruleSets, adsRuleSetTag)
 		}
+		ads.suffix = cleanRuleList(settings.AdBlockCustomDomains)
 		for _, raw := range settings.AdBlockSources {
 			tag := updater.CustomAdBlockTag(raw)
-			if p := findRuleSet(tag); p != "" {
+			if updater.IsAdBlockTextSource(raw) {
+				if p := findCustomAdBlockText(tag); p != "" {
+					f, s, k := loadAdBlockTextFile(p)
+					ads.full = appendUnique(ads.full, f)
+					ads.suffix = appendUnique(ads.suffix, s)
+					ads.keyword = appendUnique(ads.keyword, k)
+				}
+			} else if p := findRuleSet(tag); p != "" {
 				ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": tag, "format": "binary", "path": p})
-				adsTags = append(adsTags, tag)
+				ads.ruleSets = append(ads.ruleSets, tag)
 			}
 		}
 	}
@@ -265,7 +319,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		// 否则节点连接和 dns-direct 查询会被路由回 tun0 形成自环, 表现为"开了就断网"
 		"auto_detect_interface": true,
 		"final":                 finalOutbound(settings),
-		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", adsTags, settings.FakeIP),
+		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", ads, settings.FakeIP),
 	}
 	if len(ruleSets) > 0 {
 		route["rule_set"] = ruleSets
@@ -283,7 +337,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"default_mode":        "rule",
 			},
 		},
-		"dns": g.buildDNS(settings, geositeCN != "", adsTags, settings.FakeIP),
+		"dns": g.buildDNS(settings, geositeCN != "", ads, settings.FakeIP),
 		"inbounds": append([]map[string]interface{}{
 			{
 				"type":           "tun",
@@ -677,7 +731,7 @@ const tunAddr = "172.19.0.1/30"
 // tunAddr6 为 TUN 网卡 IPv6 地址 (ULA), 作用同 tunAddr
 const tunAddr6 = "fdfe:dcba:9876::1/126"
 
-func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool, adsTags []string, fakeIP bool) []map[string]interface{} {
+func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool, ads adsReject, fakeIP bool) []map[string]interface{} {
 	// 只按"源端口"放行路由器自身服务的回包 (LuCI/SSH/控制台被外网访问时)。
 	// 注意不能按目的端口放行 80/443: 那样所有网页流量都会直连, 代理形同虚设。
 	srcPorts := []int{22, 80, 443}
@@ -744,16 +798,20 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		rules = append(rules, map[string]interface{}{"ip_cidr": proxyIPs, "outbound": "proxy"})
 	}
 
-	if len(adsTags) > 0 {
+	if len(ads.ruleSets) > 0 {
 		// 广告拦截 (内置 + 自定义来源规则集): 放在自定义规则之后 (用户显式规则优先)、分流规则之前;
 		// no_drop: 避免触发 50 次/30 秒后自动改静默丢弃, 广告拦截要稳定拒绝而不是时有时无。
-		rules = append(rules, map[string]interface{}{"rule_set": adsTags, "action": "reject", "no_drop": true})
+		rules = append(rules, map[string]interface{}{"rule_set": ads.ruleSets, "action": "reject", "no_drop": true})
 	}
-	if settings.AdBlock {
-		// 广告拦截自定义域名: 与规则集同位置拦截 (含子域名)。
-		if domains := cleanRuleList(settings.AdBlockCustomDomains); len(domains) > 0 {
-			rules = append(rules, map[string]interface{}{"domain_suffix": domains, "action": "reject", "no_drop": true})
-		}
+	// 广告拦截自定义域名与文本来源域名: 与规则集同位置拦截。
+	if len(ads.suffix) > 0 {
+		rules = append(rules, map[string]interface{}{"domain_suffix": ads.suffix, "action": "reject", "no_drop": true})
+	}
+	if len(ads.full) > 0 {
+		rules = append(rules, map[string]interface{}{"domain": ads.full, "action": "reject", "no_drop": true})
+	}
+	if len(ads.keyword) > 0 {
+		rules = append(rules, map[string]interface{}{"domain_keyword": ads.keyword, "action": "reject", "no_drop": true})
 	}
 	if fakeIP && dnsMode != model.DNSModeMosDNS && settings.RoutingMode != "direct" {
 		// Fake-IP: 命中假 IP 段的连接走代理。放在广告拦截之后 (sniff 出的广告域名先被拦截),
@@ -856,8 +914,8 @@ func parseDNSServer(raw, tag string) map[string]interface{} {
 //   - custom: 用户自定义上游
 //
 // 所有模式都保留 dns-direct, 作为节点域名的解析器 (route.default_domain_resolver)。
-// 广告拦截 (hasAds) 在所有模式的 DNS 层先生效: 命中规则集的查询直接 REFUSED, 不再发给上游。
-func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, adsTags []string, fakeIP bool) map[string]interface{} {
+// 广告拦截 (ads) 在所有模式的 DNS 层先生效: 命中规则集/域名的查询直接 REFUSED, 不再发给上游。
+func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, ads adsReject, fakeIP bool) map[string]interface{} {
 	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5"}
 	mode := EffectiveDNSMode(settings)
 	// Fake-IP 与 MosDNS 互斥: MosDNS 的 remote_then_check 依赖真实 IP, 假 IP 会让它误判;
@@ -865,16 +923,20 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, ads
 	useFakeIP := fakeIP && mode != model.DNSModeMosDNS && settings.RoutingMode != "direct"
 
 	// 在 DNS 规则最前面插入广告拦截 (sing-box 1.14: {"action": "reject"} 默认回 REFUSED,
-	// no_drop 避免触发限流后改静默丢弃)。内置 + 自定义来源规则集一条规则, 自定义域名另起一条。
+	// no_drop 避免触发限流后改静默丢弃)。内置 + 自定义来源规则集、后缀域名、精确域名、关键字各一条。
 	prependAdsReject := func(cfg map[string]interface{}) map[string]interface{} {
 		var prepend []map[string]interface{}
-		if len(adsTags) > 0 {
-			prepend = append(prepend, map[string]interface{}{"rule_set": adsTags, "action": "reject", "no_drop": true})
+		if len(ads.ruleSets) > 0 {
+			prepend = append(prepend, map[string]interface{}{"rule_set": ads.ruleSets, "action": "reject", "no_drop": true})
 		}
-		if settings.AdBlock {
-			if domains := cleanRuleList(settings.AdBlockCustomDomains); len(domains) > 0 {
-				prepend = append(prepend, map[string]interface{}{"domain_suffix": domains, "action": "reject", "no_drop": true})
-			}
+		if len(ads.suffix) > 0 {
+			prepend = append(prepend, map[string]interface{}{"domain_suffix": ads.suffix, "action": "reject", "no_drop": true})
+		}
+		if len(ads.full) > 0 {
+			prepend = append(prepend, map[string]interface{}{"domain": ads.full, "action": "reject", "no_drop": true})
+		}
+		if len(ads.keyword) > 0 {
+			prepend = append(prepend, map[string]interface{}{"domain_keyword": ads.keyword, "action": "reject", "no_drop": true})
 		}
 		if len(prepend) == 0 {
 			return cfg

@@ -125,12 +125,41 @@ func (u *Updater) EnsureCustomAdBlockRuleSets(dir string, urls []string, proxy s
 	changed := false
 	var lastErr error
 	for _, raw := range cleanAdBlockSources(urls) {
+		tag := CustomAdBlockTag(raw)
+		if IsAdBlockTextSource(raw) {
+			// 文本来源: 下载后解析为域名列表, 规范化写回 <tag>.txt (MosDNS v5 格式);
+			// 解析出 0 条有效域名视为无效来源, 不写文件。
+			dst := filepath.Join(dir, tag+".txt")
+			if st, err := os.Stat(dst); err == nil && st.Size() > 0 && time.Since(st.ModTime()) < RuleSetMaxAge {
+				continue
+			}
+			data, err := fetchURLBytes(ApplyProxy(raw, proxy))
+			if err != nil {
+				lastErr = fmt.Errorf("%s: %w", tag, err)
+				continue
+			}
+			full, suffix, keyword := ParseAdBlockTextList(data)
+			if len(full)+len(suffix)+len(keyword) == 0 {
+				lastErr = fmt.Errorf("%s: no valid domains in text list", tag)
+				continue
+			}
+			if len(full)+len(suffix)+len(keyword) > MaxAdBlockTextEntries {
+				lastErr = fmt.Errorf("%s: text list too large (>%d entries)", tag, MaxAdBlockTextEntries)
+				continue
+			}
+			if err := atomicWriteFile(dst, normalizeAdBlockTextList(full, suffix, keyword)); err != nil {
+				lastErr = fmt.Errorf("%s: %w", tag, err)
+				continue
+			}
+			changed = true
+			continue
+		}
 		dst := filepath.Join(dir, CustomAdBlockFileName(raw))
 		if st, err := os.Stat(dst); err == nil && st.Size() > 0 && time.Since(st.ModTime()) < RuleSetMaxAge {
 			continue
 		}
 		if err := u.downloadRuleSet(ApplyProxy(raw, proxy), dst); err != nil {
-			lastErr = fmt.Errorf("%s: %w", CustomAdBlockTag(raw), err)
+			lastErr = fmt.Errorf("%s: %w", tag, err)
 			continue
 		}
 		changed = true
@@ -138,7 +167,153 @@ func (u *Updater) EnsureCustomAdBlockRuleSets(dir string, urls []string, proxy s
 	return changed, lastErr
 }
 
-// RuleSetMaxAge 超过该时长的规则集会尝试刷新 (刷新失败继续用旧文件)
+// IsAdBlockTextSource 判断自定义规则来源是否为文本域名列表 (.txt 后缀):
+// 支持 MosDNS v5 格式 (full:/domain:/keyword:) 与纯域名列表; 其余后缀一律按 .srs 二进制处理。
+func IsAdBlockTextSource(rawURL string) bool {
+	u := strings.ToLower(strings.TrimSpace(rawURL))
+	if i := strings.Index(u, "?"); i >= 0 {
+		u = u[:i]
+	}
+	if i := strings.Index(u, "#"); i >= 0 {
+		u = u[:i]
+	}
+	return strings.HasSuffix(u, ".txt")
+}
+
+// MaxAdBlockTextEntries 单个文本来源最多解析的条目数: 防止超大列表把生成的配置撑爆
+// (路由器内存有限); AWAvenue 这类千条级别的列表远低于上限。
+const MaxAdBlockTextEntries = 100000
+
+// validAdBlockDomain 校验域名: 仅允许字母数字、点、连字符、下划线, 至少含一个点,
+// 首尾不能是点或连字符。返回小写形式 (DNS 不区分大小写)。
+func validAdBlockDomain(s string) (string, bool) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimPrefix(s, "*.")
+	if s == "" || len(s) > 253 || strings.ContainsAny(s, " \t/:*") {
+		return "", false
+	}
+	if !strings.Contains(s, ".") || strings.HasPrefix(s, ".") || strings.HasSuffix(s, ".") ||
+		strings.HasPrefix(s, "-") || strings.HasSuffix(s, "-") {
+		return "", false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_') {
+			return "", false
+		}
+	}
+	return s, true
+}
+
+// ParseAdBlockTextList 解析文本广告规则列表, 返回 (精确域名 full, 后缀域名 domain, 关键字 keyword)。
+// 接受的行格式:
+//   full:example.com     精确匹配 (MosDNS v5)
+//   domain:example.com   后缀匹配, 含子域名 (MosDNS v5)
+//   keyword:ad           子串匹配 (MosDNS v5)
+//   example.com          裸域名, 按后缀匹配
+//   ||example.com^        AdBlock 风格, 按后缀匹配
+//   *.example.com         按后缀匹配
+// 注释 (# / ! / [Adblock Plus] 头) 与空行、非法行跳过; 各列表内去重保序。
+// 三个列表都为空时返回空 (调用方视为无效来源)。
+func ParseAdBlockTextList(data []byte) (full, suffix, keyword []string) {
+	seenFull := map[string]bool{}
+	seenSuffix := map[string]bool{}
+	seenKeyword := map[string]bool{}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "!") || strings.HasPrefix(line, "[") {
+			continue
+		}
+		kind, val := "", line
+		switch {
+		case strings.HasPrefix(line, "full:"):
+			kind, val = "full", strings.TrimSpace(line[len("full:"):])
+		case strings.HasPrefix(line, "domain:"):
+			kind, val = "suffix", strings.TrimSpace(line[len("domain:"):])
+		case strings.HasPrefix(line, "keyword:"):
+			kind, val = "keyword", strings.TrimSpace(line[len("keyword:"):])
+		case strings.HasPrefix(line, "||"):
+			kind, val = "suffix", strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(line, "||"), "^"))
+			if i := strings.Index(val, "$"); i >= 0 {
+				val = val[:i]
+			}
+		case strings.HasPrefix(line, "*."):
+			kind, val = "suffix", line
+		default:
+			kind, val = "suffix", line
+		}
+		if kind == "keyword" {
+			val = strings.ToLower(strings.TrimSpace(val))
+			if val == "" || strings.ContainsAny(val, " \t/") || len(val) > 253 {
+				continue
+			}
+			if !seenKeyword[val] {
+				seenKeyword[val] = true
+				keyword = append(keyword, val)
+			}
+			continue
+		}
+		d, ok := validAdBlockDomain(val)
+		if !ok {
+			continue
+		}
+		if kind == "full" {
+			if !seenFull[d] {
+				seenFull[d] = true
+				full = append(full, d)
+			}
+		} else {
+			if !seenSuffix[d] {
+				seenSuffix[d] = true
+				suffix = append(suffix, d)
+			}
+		}
+	}
+	return full, suffix, keyword
+}
+
+// normalizeAdBlockTextList 把解析结果写回 MosDNS v5 格式 (full:/domain:/keyword: 各一行),
+// 供生成器用同一解析函数读回; 注释与非法行已被剔除。
+func normalizeAdBlockTextList(full, suffix, keyword []string) []byte {
+	var b strings.Builder
+	for _, d := range full {
+		b.WriteString("full:" + d + "\n")
+	}
+	for _, d := range suffix {
+		b.WriteString("domain:" + d + "\n")
+	}
+	for _, k := range keyword {
+		b.WriteString("keyword:" + k + "\n")
+	}
+	return []byte(b.String())
+}
+
+// fetchURLBytes 取回 URL 内容 (60 秒超时, 最多 16MB, 非 200 报错)。
+func fetchURLBytes(rawURL string) ([]byte, error) {
+	client := &http.Client{Timeout: 60 * time.Second}
+	req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "aerowrt-updater")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+}
+
+// atomicWriteFile 先写临时文件再原子替换, 避免半截文件让 sing-box 启动失败。
+func atomicWriteFile(dst string, data []byte) error {
+	tmp := dst + ".tmp"
+	if err := os.WriteFile(tmp, data, 0644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
 var RuleSetMaxAge = 7 * 24 * time.Hour
 
 // EnsureRuleSets 确保 dir 下存在 geoip-cn.srs / geosite-cn.srs, 返回是否有文件被新增或更新。
@@ -172,21 +347,7 @@ func (u *Updater) EnsureRuleSets(dir, proxy string) (bool, error) {
 }
 
 func (u *Updater) downloadRuleSet(url, dst string) error {
-	client := &http.Client{Timeout: 60 * time.Second}
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "aerowrt-updater")
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	data, err := fetchURLBytes(url)
 	if err != nil {
 		return err
 	}
@@ -194,9 +355,5 @@ func (u *Updater) downloadRuleSet(url, dst string) error {
 	if len(data) < 1024 || (isSRS && !bytes.HasPrefix(data, []byte("SRS"))) || (!isSRS && !bytes.Contains(data, []byte("\n"))) {
 		return fmt.Errorf("invalid rule-set file (%d bytes)", len(data))
 	}
-	tmp := dst + ".tmp"
-	if err := os.WriteFile(tmp, data, 0644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, dst)
+	return atomicWriteFile(dst, data)
 }

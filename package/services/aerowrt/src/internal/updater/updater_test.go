@@ -96,6 +96,90 @@ func TestEnsureCustomAdBlockRuleSets(t *testing.T) {
 	}
 }
 
+func TestParseAdBlockTextList(t *testing.T) {
+	data := []byte(`#Title: test
+#Total lines: 10
+
+full:a.example.com
+full:A.EXAMPLE.COM
+domain:b.example.com
+keyword:-ad.c.com
+plain.example.com
+||e.example.com^
+*.f.example.com
+! comment
+[Adblock Plus 2.0]
+not a domain
+full:
+domain:bad_host!
+`)
+	full, suffix, keyword := ParseAdBlockTextList(data)
+	if len(full) != 1 || full[0] != "a.example.com" {
+		t.Fatalf("expected full=[a.example.com], got %v", full)
+	}
+	wantSuffix := []string{"b.example.com", "plain.example.com", "e.example.com", "f.example.com"}
+	if len(suffix) != len(wantSuffix) {
+		t.Fatalf("expected suffix=%v, got %v", wantSuffix, suffix)
+	}
+	for i := range wantSuffix {
+		if suffix[i] != wantSuffix[i] {
+			t.Fatalf("expected suffix=%v, got %v", wantSuffix, suffix)
+		}
+	}
+	if len(keyword) != 1 || keyword[0] != "-ad.c.com" {
+		t.Fatalf("expected keyword=[-ad.c.com], got %v", keyword)
+	}
+	if f, s, k := ParseAdBlockTextList([]byte("# only comments\n\n")); len(f)+len(s)+len(k) != 0 {
+		t.Fatalf("comment-only list must parse to empty")
+	}
+	if !IsAdBlockTextSource("https://example.com/list.txt") || !IsAdBlockTextSource("https://example.com/list.txt?v=2") {
+		t.Fatalf("expected .txt URLs to be text sources")
+	}
+	if IsAdBlockTextSource("https://example.com/list.srs") || IsAdBlockTextSource("https://example.com/list") {
+		t.Fatalf("expected non-.txt URLs to be SRS sources")
+	}
+}
+
+func TestEnsureCustomAdBlockTextSource(t *testing.T) {
+	body := "#Title: AWAvenue-like\nfull:a.example.com\ndomain:b.example.com\nkeyword:-ad.c.com\nplain.example.com\n"
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/empty.txt" {
+			w.Write([]byte("# nothing here\n"))
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	defer ts.Close()
+
+	u := NewUpdater()
+	dir := t.TempDir()
+	changed, err := u.EnsureCustomAdBlockRuleSets(dir, []string{ts.URL + "/list.txt"}, "")
+	if err != nil || !changed {
+		t.Fatalf("expected text download, changed=%v err=%v", changed, err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, CustomAdBlockTag(ts.URL+"/list.txt")+".txt"))
+	if err != nil {
+		t.Fatalf("expected normalized text file: %v", err)
+	}
+	want := "full:a.example.com\ndomain:b.example.com\ndomain:plain.example.com\nkeyword:-ad.c.com\n"
+	if string(got) != want {
+		t.Fatalf("expected normalized file %q, got %q", want, string(got))
+	}
+	// 第二次: 未过期, 不重复下载
+	changed, err = u.EnsureCustomAdBlockRuleSets(dir, []string{ts.URL + "/list.txt"}, "")
+	if err != nil || changed {
+		t.Fatalf("expected no re-download, changed=%v err=%v", changed, err)
+	}
+	// 解析出 0 条的文本来源视为无效, 不写文件
+	_, err = u.EnsureCustomAdBlockRuleSets(dir, []string{ts.URL + "/empty.txt"}, "")
+	if err == nil {
+		t.Fatalf("expected an error for the empty text list")
+	}
+	if _, err := os.Stat(filepath.Join(dir, CustomAdBlockTag(ts.URL+"/empty.txt")+".txt")); err == nil {
+		t.Fatalf("empty text list must not leave a file behind")
+	}
+}
+
 func TestApplyProxy(t *testing.T) {
 	rawUrl := "https://github.com/SagerNet/sing-box/releases/download/v1.9.3/sing-box-1.9.3-linux-amd64.tar.gz"
 

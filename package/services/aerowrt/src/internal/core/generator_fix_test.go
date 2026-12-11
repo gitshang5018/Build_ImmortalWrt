@@ -207,6 +207,22 @@ func TestCustomAdBlockSources(t *testing.T) {
 	if strings.Contains(string(raw), updater.CustomAdBlockTag(missingURL)) {
 		t.Fatalf("missing custom source must not be registered: %s", raw)
 	}
+
+	// 文本来源: .txt 文件解析出的 full/domain/keyword 各进一条拒绝规则;
+	// .txt 来源不注册为规则集 (tag 不出现在配置里)
+	txtURL := "https://example.com/list.txt"
+	txtTag := updater.CustomAdBlockTag(txtURL)
+	os.WriteFile(filepath.Join(dir, txtTag+".txt"), []byte("full:x.example.com\ndomain:y.example.com\nkeyword:-ad.z.com\n"), 0644)
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, AdBlock: true, AdBlockSources: []string{txtURL}}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if strings.Contains(string(raw), txtTag) {
+		t.Fatalf("text source must not be registered as a rule-set: %s", raw)
+	}
+	for _, want := range []string{`"domain":["x.example.com"]`, `"domain_suffix":["y.example.com"]`, `"domain_keyword":["-ad.z.com"]`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("expected text-source reject rule %s: %s", want, raw)
+		}
+	}
 }
 
 func TestAdgUpstreamPort(t *testing.T) {
