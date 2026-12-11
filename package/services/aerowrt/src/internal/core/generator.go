@@ -536,6 +536,9 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	if settings.HttpPort > 0 {
 		srcPorts = append(srcPorts, settings.HttpPort)
 	}
+	// 用户自定义的本机服务端口 (如 LuCI 自定义管理端口): 回包同样直连,
+	// 否则进 TUN 后按分流走代理, 外网打不开管理页面 (SSH 的 22 在默认列表里, 所以 SSH 不受影响)。
+	srcPorts = append(srcPorts, parseLocalPorts(settings.LocalServicePorts)...)
 
 	hijack := map[string]interface{}{"protocol": "dns", "action": "hijack-dns"}
 	if dnsMode == model.DNSModeMosDNS {
@@ -622,6 +625,22 @@ func cleanRuleList(items []string) []string {
 		}
 	}
 	return result
+}
+
+// parseLocalPorts 解析逗号/空格分隔的本机服务端口 (如 "8080, 8443"):
+// 非法项 (非数字、越界、重复) 静默丢弃, 绝不因用户填错让配置生成失败。
+func parseLocalPorts(raw string) []int {
+	seen := map[int]bool{}
+	var out []int
+	for _, part := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+		p, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || p < 1 || p > 65535 || seen[p] {
+			continue
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	return out
 }
 
 // parseDNSServer 把用户填写的 8.8.8.8 / udp://x / tls://x[:port] / https://host/path 转成 sing-box 1.12+ 的 DNS server

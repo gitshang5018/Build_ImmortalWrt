@@ -188,6 +188,21 @@ func TestAdgUpstreamPort(t *testing.T) {
 	}
 }
 
+func TestLocalServicePorts(t *testing.T) {
+	// 默认: 只有 22/80/443 (+控制台端口, 未设置时不加)
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if !strings.Contains(string(raw), `"source_port":[22,80,443]`) {
+		t.Fatalf("expected default source_port [22,80,443]: %s", raw)
+	}
+	// 自定义管理端口 8080,8443: 回包直连; 非法项 (99999/abc) 与重复项丢弃
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, LocalServicePorts: "8080, 8443, 99999, abc, 8080"}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if !strings.Contains(string(raw), `"source_port":[22,80,443,8080,8443]`) {
+		t.Fatalf("expected source_port with local ports 8080,8443: %s", raw)
+	}
+}
+
 func TestCustomDNSParse(t *testing.T) {
 	s := parseDNSServer("https://dns.google/dns-query", "x")
 	if s["type"] != "https" || s["server"] != "dns.google" || s["domain_resolver"] != dnsDirectTag {

@@ -74,6 +74,7 @@ export interface SystemSettings {
   fake_ip: boolean;
   adblock: boolean;
   adg_port: number;
+  local_service_ports: string;
   console_password_set?: boolean;
 }
 

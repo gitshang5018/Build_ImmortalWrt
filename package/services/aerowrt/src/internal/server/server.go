@@ -136,6 +136,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.AdBlock = data.Settings.AdBlock
 	// ADG 上游端口: 直接覆盖, 0 为关闭
 	s.settings.AdgPort = data.Settings.AdgPort
+	s.settings.LocalServicePorts = data.Settings.LocalServicePorts
 
 	// 自定义出站分组（可为空）
 	s.groups = append([]model.OutboundGroup{}, data.Groups...)
@@ -1097,6 +1098,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		req.AdgPort = 0
 	}
 	s.settings.AdgPort = req.AdgPort
+	// 本机服务端口: 字符串直接覆盖, 空表示没有自定义端口
+	s.settings.LocalServicePorts = req.LocalServicePorts
 
 	s.saveToStorageLocked()
 
