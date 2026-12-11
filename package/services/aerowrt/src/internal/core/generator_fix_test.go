@@ -480,6 +480,29 @@ func TestDotInbound(t *testing.T) {
 	}
 }
 
+func TestDNSDirectDetour(t *testing.T) {
+	// dns-direct 是启动解析器 (default_domain_resolver), 必须显式 detour direct:
+	// 否则 geoip-cn.srs 缺失时 223.5.5.5 落到 final=proxy, 解析节点域名要先连节点、
+	// 连节点又要先解析域名, 死循环, Smart 模式下全网断网。
+	for _, mode := range []model.DNSMode{model.DNSModeMosDNS, model.DNSModeSmart, model.DNSModeCustom} {
+		m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: mode, MosDNSPort: 5335}, twoNodes, nil)
+		dns := m["dns"].(map[string]interface{})
+		found := false
+		for _, s := range dns["servers"].([]interface{}) {
+			sv := s.(map[string]interface{})
+			if sv["tag"] == dnsDirectTag {
+				found = true
+				if sv["detour"] != "direct" {
+					t.Fatalf("mode %s: dns-direct detour must be direct, got %v", mode, sv["detour"])
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("mode %s: dns-direct server missing", mode)
+		}
+	}
+}
+
 func TestDnsmasqHijack(t *testing.T) {
 	// 默认关闭: 没有 dns-dnsmasq 入站, dnsmasq 不转发
 	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)

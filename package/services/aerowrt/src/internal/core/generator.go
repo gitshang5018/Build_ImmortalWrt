@@ -1053,9 +1053,13 @@ func parseDNSServer(raw, tag string) map[string]interface{} {
 //   - custom: 用户自定义上游
 //
 // 所有模式都保留 dns-direct, 作为节点域名的解析器 (route.default_domain_resolver)。
+// 必须显式 detour direct: 它是启动解析器, 绝不能走代理——若按路由规则走,
+// geoip-cn.srs 缺失时 223.5.5.5 会落到 final=proxy, 解析节点域名要先连节点、
+// 连节点又要先解析域名, 死循环, 表现为 Smart 模式下全网断网 (MosDNS 模式
+// 因 MosDNS 自己分流而不依赖它, 所以只在不开 MosDNS 时暴露)。
 // 广告拦截 (ads) 在所有模式的 DNS 层先生效: 命中规则集/域名的查询直接 REFUSED, 不再发给上游。
 func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej dnsRejects, fakeIP bool) map[string]interface{} {
-	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5"}
+	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5", "detour": "direct"}
 	mode := EffectiveDNSMode(settings)
 	// Fake-IP 与 MosDNS 互斥: MosDNS 的 remote_then_check 依赖真实 IP, 假 IP 会让它误判;
 	// 全局直连模式下开 Fake-IP 也没有意义 (最终全部直连)。
