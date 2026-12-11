@@ -97,6 +97,16 @@ service_triggers() {
 	procd_add_reload_trigger "aerowrt"
 }
 
+stop_service() {
+	# DNS 劫持随服务停止而解除: 若 Go 进程没来得及清理 (如被强杀),
+	# 删掉 dnsmasq 转发配置并重启 dnsmasq, 否则 dnsmasq 会继续往已死的
+	# 5354 端口转发, 全网断 DNS。文件已被清理时不重启, 避免无故断一下 DNS。
+	if [ -f /tmp/dnsmasq.d/aerowrt.conf ]; then
+		rm -f /tmp/dnsmasq.d/aerowrt.conf
+		/etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
+	fi
+}
+
 reload_service() {
 	restart
 }

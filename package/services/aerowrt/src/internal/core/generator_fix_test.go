@@ -479,3 +479,17 @@ func TestDotInbound(t *testing.T) {
 		t.Fatalf("expected dot inbound in mosdns mode: %s", raw)
 	}
 }
+
+func TestDnsmasqHijack(t *testing.T) {
+	// 常驻入口: 所有 DNS 模式下都有 dns-dnsmasq 入站 (127.0.0.1:5354) + 专属 hijack-dns 规则,
+	// dnsmasq 把本地查询发到这里, 由 sing-box DNS 按当前 DNS 模式解析 (DNS 劫持)。
+	for _, mode := range []model.DNSMode{model.DNSModeMosDNS, model.DNSModeSmart, model.DNSModeCustom} {
+		m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: mode, MosDNSPort: 5335}, twoNodes, nil)
+		raw, _ := json.Marshal(m)
+		for _, want := range []string{`"tag":"dns-dnsmasq"`, `"listen":"127.0.0.1"`, `"listen_port":5354`, `"action":"hijack-dns","inbound":["dns-dnsmasq"]`} {
+			if !strings.Contains(string(raw), want) {
+				t.Fatalf("mode %s: expected dnsmasq hijack %s: %s", mode, want, raw)
+			}
+		}
+	}
+}

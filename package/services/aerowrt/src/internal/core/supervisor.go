@@ -1,6 +1,7 @@
 package core
 
 import (
+	"aerowrt/internal/dnsmasq"
 	"aerowrt/internal/model"
 	"aerowrt/internal/updater"
 	"bufio"
@@ -281,6 +282,12 @@ func (s *Supervisor) Start() error {
 		s.applySourceRoutingRules()
 	}()
 
+	// DNS 劫持: sing-box 已起来, 让 dnsmasq 把本地查询转发到 AeroWrt DNS 入口。
+	// 内容不变时 EnsureForward 不重启 dnsmasq (看门狗拉起核心时不打断 DNS)。
+	if err := dnsmasq.EnsureForward(); err != nil {
+		s.AddLog("WARN", fmt.Sprintf("Failed to enable dnsmasq DNS hijack: %v", err))
+	}
+
 	return nil
 }
 
@@ -328,6 +335,11 @@ func (s *Supervisor) Stop() {
 	s.failCount = 0
 	s.stopProcessLocked()
 	s.addLogLocked("INFO", "Sing-box stopped by user.")
+	// DNS 劫持随核心停止而解除: dnsmasq 恢复正常上游, 避免继续往已死的 5354 端口
+	// 转发导致全网断 DNS。
+	if err := dnsmasq.RemoveForward(); err != nil {
+		s.addLogLocked("WARN", fmt.Sprintf("Failed to remove dnsmasq DNS hijack: %v", err))
+	}
 }
 
 func (s *Supervisor) Restart() error {

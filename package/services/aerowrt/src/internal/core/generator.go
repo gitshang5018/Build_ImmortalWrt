@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"aerowrt/internal/dnsmasq"
 	"aerowrt/internal/model"
 	"aerowrt/internal/updater"
 )
@@ -423,6 +424,16 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"tag":         "mixed-in",
 				"listen":      "127.0.0.1",
 				"listen_port": 2080,
+			},
+			{
+				// dnsmasq 转发目标 DNS 入口: dnsmasq 把本地查询发到 127.0.0.1:5354,
+				// 由路由规则劫持进 sing-box DNS (按当前 DNS 模式解析), 实现 DNS 劫持。
+				// 常驻入口 (不随设置开关); 核心停止时 /tmp/dnsmasq.d/aerowrt.conf
+				// 会被删掉, 此入口无人访问。
+				"type":        "direct",
+				"tag":         dnsmasq.ForwardTag,
+				"listen":      "127.0.0.1",
+				"listen_port": dnsmasq.ForwardPort,
 			},
 		}, append(adgInbound(settings), dotInbound(settings)...)...),
 		"outbounds": g.buildOutbounds(settings, nodes, effectiveGroups),
@@ -870,6 +881,8 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		// DoT 入口 (NAS 反代解密后的 DoT 转发) 的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
 		rules = append(rules, map[string]interface{}{"inbound": []string{dotInboundTag}, "action": "hijack-dns"})
 	}
+	// dnsmasq 转发入口的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
+	rules = append(rules, map[string]interface{}{"inbound": []string{dnsmasq.ForwardTag}, "action": "hijack-dns"})
 	rules = append(rules,
 		hijack,
 		map[string]interface{}{"inbound": []string{mosdnsInTag}, "outbound": finalOutbound(settings)},
