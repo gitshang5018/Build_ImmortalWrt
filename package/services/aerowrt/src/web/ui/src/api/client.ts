@@ -52,6 +52,23 @@ export async function login(password: string): Promise<boolean> {
   return Boolean(data.success);
 }
 
+// DoT 服务 (Android 私人 DNS) 状态与证书上传
+export interface DotStatus {
+  success: boolean;
+  enabled: boolean;
+  running: boolean;
+  cert: boolean;
+  key: boolean;
+}
+
+export async function getDotStatus(): Promise<DotStatus> {
+  return apiGet<DotStatus>('/api/dot/status');
+}
+
+export async function saveDotCert(cert: string, key: string): Promise<Record<string, any>> {
+  return apiPost('/api/dot/cert', { cert, key });
+}
+
 export function isApiError(data: unknown): data is ApiError {
   return typeof data === 'object' && data !== null && (data as ApiError).success === false;
 }

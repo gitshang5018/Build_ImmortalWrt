@@ -2,6 +2,7 @@ package server
 
 import (
 	"aerowrt/internal/core"
+	"aerowrt/internal/dot"
 	"aerowrt/internal/model"
 	"aerowrt/internal/parser"
 	"aerowrt/internal/pinger"
@@ -10,6 +11,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -17,6 +19,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +41,12 @@ type Server struct {
 
 	// 规则集目录 (/etc/aerowrt/rules), 由 main.go 注入; 广告拦截开启时用于即时下载规则集
 	rulesDir string
+
+	// DoT 服务 (853 端口 TLS 终止) 与证书文件, 由 main.go 注入路径;
+	// 证书缺失时服务无法启动, 状态接口会如实返回
+	dotServer   *dot.Server
+	dotCertFile string
+	dotKeyFile  string
 }
 
 func NewServer(settings model.SystemSettings) *Server {
@@ -71,6 +80,127 @@ func (s *Server) SetRulesDir(dir string) {
 	defer s.mu.Unlock()
 	s.rulesDir = dir
 }
+
+// SetDotCertFiles 注入 DoT 服务的证书与私钥文件路径 (数据目录下 dot-cert.pem/dot-key.pem)。
+func (s *Server) SetDotCertFiles(certFile, keyFile string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dotCertFile = certFile
+	s.dotKeyFile = keyFile
+}
+
+// SyncDotServer 按当前设置同步 DoT 服务状态 (幂等): 开关打开且证书齐全、
+// 入口端口已设时启动 (转发到 127.0.0.1:DotPort), 否则停止; 启动失败只记日志,
+// 不影响核心配置应用 (证书缺失是常见状态, 等用户上传证书)。
+func (s *Server) SyncDotServer() {
+	s.mu.Lock()
+	enabled := s.settings.DotTLS
+	backendPort := s.settings.DotPort
+	certFile, keyFile := s.dotCertFile, s.dotKeyFile
+	if s.dotServer == nil && certFile != "" && keyFile != "" {
+		s.dotServer = dot.New(certFile, keyFile, fmt.Sprintf("127.0.0.1:%d", backendPort))
+	}
+	dotServer := s.dotServer
+	s.mu.Unlock()
+
+	if dotServer == nil {
+		return
+	}
+	if !enabled {
+		dotServer.Stop()
+		return
+	}
+	if backendPort <= 0 {
+		log.Printf("[DoT] DoT 服务未启动: 未设置 DoT 入口端口")
+		dotServer.Stop()
+		return
+	}
+	dotServer.SetBackend(fmt.Sprintf("127.0.0.1:%d", backendPort))
+	if err := dotServer.Start(); err != nil {
+		log.Printf("[DoT] DoT 服务启动失败 (请检查证书是否已上传): %v", err)
+	}
+}
+
+// handleDotStatus 返回 DoT 服务状态: 开关、是否在运行、证书与私钥文件是否存在。
+func (s *Server) handleDotStatus(w http.ResponseWriter, r *http.Request) {
+	s.mu.RLock()
+	enabled := s.settings.DotTLS
+	certFile, keyFile := s.dotCertFile, s.dotKeyFile
+	running := s.dotServer != nil && s.dotServer.IsRunning()
+	s.mu.RUnlock()
+	_, certErr := os.Stat(certFile)
+	_, keyErr := os.Stat(keyFile)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"enabled": enabled,
+		"running": running,
+		"cert":    certErr == nil,
+		"key":     keyErr == nil,
+	})
+}
+
+// handleDotCert 上传 DoT 服务证书与私钥 (PEM 文本): 先校验证书与私钥能配对,
+// 再原子写入数据目录 (证书 0644, 私钥 0600)。证书更新后 DoT 服务自动重载, 不用重启。
+func (s *Server) handleDotCert(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Cert string `json:"cert"`
+		Key  string `json:"key"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	certPEM := strings.TrimSpace(req.Cert)
+	keyPEM := strings.TrimSpace(req.Key)
+	if certPEM == "" || keyPEM == "" {
+		http.Error(w, "请同时填写证书与私钥 (PEM)", http.StatusBadRequest)
+		return
+	}
+	if _, err := tls.X509KeyPair([]byte(certPEM), []byte(keyPEM)); err != nil {
+		http.Error(w, "证书与私钥不匹配或格式错误: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	s.mu.RLock()
+	certFile, keyFile := s.dotCertFile, s.dotKeyFile
+	s.mu.RUnlock()
+	if certFile == "" || keyFile == "" {
+		http.Error(w, "DoT 证书路径未配置", http.StatusInternalServerError)
+		return
+	}
+	if err := writeFileAtomic(certFile, []byte(certPEM), 0644); err != nil {
+		http.Error(w, "写入证书失败: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if err := writeFileAtomic(keyFile, []byte(keyPEM), 0600); err != nil {
+		http.Error(w, "写入私钥失败: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	log.Printf("[DoT] 证书已上传: %s", certFile)
+	s.SyncDotServer()
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+}
+
+// writeFileAtomic 原子写文件: 写临时文件后重命名, 避免写一半被读到。
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, perm); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, perm); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
 
 func (s *Server) LoadFromStorage() error {
 	s.mu.Lock()
@@ -140,6 +270,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.BlockDoH = data.Settings.BlockDoH
 	s.settings.BlockDoT = data.Settings.BlockDoT
 	s.settings.DotPort = data.Settings.DotPort
+	s.settings.DotTLS = data.Settings.DotTLS
 	// ADG 上游端口: 直接覆盖, 0 为关闭
 	s.settings.AdgPort = data.Settings.AdgPort
 	s.settings.LocalServicePorts = data.Settings.LocalServicePorts
@@ -192,6 +323,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/auth/login", s.handleAuthLogin)
 	mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
 	mux.HandleFunc("/api/auth/password", s.handleAuthPassword)
+	mux.HandleFunc("/api/dot/status", s.handleDotStatus)
+	mux.HandleFunc("/api/dot/cert", s.handleDotCert)
 	return s.requireAuth(mux)
 }
 
@@ -442,6 +575,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"mosdns_port":           s.settings.MosDNSPort,
 		"adg_port":              s.settings.AdgPort,
 		"dot_port":              s.settings.DotPort,
+		"dot_tls":               s.settings.DotTLS,
 		"test_url":              s.settings.TestURL,
 		"urltest_interval_mins": s.settings.UrlTestIntervalMins,
 		"auto_update_sub_hours": s.settings.AutoUpdateSubHours,
@@ -1125,6 +1259,17 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.settings.DotPort = req.DotPort
+	s.settings.DotTLS = req.DotTLS
+	// DoT 服务打开但入口端口没填时, 自动用 8853 (DoT 服务转发到 127.0.0.1:DotPort,
+	// 入口端口为 0 会导致服务起不来); 8853 与现有端口冲突时不自动设, 请用户手动填
+	if s.settings.DotTLS && s.settings.DotPort == 0 {
+		if 8853 != mosPort && 8853 != s.settings.AdgPort {
+			s.settings.DotPort = 8853
+			log.Printf("[DoT] DoT 服务已开启, 入口端口自动设为 8853")
+		} else {
+			log.Printf("[DoT] DoT 服务已开启, 但 8853 与现有端口冲突, 请手动设置 DoT 入口端口")
+		}
+	}
 	// 本机服务端口: 字符串直接覆盖, 空表示没有自定义端口
 	s.settings.LocalServicePorts = req.LocalServicePorts
 
@@ -1156,6 +1301,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			} else {
 				s.supervisor.AddLog("SUCCESS", fmt.Sprintf("Settings updated & config reloaded (Mode: %s, Strategy: %s)", settingsCopy.RoutingMode, settingsCopy.StrategyMode))
 			}
+			// 配置应用后同步 DoT 服务状态 (开关/入口端口变化时启动或停止)
+			s.SyncDotServer()
 		}()
 	}
 

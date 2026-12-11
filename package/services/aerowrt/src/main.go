@@ -57,6 +57,12 @@ func main() {
 		}
 	}
 
+	// DoT 服务证书路径 (数据目录下 dot-cert.pem/dot-key.pem, 从 Lucky 复制);
+	// 开关打开且证书齐全时随进程启动, 证书续期后替换文件即可 (自动重载)
+	dataDir := filepath.Dir(*storePath)
+	apiServer.SetDotCertFiles(filepath.Join(dataDir, "dot-cert.pem"), filepath.Join(dataDir, "dot-key.pem"))
+	apiServer.SyncDotServer()
+
 	// 后台维护国内分流规则集 (geoip-cn / geosite-cn, 合计约 100KB): 缺失时立即下载, 之后每天检查一次 (7 天过期);
 	// 广告拦截开启时, 同步维护 geosite-category-ads-all.srs
 	ruleDir := filepath.Join(filepath.Dir(*storePath), "rules")
