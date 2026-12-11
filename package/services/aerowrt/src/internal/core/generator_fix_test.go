@@ -504,11 +504,11 @@ func TestDotInbound(t *testing.T) {
 }
 
 func TestDNSDirectDetour(t *testing.T) {
-	// dns-direct 是启动解析器 (default_domain_resolver), 必须显式 detour direct:
-	// 否则 geoip-cn.srs 缺失时 223.5.5.5 落到 final=proxy, 解析节点域名要先连节点、
-	// 连节点又要先解析域名, 死循环, Smart 模式下全网断网。
-	// 同时 direct 出站必须带 domain_resolver: sing-box >=1.12 拒绝 detour 指向
-	// “空 direct 出站” (detour to an empty direct outbound makes no sense)。
+	// v80: dns-direct 不再挂 detour, direct 出站也不再带 domain_resolver。
+	// v76 的 detour + v78 的 domain_resolver 组合在个别环境下让 sing-box DNS
+	// 直接 REFUSED (直连 223.5.5.5 能通, 经 sing-box 就 REFUSED, 与广告拦截/
+	// Type 65 无关)。223.5.5.5 走直连改由两层保障: 路由规则 geoip-cn -> direct
+	// + TUN route_exclude_address 含 223.5.5.5/32 (v79)。
 	for _, mode := range []model.DNSMode{model.DNSModeMosDNS, model.DNSModeSmart, model.DNSModeCustom} {
 		m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: mode, MosDNSPort: 5335}, twoNodes, nil)
 		dns := m["dns"].(map[string]interface{})
@@ -517,8 +517,8 @@ func TestDNSDirectDetour(t *testing.T) {
 			sv := s.(map[string]interface{})
 			if sv["tag"] == dnsDirectTag {
 				found = true
-				if sv["detour"] != "direct" {
-					t.Fatalf("mode %s: dns-direct detour must be direct, got %v", mode, sv["detour"])
+				if _, hasDetour := sv["detour"]; hasDetour {
+					t.Fatalf("mode %s: dns-direct must not carry detour (v80 removed it), got %v", mode, sv["detour"])
 				}
 			}
 		}
@@ -530,8 +530,8 @@ func TestDNSDirectDetour(t *testing.T) {
 			ob := o.(map[string]interface{})
 			if ob["tag"] == "direct" {
 				directFound = true
-				if ob["domain_resolver"] != dnsDirectTag {
-					t.Fatalf("mode %s: direct outbound must carry domain_resolver (else detour target is empty), got %v", mode, ob["domain_resolver"])
+				if _, hasResolver := ob["domain_resolver"]; hasResolver {
+					t.Fatalf("mode %s: direct outbound must not carry domain_resolver (v80 removed it), got %v", mode, ob["domain_resolver"])
 				}
 			}
 		}

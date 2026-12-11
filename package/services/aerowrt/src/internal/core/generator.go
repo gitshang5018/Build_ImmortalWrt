@@ -507,11 +507,10 @@ func transportBlock(n model.Node, sni string) map[string]interface{} {
 
 func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) []map[string]interface{} {
 	outbounds := []map[string]interface{}{
-		// domain_resolver 不可少: sing-box >=1.12 拒绝 detour 指向“空 direct 出站”
-		// (detour to an empty direct outbound makes no sense)，dns-direct 的 detour
-		// 正是指向它。填 route.default_domain_resolver (dns-direct) 与默认行为一致，
-		// 只是让它不再是空出站；直连流量解析域名本来就该走 dns-direct。
-		{"type": "direct", "tag": "direct", "domain_resolver": dnsDirectTag},
+		// 裸 direct 出站即可: dns-direct 已不再挂 detour (v80), 不存在
+		// “detour 指向空 direct 出站” 的问题；route.default_domain_resolver
+		// (dns-direct) 仍负责直连流量的域名解析, 与 v78 之前一致。
+		{"type": "direct", "tag": "direct"},
 	}
 
 	// 标签唯一性处理，避免因重复标签导致 sing-box 解析失败; 保留字也要避开
@@ -1072,7 +1071,12 @@ func parseDNSServer(raw, tag string) map[string]interface{} {
 // 因 MosDNS 自己分流而不依赖它, 所以只在不开 MosDNS 时暴露)。
 // 广告拦截 (ads) 在所有模式的 DNS 层先生效: 命中规则集/域名的查询直接 REFUSED, 不再发给上游。
 func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej dnsRejects, fakeIP bool) map[string]interface{} {
-	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5", "detour": "direct"}
+	// dns-direct 不再挂 detour: v76 的 detour + v78 的 domain_resolver 组合在
+	// 个别环境下让 sing-box DNS 直接 REFUSED (直连 223.5.5.5 能通, 经 sing-box
+	// 就 REFUSED, 且与广告拦截/Type 65 无关)。223.5.5.5 走直连由两层保障:
+	// 路由规则 geoip-cn -> direct (223.5.5.5 属 CN IP) + TUN
+	// route_exclude_address 含 223.5.5.5/32 (v79), 不再依赖 detour。
+	direct := map[string]interface{}{"type": "udp", "tag": dnsDirectTag, "server": "223.5.5.5"}
 	mode := EffectiveDNSMode(settings)
 	// Fake-IP 与 MosDNS 互斥: MosDNS 的 remote_then_check 依赖真实 IP, 假 IP 会让它误判;
 	// 全局直连模式下开 Fake-IP 也没有意义 (最终全部直连)。
