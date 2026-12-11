@@ -481,10 +481,18 @@ func TestDotInbound(t *testing.T) {
 }
 
 func TestDnsmasqHijack(t *testing.T) {
-	// 常驻入口: 所有 DNS 模式下都有 dns-dnsmasq 入站 (127.0.0.1:5354) + 专属 hijack-dns 规则,
+	// 默认关闭: 没有 dns-dnsmasq 入站, dnsmasq 不转发
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if strings.Contains(string(raw), "dns-dnsmasq") {
+		t.Fatalf("dnsmasq hijack must be off by default: %s", raw)
+	}
+
+	// 打开开关: 所有 DNS 模式下都有 dns-dnsmasq 入站 (127.0.0.1:5354) + 专属 hijack-dns 规则,
 	// dnsmasq 把本地查询发到这里, 由 sing-box DNS 按当前 DNS 模式解析 (DNS 劫持)。
+	// MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存。
 	for _, mode := range []model.DNSMode{model.DNSModeMosDNS, model.DNSModeSmart, model.DNSModeCustom} {
-		m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: mode, MosDNSPort: 5335}, twoNodes, nil)
+		m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: mode, MosDNSPort: 5335, DNSHijack: true}, twoNodes, nil)
 		raw, _ := json.Marshal(m)
 		for _, want := range []string{`"tag":"dns-dnsmasq"`, `"listen":"127.0.0.1"`, `"listen_port":5354`, `"action":"hijack-dns","inbound":["dns-dnsmasq"]`} {
 			if !strings.Contains(string(raw), want) {

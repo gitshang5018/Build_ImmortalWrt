@@ -37,6 +37,9 @@ type Supervisor struct {
 	// 看门狗退避: 配置错误或核心反复崩溃时避免每 2 秒重启一次把 CPU 和日志打满
 	failCount int
 	startedAt time.Time
+	// DNS 转发开关 (settings.DNSHijack, 由 ApplyConfigWithGroups 写入):
+	// Start() 按它决定启用还是清除 dnsmasq 转发; 直接点“启动服务”时也按它来。
+	dnsHijack bool
 	// DNAT 绕行告警只报一次 (成功后重置), 避免每次重应用都刷 WARN
 	dnatBypassWarned bool
 }
@@ -110,6 +113,9 @@ func (s *Supervisor) ApplyConfig(settings model.SystemSettings, nodes []model.No
 
 // ApplyConfigWithGroups：在生成配置时考虑用户自定义出站分组（groups 为 nil 时退化为旧行为）
 func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) error {
+	s.mu.Lock()
+	s.dnsHijack = settings.DNSHijack
+	s.mu.Unlock()
 	configJSON, err := s.generator.GenerateSingboxConfig(settings, nodes, groups)
 	if err != nil {
 		s.AddLog("ERROR", fmt.Sprintf("Failed to generate Sing-box config: %v", err))
@@ -225,6 +231,7 @@ func (s *Supervisor) Start() error {
 	if cmd.Process != nil {
 		s.addLogLocked("SUCCESS", fmt.Sprintf("Sing-box core process started (PID: %d)", cmd.Process.Pid))
 	}
+	hijack := s.dnsHijack
 	s.mu.Unlock()
 
 	// 异步读取标准输出与错误日志流
@@ -282,10 +289,15 @@ func (s *Supervisor) Start() error {
 		s.applySourceRoutingRules()
 	}()
 
-	// DNS 劫持: sing-box 已起来, 让 dnsmasq 把本地查询转发到 AeroWrt DNS 入口。
-	// 内容不变时 EnsureForward 不重启 dnsmasq (看门狗拉起核心时不打断 DNS)。
-	if err := dnsmasq.EnsureForward(); err != nil {
-		s.AddLog("WARN", fmt.Sprintf("Failed to enable dnsmasq DNS hijack: %v", err))
+	// DNS 转发 (可选开关): 打开时让 dnsmasq 把本地查询转发到 AeroWrt DNS 入口;
+	// 关着时确保转发配置已清除 (如刚从开切到关)。内容不变时不重启 dnsmasq
+	// (看门狗拉起核心时不打断 DNS)。
+	if hijack {
+		if err := dnsmasq.EnsureForward(); err != nil {
+			s.AddLog("WARN", fmt.Sprintf("Failed to enable dnsmasq DNS hijack: %v", err))
+		}
+	} else if err := dnsmasq.RemoveForward(); err != nil {
+		s.AddLog("WARN", fmt.Sprintf("Failed to remove dnsmasq DNS hijack: %v", err))
 	}
 
 	return nil

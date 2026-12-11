@@ -6,12 +6,14 @@
 // 若 dnsmasq 上游是运营商 DNS, AeroWrt 的 DNS 模式 (MosDNS/smart/custom)、
 // 广告拦截、DNS 加固对局域网全部不生效; 切到 Smart DNS 也“不生效”。
 //
-// 做法: AeroWrt 在 sing-box 里常驻一个 DNS 入口 (direct 入站, 127.0.0.1:5354),
-// 路由规则把它劫持进 sing-box DNS (按当前 DNS 模式解析); 同时往 dnsmasq 的
-// confdir (/tmp/dnsmasq.d/aerowrt.conf) 写 server=127.0.0.1#5354 + no-resolv,
-// 并重启 dnsmasq, 于是 dnsmasq 只把查询发给 AeroWrt, 所有本地 DNS 强制走 AeroWrt。
-// 核心停止时删掉该文件并重启 dnsmasq, 恢复正常 DNS, 避免转发到已死的 5354
-// 端口导致全网断 DNS。文件内容不变时不重启 dnsmasq, 避免无故断一下 DNS。
+// 做法 (可选开关 settings.DNSHijack, 默认关): AeroWrt 在 sing-box 里生成一个
+// DNS 入口 (direct 入站, 127.0.0.1:5354), 路由规则把它劫持进 sing-box DNS
+// (按当前 DNS 模式解析); 同时往 dnsmasq 的 confdir (/tmp/dnsmasq.d/aerowrt.conf)
+// 写 server=127.0.0.1#5354 + no-resolv, 并重启 dnsmasq, 于是 dnsmasq 只把查询
+// 发给 AeroWrt, 所有本地 DNS 强制走 AeroWrt。MosDNS 模式下
+// dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存。
+// 开关关闭或核心停止时删掉该文件并重启 dnsmasq, 恢复正常 DNS, 避免转发到
+// 已死的 5354 端口导致全网断 DNS。文件内容不变时不重启 dnsmasq, 避免无故断一下 DNS。
 package dnsmasq
 
 import (

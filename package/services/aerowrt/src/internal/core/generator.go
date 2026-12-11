@@ -425,17 +425,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"listen":      "127.0.0.1",
 				"listen_port": 2080,
 			},
-			{
-				// dnsmasq 转发目标 DNS 入口: dnsmasq 把本地查询发到 127.0.0.1:5354,
-				// 由路由规则劫持进 sing-box DNS (按当前 DNS 模式解析), 实现 DNS 劫持。
-				// 常驻入口 (不随设置开关); 核心停止时 /tmp/dnsmasq.d/aerowrt.conf
-				// 会被删掉, 此入口无人访问。
-				"type":        "direct",
-				"tag":         dnsmasq.ForwardTag,
-				"listen":      "127.0.0.1",
-				"listen_port": dnsmasq.ForwardPort,
-			},
-		}, append(adgInbound(settings), dotInbound(settings)...)...),
+		}, optionalInbounds(settings)...),
 		"outbounds": g.buildOutbounds(settings, nodes, effectiveGroups),
 		"route":     route,
 	}
@@ -821,6 +811,34 @@ func dotInbound(settings model.SystemSettings) []map[string]interface{} {
 	}
 }
 
+// dnsmasqInbound 生成 dnsmasq 转发目标 DNS 入口 (仅 DNSHijack 开关打开时):
+// direct 入站同时收 TCP/UDP, 只监听 127.0.0.1 (dnsmasq 在本机转发),
+// 查询由路由层的 hijack-dns 接到 sing-box DNS (走当前 DNS 模式: MosDNS/smart/custom)。
+// MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存。
+// 未开启时返回空, 不改变现有入站列表。
+func dnsmasqInbound(settings model.SystemSettings) []map[string]interface{} {
+	if !settings.DNSHijack {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"type":        "direct",
+			"tag":         dnsmasq.ForwardTag,
+			"listen":      "127.0.0.1",
+			"listen_port": dnsmasq.ForwardPort,
+		},
+	}
+}
+
+// optionalInbounds 合并所有可选的 direct DNS 入站 (ADG 上游 / DoT 入口 / dnsmasq 转发)。
+func optionalInbounds(settings model.SystemSettings) []map[string]interface{} {
+	out := []map[string]interface{}{}
+	out = append(out, adgInbound(settings)...)
+	out = append(out, dotInbound(settings)...)
+	out = append(out, dnsmasqInbound(settings)...)
+	return out
+}
+
 // MosDNSSocksPort 为提供给 MosDNS 国外上游使用的本地 socks5 端口
 var MosDNSSocksPort = 1080
 
@@ -882,7 +900,9 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		rules = append(rules, map[string]interface{}{"inbound": []string{dotInboundTag}, "action": "hijack-dns"})
 	}
 	// dnsmasq 转发入口的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
-	rules = append(rules, map[string]interface{}{"inbound": []string{dnsmasq.ForwardTag}, "action": "hijack-dns"})
+	if settings.DNSHijack {
+		rules = append(rules, map[string]interface{}{"inbound": []string{dnsmasq.ForwardTag}, "action": "hijack-dns"})
+	}
 	rules = append(rules,
 		hijack,
 		map[string]interface{}{"inbound": []string{mosdnsInTag}, "outbound": finalOutbound(settings)},

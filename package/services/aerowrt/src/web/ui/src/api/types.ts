@@ -81,6 +81,7 @@ export interface SystemSettings {
   dot_port: number;
   dot_tls: boolean;
   adg_port: number;
+  dns_hijack: boolean;
   local_service_ports: string;
   console_password_set?: boolean;
 }

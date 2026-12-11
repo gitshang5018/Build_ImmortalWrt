@@ -329,6 +329,13 @@ export function SettingsPage(): JSX.Element {
               </div>
               <Toggle checked={Boolean(form.block_dot)} onChange={(v) => set('block_dot', v)} label="拦截 DoT (853 端口)" />
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">DNS 转发（DNS 劫持）</p>
+                <p className="text-body-sm text-secondary">dnsmasq 把本地查询转发到 AeroWrt，强制所有本地 DNS 走 AeroWrt；所有 DNS 模式均可用，MosDNS 模式下与 MosDNS 共存。关闭后 dnsmasq 恢复正常上游</p>
+              </div>
+              <Toggle checked={Boolean(form.dns_hijack)} onChange={(v) => set('dns_hijack', v)} label="DNS 转发（DNS 劫持）" />
+            </div>
           </div>
         </div>
       </Card>

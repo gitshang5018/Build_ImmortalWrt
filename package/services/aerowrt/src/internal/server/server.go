@@ -269,6 +269,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.BlockType65 = data.Settings.BlockType65
 	s.settings.BlockDoH = data.Settings.BlockDoH
 	s.settings.BlockDoT = data.Settings.BlockDoT
+	s.settings.DNSHijack = data.Settings.DNSHijack
 	s.settings.DotPort = data.Settings.DotPort
 	s.settings.DotTLS = data.Settings.DotTLS
 	// ADG 上游端口: 直接覆盖, 0 为关闭
@@ -1240,6 +1241,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.BlockType65 = req.BlockType65
 	s.settings.BlockDoH = req.BlockDoH
 	s.settings.BlockDoT = req.BlockDoT
+	s.settings.DNSHijack = req.DNSHijack
 	// ADG 上游端口: 0 为关闭; 负数当 0 处理
 	if req.AdgPort < 0 {
 		req.AdgPort = 0
