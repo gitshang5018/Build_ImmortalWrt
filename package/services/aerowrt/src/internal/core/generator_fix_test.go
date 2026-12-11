@@ -116,8 +116,17 @@ func TestOptionalDnsFeatures(t *testing.T) {
 		}
 	}
 
-	// Fake-IP + 乐观缓存 (smart 模式): fakeip 服务器 + final=fakeip + 假 IP 段走代理 + optimistic;
-	// 只做 IPv4 (TUN 排除了 fc00::/7, IPv6 假 IP 进不了 TUN)
+	// Fake-IP + 乐观缓存 (smart 模式): fakeip 服务器 + 非 CN 域名走 fakeip (invert 规则)
+	// + final 为真实上游 (sing-box 禁止 final=fakeip: default server cannot be fakeip)
+	// + 假 IP 段走代理 + optimistic; 只做 IPv4 (TUN 排除了 fc00::/7, IPv6 假 IP 进不了 TUN)。
+	// Fake-IP 需要 geosite-cn 才能分国内外, 先放一个占位规则集文件。
+	ruleDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ruleDir, "geosite-cn.srs"), []byte("SRS"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	oldRuleSetDirs := RuleSetDirs
+	RuleSetDirs = []string{ruleDir}
+	defer func() { RuleSetDirs = oldRuleSetDirs }()
 	MosDNSAvailable = func(int) bool { return false }
 	defer func() { MosDNSAvailable = func(int) bool { return true } }()
 	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, FakeIP: true, DnsOptimisticCache: true}, twoNodes, nil)
@@ -128,14 +137,28 @@ func TestOptionalDnsFeatures(t *testing.T) {
 	if strings.Contains(string(raw), "inet6_range") {
 		t.Fatalf("fake-ip must be IPv4-only (TUN excludes fc00::/7): %s", raw)
 	}
-	if m["dns"].(map[string]interface{})["final"] != "dns-fakeip" {
-		t.Fatalf("expected dns final=fakeip, got %v", m["dns"].(map[string]interface{})["final"])
+	if m["dns"].(map[string]interface{})["final"] != dnsRemoteTag {
+		t.Fatalf("dns final must be a real server (sing-box forbids final=fakeip), got %v", m["dns"].(map[string]interface{})["final"])
+	}
+	if !strings.Contains(string(raw), `"invert":true,"rule_set":["geosite-cn"],"server":"dns-fakeip"`) {
+		t.Fatalf("expected non-CN domains routed to fakeip via invert rule: %s", raw)
 	}
 	if !strings.Contains(string(raw), `"ip_cidr":["198.18.0.0/15"]`) {
 		t.Fatalf("expected fake-ip range routed to proxy: %s", raw)
 	}
 	if !strings.Contains(string(raw), `"optimistic":{"enabled":true}`) {
 		t.Fatalf("expected optimistic dns cache: %s", raw)
+	}
+
+	// 没有 geosite-cn 时 Fake-IP 无法分国内外, 退回真实解析 (不出现 fakeip 服务器)
+	RuleSetDirs = []string{"/nonexistent"}
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, FakeIP: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if strings.Contains(string(raw), "dns-fakeip") {
+		t.Fatalf("fake-ip must be disabled without geosite-cn (cannot split CN/non-CN): %s", raw)
+	}
+	if m["dns"].(map[string]interface{})["final"] != dnsRemoteTag {
+		t.Fatalf("dns final must be dns-remote without geosite-cn, got %v", m["dns"].(map[string]interface{})["final"])
 	}
 
 	// Fake-IP + 乐观缓存在 MosDNS 模式下必须被忽略 (MosDNS 做真实 IP 分流 + 自身缓存)

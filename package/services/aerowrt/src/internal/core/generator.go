@@ -1141,9 +1141,11 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			first = "dns-custom-0"
 		}
 		final := first
-		if useFakeIP {
+		// sing-box 禁止 final (默认服务器) 为 fakeip (default server cannot be fakeip)，
+		// 所以 fakeip 只通过 invert 规则接管非 CN 域名，final 保持为真实上游。
+		// 没有 geosite-cn 就分不出国内外，Fake-IP 无法正确应用，退回真实解析。
+		if useFakeIP && hasGeosite {
 			servers = append(servers, map[string]interface{}{"type": "fakeip", "tag": dnsFakeIPTag, "inet4_range": fakeIPv4Range})
-			final = dnsFakeIPTag
 		}
 		dnsCfg := map[string]interface{}{
 			"servers":  servers,
@@ -1151,9 +1153,10 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			"strategy": "prefer_ipv4",
 		}
 		if useFakeIP && hasGeosite {
-			// Fake-IP 下国内域名仍走真实解析, 用用户自定义的第一个上游
+			// Fake-IP 下国内域名仍走真实解析, 用用户自定义的第一个上游; 非 CN 域名走 fakeip
 			dnsCfg["rules"] = []map[string]interface{}{
 				{"rule_set": []string{"geosite-cn"}, "server": first},
+				{"rule_set": []string{"geosite-cn"}, "invert": true, "server": dnsFakeIPTag},
 			}
 		}
 		return applyOptimisticCache(prependRejects(dnsCfg))
@@ -1171,11 +1174,13 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			{"type": "https", "tag": dnsRemoteTag, "server": "1.1.1.1", "detour": "proxy"},
 		}
 		final := dnsRemoteTag
-		if useFakeIP {
+		// sing-box 禁止 final (默认服务器) 为 fakeip (default server cannot be fakeip)，
+		// 所以 fakeip 只通过 invert 规则接管非 CN 域名，final 保持为真实上游 dns-remote。
+		// 没有 geosite-cn 就分不出国内外，Fake-IP 无法正确应用，退回真实解析。
+		if useFakeIP && hasGeosite {
 			// 仅 IPv4: TUN 的 route_exclude_address 排除了整个 fc00::/7, IPv6 假 IP 进不了 TUN;
 			// 不开 inet6_range, IPv6 查询仍走真实解析。
 			servers = append(servers, map[string]interface{}{"type": "fakeip", "tag": dnsFakeIPTag, "inet4_range": fakeIPv4Range})
-			final = dnsFakeIPTag
 		}
 		dnsCfg := map[string]interface{}{
 			"servers":  servers,
@@ -1183,9 +1188,13 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			"strategy": "prefer_ipv4",
 		}
 		if hasGeosite {
-			dnsCfg["rules"] = []map[string]interface{}{
+			rules := []map[string]interface{}{
 				{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag},
 			}
+			if useFakeIP {
+				rules = append(rules, map[string]interface{}{"rule_set": []string{"geosite-cn"}, "invert": true, "server": dnsFakeIPTag})
+			}
+			dnsCfg["rules"] = rules
 		}
 		return applyOptimisticCache(prependRejects(dnsCfg))
 	}
