@@ -12,7 +12,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ onPingAll, pinging, onOpenSidebar }: TopBarProps): JSX.Element {
-  const { status, restartCore } = useApp();
+  const { status, settings, restartCore } = useApp();
   const { mode, cycleTheme } = useTheme();
   const [restarting, setRestarting] = useState(false);
 
@@ -81,7 +81,7 @@ export function TopBar({ onPingAll, pinging, onOpenSidebar }: TopBarProps): JSX.
           </StatusPill>
         </button>
         <span className="hidden items-center rounded-full bg-neutral-bg px-2.5 py-0.5 font-mono text-mono-sm text-on-neutral lg:inline-flex">
-          DNS: MosDNS ({status?.mosdns_port ?? 5335})
+          DNS: {settings?.dns_mode === 'smart' ? 'Smart DNS' : settings?.dns_mode === 'custom' ? '自定义 DNS' : `MosDNS (${status?.mosdns_port ?? 5335})`}
         </span>
       </div>
 

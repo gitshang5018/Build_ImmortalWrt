@@ -96,6 +96,8 @@ export interface StatusResponse {
   routing_mode: RoutingMode;
   strategy_mode: StrategyMode;
   mosdns_port: number;
+  dns_mode?: string;
+  inbound_mode?: string;
   adg_port: number;
   test_url: string;
   urltest_interval_mins: number;

@@ -56,7 +56,7 @@ export function DashboardPage(): JSX.Element {
           </div>
           <p className="mt-2 text-headline-sm text-ink">{routingLabel}</p>
           <div className="mt-2">
-            <StatusPill tone="accent">{dnsMode === 'mosdns' ? 'MosDNS' : dnsMode}</StatusPill>
+            <StatusPill tone="accent">{dnsMode === 'mosdns' ? 'MosDNS' : dnsMode === 'smart' ? 'Smart DNS' : '自定义 DNS'}</StatusPill>
           </div>
         </Card>
         <Card className="p-5">
@@ -78,7 +78,7 @@ export function DashboardPage(): JSX.Element {
               <Icon name="bolt" className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-2 truncate font-mono text-mono-md text-ink">MosDNS 127.0.0.1:{status?.mosdns_port ?? 5335}</p>
+          <p className="mt-2 truncate font-mono text-mono-md text-ink">{dnsMode === 'mosdns' ? `MosDNS 127.0.0.1:${status?.mosdns_port ?? 5335}` : dnsMode === 'smart' ? 'Smart DNS（内置分流）' : '自定义 DNS'}</p>
           <div className="mt-2">
             <StatusPill tone="success">防污染已生效</StatusPill>
           </div>

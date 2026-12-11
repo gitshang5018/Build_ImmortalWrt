@@ -578,6 +578,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"routing_mode":          s.settings.RoutingMode,
 		"strategy_mode":         s.settings.StrategyMode,
 		"mosdns_port":           s.settings.MosDNSPort,
+		"dns_mode":              string(s.settings.DNSMode),
+		"inbound_mode":          s.settings.InboundMode,
 		"adg_port":              s.settings.AdgPort,
 		"dot_port":              s.settings.DotPort,
 		"dot_tls":               s.settings.DotTLS,
