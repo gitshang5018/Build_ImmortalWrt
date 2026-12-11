@@ -265,6 +265,13 @@ export function SettingsPage(): JSX.Element {
               </div>
               <Toggle checked={Boolean(form.block_doh)} onChange={(v) => set('block_doh', v)} label="拦截 DoH 端点" />
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">拦截 DoT (853 端口)</p>
+                <p className="text-body-sm text-secondary">拒绝所有发往 853 端口的连接，迫使客户端回落到明文 DNS；Android 私人 DNS 等自建 DoT 会失效</p>
+              </div>
+              <Toggle checked={Boolean(form.block_dot)} onChange={(v) => set('block_dot', v)} label="拦截 DoT (853 端口)" />
+            </div>
           </div>
         </div>
       </Card>

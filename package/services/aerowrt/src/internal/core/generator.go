@@ -215,6 +215,7 @@ type dnsRejects struct {
 	keyword     []string // domain_keyword: 文本来源的 keyword:
 	blockType65 bool     // 禁用 HTTPS 记录 (Type 65/SVCB): 仅 DNS 层 (路由层无法按查询类型匹配)
 	dohDomains  []string // 拦截 DoH 端点: 内置知名公共 DoH 服务商域名 (DNS 层 + 路由层 SNI)
+	blockDoT    bool     // 拦截 DoT (853 端口): 仅路由层 (按目的端口匹配)
 }
 
 // dohBlockDomains 为内置的知名公共 DoH 服务商域名 (拦截 DoH 端点时使用):
@@ -354,6 +355,9 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 	}
 	if settings.BlockDoH {
 		rej.dohDomains = dohBlockDomains
+	}
+	if settings.BlockDoT {
+		rej.blockDoT = true
 	}
 
 	route := map[string]interface{}{
@@ -862,6 +866,13 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		// 但 DNS 层拦截 (DoH 域名无法解析) 与 Type 65 禁用 (ECH 配置无法发现) 仍能兜底。
 		// Type 65 没有路由层等价物 (路由规则无法按查询类型匹配), 只在 DNS 层处理。
 		rules = append(rules, map[string]interface{}{"domain_suffix": rej.dohDomains, "action": "reject", "no_drop": true})
+	}
+	if rej.blockDoT {
+		// 拦截 DoT (853 端口): hijack-dns 只劫持 53 端口, 客户端的 DoT 查询会绕过它
+		// (如 Android 私人 DNS、Stubby)。拒绝发往 853 的连接, 迫使客户端回落到明文 DNS
+		// (53 端口, 会被劫持进 sing-box)。sing-box 自身的 DNS 上游连接不走路由规则,
+		// 所以自定义 tls:// 上游不受影响; 但改过 MosDNS 配置、让 MosDNS 用 DoT 上游时会被拦。
+		rules = append(rules, map[string]interface{}{"port": 853, "action": "reject", "no_drop": true})
 	}
 	if fakeIP && dnsMode != model.DNSModeMosDNS && settings.RoutingMode != "direct" {
 		// Fake-IP: 命中假 IP 段的连接走代理。放在广告拦截之后 (sniff 出的广告域名先被拦截),

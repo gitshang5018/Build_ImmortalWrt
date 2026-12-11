@@ -226,11 +226,11 @@ func TestCustomAdBlockSources(t *testing.T) {
 }
 
 func TestDNSHardening(t *testing.T) {
-	// 默认全关: 没有 Type 65 规则, 没有 DoH 域名
+	// 默认全关: 没有 Type 65 规则, 没有 DoH 域名, 没有 853 端口拦截
 	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
 	raw, _ := json.Marshal(m)
-	if strings.Contains(string(raw), "query_type") || strings.Contains(string(raw), "dns.google") {
-		t.Fatalf("type65/doh blocking must be off by default: %s", raw)
+	if strings.Contains(string(raw), "query_type") || strings.Contains(string(raw), "dns.google") || strings.Contains(string(raw), `"port":853`) {
+		t.Fatalf("type65/doh/dot blocking must be off by default: %s", raw)
 	}
 
 	// 禁用 Type 65: DNS 层拒绝查询 (query_type 65, sing-box 接受整数或类型名),
@@ -256,14 +256,24 @@ func TestDNSHardening(t *testing.T) {
 		}
 	}
 
-	// MosDNS 模式下同样生效 (DNS 拒绝规则在 MosDNS 分支也会前置)
-	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeMosDNS, MosDNSPort: 5335, BlockType65: true, BlockDoH: true}, twoNodes, nil)
+	// 拦截 DoT (853 端口): 只有路由层一条 (按目的端口匹配), DNS 层没有等价物
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, BlockDoT: true}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if n := strings.Count(string(raw), `"port":853`); n != 1 {
+		t.Fatalf("expected exactly one port 853 reject (route only), got %d: %s", n, raw)
+	}
+
+	// MosDNS 模式下同样生效 (DNS 拒绝规则在 MosDNS 分支也会前置; 路由规则与 DNS 模式无关)
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeMosDNS, MosDNSPort: 5335, BlockType65: true, BlockDoH: true, BlockDoT: true}, twoNodes, nil)
 	raw, _ = json.Marshal(m)
 	if n := strings.Count(string(raw), `"query_type":[65]`); n != 1 {
 		t.Fatalf("expected type 65 reject in mosdns mode, got %d: %s", n, raw)
 	}
 	if n := strings.Count(string(raw), `"dns.google"`); n != 2 {
 		t.Fatalf("expected doh domains in mosdns mode, got %d: %s", n, raw)
+	}
+	if n := strings.Count(string(raw), `"port":853`); n != 1 {
+		t.Fatalf("expected port 853 reject in mosdns mode, got %d: %s", n, raw)
 	}
 }
 

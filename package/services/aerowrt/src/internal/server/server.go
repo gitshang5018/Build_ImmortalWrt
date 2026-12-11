@@ -138,6 +138,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.AdBlockCustomDomains = data.Settings.AdBlockCustomDomains
 	s.settings.BlockType65 = data.Settings.BlockType65
 	s.settings.BlockDoH = data.Settings.BlockDoH
+	s.settings.BlockDoT = data.Settings.BlockDoT
 	// ADG 上游端口: 直接覆盖, 0 为关闭
 	s.settings.AdgPort = data.Settings.AdgPort
 	s.settings.LocalServicePorts = data.Settings.LocalServicePorts
@@ -1102,6 +1103,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.AdBlockCustomDomains = req.AdBlockCustomDomains
 	s.settings.BlockType65 = req.BlockType65
 	s.settings.BlockDoH = req.BlockDoH
+	s.settings.BlockDoT = req.BlockDoT
 	// ADG 上游端口: 0 为关闭; 负数当 0 处理
 	if req.AdgPort < 0 {
 		req.AdgPort = 0
