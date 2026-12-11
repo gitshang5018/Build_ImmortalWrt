@@ -14,20 +14,21 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>{{ hostname }}{{ node?.title ? ` - ${striptags(node.title)}` : '' }} - LuCI</title>
-	<meta name="theme-color" content="#1E88E5" id="athena-theme-color">
+	<meta name="theme-color" content="#06080D" id="athena-theme-color">
 	<script>
-	/* Athena 首屏主题：必须在 CSS 加载前执行，否则 data-theme 默认 light 会闪一下再切 dark。
-	   与 js/theme.js 的 ThemeManager 用同一个 localStorage key（athena-theme-preference）
-	   与同一套 auto/light/dark 语义。 */
+	/* Athena 首屏主题：必须在 CSS 加载前执行，避免闪屏。
+	   深色磨砂为默认首屏：无已存偏好时默认 dark；已存偏好优先
+	   （light 保持浅色，旧值 auto 跟随系统）。与 js/theme.js 的
+	   ThemeManager 用同一个 localStorage key（athena-theme-preference）。 */
 	(function () {
 		try {
-			var pref = localStorage.getItem('athena-theme-preference') || 'auto';
+			var pref = localStorage.getItem('athena-theme-preference') || 'dark';
 			var dark = pref === 'dark' || (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 			document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
 			var meta = document.getElementById('athena-theme-color');
-			if (meta) meta.setAttribute('content', dark ? '#0B1120' : '#1E88E5');
+			if (meta) meta.setAttribute('content', dark ? '#06080D' : '#EEF1F8');
 		} catch (e) {
-			document.documentElement.setAttribute('data-theme', 'light');
+			document.documentElement.setAttribute('data-theme', 'dark');
 		}
 	})();
 	</script>
@@ -62,7 +63,7 @@
 			<header class="athena-header">
 				<div class="header-left">
 					<a class="showSide" aria-label="菜单"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></a>
-					<div class="brand-badge">{{ hostname }} · 系统在线</div>
+					<div class="brand-badge">{{ hostname }}</div>
 				</div>
 				<div class="header-right">
 					<div class="status" id="indicators"></div>

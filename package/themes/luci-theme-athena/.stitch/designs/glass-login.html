@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Router Login — Router Gateway</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-deep-midnight text-on-surface font-body antialiased selection:bg-electric-cyan/30 selection:text-on-surface">
+  <div class="relative min-h-screen w-full overflow-hidden bg-deep-midnight flex flex-col items-center justify-center p-gutter-lg">
+    <!-- Ambient Glow Orbs -->
+    <div aria-hidden="true" class="pointer-events-none absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-electric-cyan/15 blur-[130px]"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -bottom-36 -right-24 w-[560px] h-[560px] rounded-full bg-indigo-violet/20 blur-[140px]"></div>
+
+    <main class="relative z-10 w-full max-w-[420px] flex flex-col items-center gap-gutter-lg">
+      <!-- Centered Frosted-Glass Login Card -->
+      <article
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="elevated"
+        class="w-full p-gutter-xl rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] ring-1 ring-inset ring-white/[0.08] shadow-[0_16px_40px_-8px_rgba(0,0,0,0.65)] flex flex-col gap-gutter-lg"
+      >
+        <!-- Brand Header -->
+        <header class="flex flex-col items-center text-center gap-gutter-md">
+          <div class="w-12 h-12 rounded-md bg-gradient-to-br from-electric-cyan/20 to-indigo-violet/25 border border-white/[0.18] shadow-[0_0_24px_rgba(0,229,255,0.18)] flex items-center justify-center">
+            <span class="material-symbols-outlined text-electric-cyan text-[26px]" aria-hidden="true">router</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface text-balance">Router Gateway</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Sign in to manage network &amp; gateway settings</p>
+          </div>
+        </header>
+
+        <!-- Login Form -->
+        <form class="flex flex-col gap-gutter-md" onsubmit="event.preventDefault();">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="username" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Username</label>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-on-surface-variant text-[18px] absolute left-3.5 pointer-events-none" aria-hidden="true">person</span>
+              <input
+                id="username"
+                name="username"
+                type="text"
+                value="root"
+                autocomplete="username"
+                class="w-full pl-10 pr-4 py-2.5 rounded-md bg-black/30 border border-white/[0.12] font-mono text-mono-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-colors duration-state-change ease-state-change"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="password" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Password</label>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-on-surface-variant text-[18px] absolute left-3.5 pointer-events-none" aria-hidden="true">lock</span>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                placeholder="Enter administrator password"
+                autocomplete="current-password"
+                class="w-full pl-10 pr-11 py-2.5 rounded-md bg-black/30 border border-white/[0.12] font-body text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-colors duration-state-change ease-state-change"
+              />
+              <button
+                type="button"
+                id="toggle-password"
+                aria-label="Show password"
+                class="absolute right-2.5 inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change"
+              >
+                <span id="toggle-password-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="pt-gutter-sm">
+            <!-- COMPONENT: button-primary -->
+            <button
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              type="submit"
+              class="w-full inline-flex items-center justify-center px-5 py-3 rounded-md bg-gradient-to-r from-electric-cyan to-indigo-violet text-on-primary shadow-[0_0_24px_rgba(0,229,255,0.32)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-lg" class="font-label text-label-lg font-semibold">Log in</span>
+            </button>
+          </div>
+        </form>
+      </article>
+
+      <!-- Muted Footer -->
+      <footer class="text-center">
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+          Local Gateway <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">192.168.1.1</span> &middot; Encrypted local session
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const toggleBtn = document.getElementById('toggle-password');
+      const passwordInput = document.getElementById('password');
+      const icon = document.getElementById('toggle-password-icon');
+      if (toggleBtn && passwordInput && icon) {
+        toggleBtn.addEventListener('click', function () {
+          const isPassword = passwordInput.type === 'password';
+          passwordInput.type = isPassword ? 'text' : 'password';
+          icon.textContent = isPassword ? 'visibility_off' : 'visibility';
+          toggleBtn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

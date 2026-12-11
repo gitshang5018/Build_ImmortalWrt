@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Proxy &amp; Routing — Router Gateway</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-deep-midnight text-on-surface font-body antialiased selection:bg-primary/30 selection:text-on-surface">
+
+  <!-- Ambient Atmospheric Backdrop -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden="true">
+    <div class="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-electric-cyan/15 blur-3xl scale-150"></div>
+    <div class="absolute -bottom-32 -right-24 w-96 h-96 rounded-full bg-indigo-violet/20 blur-3xl scale-150"></div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="min-h-screen p-gutter-md lg:p-gutter-lg grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-gutter-md lg:gap-gutter-lg items-stretch">
+
+    <!-- Floating Frosted-Glass Sidebar -->
+    <aside
+      aria-label="Primary navigation"
+      class="flex flex-col justify-between gap-gutter-lg p-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-2xl"
+    >
+      <div class="flex flex-col gap-gutter-lg">
+        <!-- Brand / Router Name Placeholder -->
+        <div class="flex items-center gap-gutter-sm px-2 py-1">
+          <div class="w-9 h-9 rounded-md bg-gradient-to-br from-electric-cyan to-indigo-violet flex items-center justify-center text-on-primary shadow-lg shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3L4 7.5V16.5L12 21L20 16.5V7.5L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+              <path d="M12 3V9.5M4 16.5L9.8 13.2M20 16.5L14.2 13.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface leading-tight">Router Gateway</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Primary Node</span>
+          </div>
+        </div>
+
+        <!-- Navigation Items -->
+        <nav class="flex flex-col gap-gutter-xs" aria-label="Dashboard sections">
+          <a
+            href="#dashboard"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+
+          <a
+            href="#network"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">lan</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Network</span>
+          </a>
+
+          <a
+            href="#proxy-routing"
+            aria-current="page"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md bg-gradient-to-r from-electric-cyan to-indigo-violet text-on-primary shadow-lg transition-all duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">alt_route</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Proxy &amp; Routing</span>
+          </a>
+
+          <a
+            href="#firewall"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shield</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Firewall</span>
+          </a>
+
+          <a
+            href="#docker-storage"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">deployed_code</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Docker &amp; Storage</span>
+          </a>
+
+          <a
+            href="#system"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">System</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Pinned Logout Item -->
+      <div class="pt-gutter-md border-t border-white/[0.08]">
+        <a
+          href="#logout"
+          class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Log out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex flex-col justify-between gap-gutter-lg min-w-0">
+
+      <!-- Top Utility Bar -->
+      <header class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-xl">
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span
+              data-component-id="badge-dot"
+              data-component-type="badge"
+              data-component-variant="dot"
+              role="status"
+              aria-label="System online"
+              class="w-2.5 h-2.5 rounded-full bg-success"
+            ></span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface font-mono">router.local</span>
+          </div>
+
+          <div class="hidden sm:flex items-center gap-gutter-sm text-on-surface-variant">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Linux 6.6.32-lts</span>
+            <span aria-hidden="true" class="text-outline">•</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Uptime 14d 06h 42m</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <!-- WAN IPv4 Pill -->
+          <div class="inline-flex items-center gap-gutter-xs px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.12]">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">WAN IPv4</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">203.0.113.42</span>
+          </div>
+
+          <!-- WAN IPv6 Pill -->
+          <div class="inline-flex items-center gap-gutter-xs px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.12]">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-secondary-container uppercase">WAN IPv6</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">2001:db8:85a3::8a2e</span>
+          </div>
+
+          <!-- Reboot Button -->
+          <button
+            data-component-id="button-secondary"
+            data-component-type="button"
+            data-component-variant="secondary"
+            type="button"
+            class="inline-flex items-center justify-center gap-gutter-xs px-4 py-2 rounded-md bg-white/[0.04] backdrop-blur-xl border border-white/[0.14] text-on-surface hover:bg-white/[0.08] hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">restart_alt</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Reboot</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex flex-col gap-gutter-lg min-w-0">
+
+        <!-- Status Strip -->
+        <section
+          aria-label="Proxy core status and mode"
+          class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-xl"
+        >
+          <div class="flex flex-wrap items-center gap-gutter-md">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/15 border border-success/30 text-success">
+              <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Proxy Core Running</span>
+            </div>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">TUN Mode • v1.9.4</span>
+          </div>
+
+          <!-- Mode Selector Segmented Control -->
+          <div role="group" aria-label="Routing mode" class="inline-flex items-center gap-1 p-1 rounded-md bg-white/[0.04] border border-white/[0.10]">
+            <button
+              type="button"
+              aria-pressed="true"
+              class="px-4 py-1.5 rounded-sm bg-gradient-to-r from-electric-cyan to-indigo-violet text-on-primary shadow-md transition-all duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md" class="font-label text-label-md font-semibold">Rule</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed="false"
+              class="px-4 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md" class="font-label text-label-md">Global</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed="false"
+              class="px-4 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md" class="font-label text-label-md">Direct</span>
+            </button>
+          </div>
+
+          <!-- Overall Latency Readout -->
+          <div class="flex items-center gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Overall Latency</span>
+            <span data-design-text-token="mono-md" class="px-3 py-1 rounded-full bg-success/15 text-success font-mono text-mono-md tabular-nums">28 ms</span>
+          </div>
+        </section>
+
+        <!-- Node Tiles Grid -->
+        <section aria-label="Proxy nodes" class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-0.5">
+              <h1 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Proxy Nodes</h1>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Select an outbound tunnel endpoint for rule-matched traffic</p>
+            </div>
+            <span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-full bg-white/[0.06] text-on-surface-variant font-label text-label-sm">6 Nodes • 5 Online</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch">
+            <!-- Selected Tile with Glowing Outline -->
+            <div
+              role="button"
+              tabindex="0"
+              aria-pressed="true"
+              data-component-id="card-interactive"
+              data-component-type="card"
+              data-component-variant="interactive"
+              class="flex flex-col justify-between gap-gutter-md p-gutter-md rounded-lg bg-white/[0.06] backdrop-blur-xl border border-primary/60 shadow-[0_0_24px_rgba(0,229,255,0.18)] transition-all duration-state-change ease-state-change"
+            >
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Tokyo 01</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">JP • East Asia</span>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                  <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Selected</span>
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-white/[0.08]">
+                <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase">VLESS</span>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-0.5 rounded-full bg-success/15 text-success font-mono text-mono-sm tabular-nums">28 ms</span>
+              </div>
+            </div>
+
+            <!-- Tile 2 -->
+            <div
+              role="button"
+              tabindex="0"
+              aria-pressed="false"
+              data-component-id="card-interactive"
+              data-component-type="card"
+              data-component-variant="interactive"
+              class="flex flex-col justify-between gap-gutter-md p-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] hover:bg-white/[0.05] hover:border-white/[0.24] transition-all duration-state-change ease-state-change"
+            >
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Hong Kong 01</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">HK • East Asia</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-white/[0.08]">
+                <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase">Trojan</span>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-0.5 rounded-full bg-success/15 text-success font-mono text-mono-sm tabular-nums">19 ms</span>
+              </div>
+            </div>
+
+            <!-- Tile 3 -->
+            <div
+              role="button"
+              tabindex="0"
+              aria-pressed="false"
+              data-component-id="card-interactive"
+              data-component-type="card"
+              data-component-variant="interactive"
+              class="flex flex-col justify-between gap-gutter-md p-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] hover:bg-white/[0.05] hover:border-white/[0.24] transition-all duration-state-change ease-state-change"
+            >
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Singapore 02</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">SG • SE Asia</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-white/[0.08]">
+                <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase">Hysteria2</span>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-0.5 rounded-full bg-success/15 text-success font-mono text-mono-sm tabular-nums">42 ms</span>
+              </div>
+            </div>
+
+            <!-- Tile 4 -->
+            <div
+              role="button"
+              tabindex="0"
+              aria-pressed="false"
+              data-component-id="card-interactive"
+              data-component-type="card"
+              data-component-variant="interactive"
+              class="flex flex-col justify-between gap-gutter-md p-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] hover:bg-white/[0.05] hover:border-white/[0.24] transition-all duration-state-change ease-state-change"
+            >
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Frankfurt 03</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">DE • Europe</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-white/[0.08]">
+                <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase">WireGuard</span>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-0.5 rounded-full bg-warning/15 text-warning font-mono text-mono-sm tabular-nums">114 ms</span>
+              </div>
+            </div>
+
+            <!-- Tile 5 -->
+            <div
+              role="button"
+              tabindex="0"
+              aria-pressed="false"
+              data-component-id="card-interactive"
+              data-component-type="card"
+              data-component-variant="interactive"
+              class="flex flex-col justify-between gap-gutter-md p-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] hover:bg-white/[0.05] hover:border-white/[0.24] transition-all duration-state-change ease-state-change"
+            >
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">US-West 04</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">US • North America</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-white/[0.08]">
+                <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase">TUIC</span>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-0.5 rounded-full bg-warning/15 text-warning font-mono text-mono-sm tabular-nums">148 ms</span>
+              </div>
+            </div>
+
+            <!-- Tile 6 (Timeout State) -->
+            <div
+              role="button"
+              tabindex="0"
+              aria-pressed="false"
+              data-component-id="card-interactive"
+              data-component-type="card"
+              data-component-variant="interactive"
+              class="flex flex-col justify-between gap-gutter-md p-gutter-md rounded-lg bg-white/[0.02] backdrop-blur-xl border border-error/30 opacity-80 transition-all duration-state-change ease-state-change"
+            >
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">London 02</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">UK • Europe</span>
+                </div>
+                <span class="w-2 h-2 rounded-full bg-error shrink-0" aria-hidden="true"></span>
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-white/[0.08]">
+                <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase">Shadowsocks</span>
+                <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-error/15 text-error font-label text-label-sm">Timeout</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Row: Latency Checks + Routing Rules -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-md lg:gap-gutter-lg items-stretch">
+
+          <!-- Latency Checks Card (5 cols) -->
+          <article
+            data-component-id="card-elevated"
+            data-component-type="card"
+            data-component-variant="elevated"
+            class="xl:col-span-5 flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-2xl"
+          >
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Latency Checks</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">HTTP/TLS probe through active node</p>
+              </div>
+
+              <!-- COMPONENT: button-with-icon -->
+              <button
+                data-component-id="button-with-icon"
+                data-component-type="button"
+                data-component-variant="with-icon"
+                type="button"
+                class="inline-flex items-center justify-center gap-gutter-xs px-4 py-2 rounded-md bg-gradient-to-r from-electric-cyan to-indigo-violet text-on-primary shadow-[0_0_20px_rgba(0,229,255,0.28)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-state-change ease-state-change shrink-0"
+              >
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">speed</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg font-semibold">Run test</span>
+              </button>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <!-- Google -->
+              <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-3 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Google</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">www.google.com/generate_204</span>
+                  </div>
+                </div>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-1 rounded-full bg-success/15 text-success font-mono text-mono-sm tabular-nums shrink-0">18 ms</span>
+              </div>
+
+              <!-- GitHub -->
+              <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-3 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">GitHub</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">api.github.com</span>
+                  </div>
+                </div>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-1 rounded-full bg-success/15 text-success font-mono text-mono-sm tabular-nums shrink-0">34 ms</span>
+              </div>
+
+              <!-- Streaming -->
+              <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-3 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-2.5 h-2.5 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Streaming</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">cdn.media-stream.net</span>
+                  </div>
+                </div>
+                <span data-design-text-token="mono-sm" class="px-2.5 py-1 rounded-full bg-success/15 text-success font-mono text-mono-sm tabular-nums shrink-0">26 ms</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Routing Rules Card (7 cols) -->
+          <article
+            data-component-id="card-elevated"
+            data-component-type="card"
+            data-component-variant="elevated"
+            class="xl:col-span-7 flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-2xl"
+          >
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Routing Rules</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Top-down match order for outbound packets</p>
+              </div>
+              <span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-full bg-white/[0.06] text-on-surface-variant font-label text-label-sm">5 Rules</span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <!-- Rule 1 -->
+              <div class="flex items-center justify-between gap-gutter-md px-gutter-md py-2.5 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase shrink-0">DOMAIN-SUFFIX</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">*.github.com</span>
+                </div>
+                <div class="flex items-center gap-gutter-md shrink-0">
+                  <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">Proxy</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    aria-label="Toggle rule *.github.com"
+                    class="w-10 h-5 rounded-full bg-electric-cyan p-0.5 flex items-center justify-end transition-colors duration-state-change"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-on-primary shadow"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Rule 2 -->
+              <div class="flex items-center justify-between gap-gutter-md px-gutter-md py-2.5 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase shrink-0">IP-CIDR</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">192.168.0.0/16</span>
+                </div>
+                <div class="flex items-center gap-gutter-md shrink-0">
+                  <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-success/15 text-success font-label text-label-sm">Direct</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    aria-label="Toggle rule 192.168.0.0/16"
+                    class="w-10 h-5 rounded-full bg-electric-cyan p-0.5 flex items-center justify-end transition-colors duration-state-change"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-on-primary shadow"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Rule 3 -->
+              <div class="flex items-center justify-between gap-gutter-md px-gutter-md py-2.5 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase shrink-0">DOMAIN-KEYWORD</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">ad-tracker</span>
+                </div>
+                <div class="flex items-center gap-gutter-md shrink-0">
+                  <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-error/15 text-error font-label text-label-sm">Reject</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    aria-label="Toggle rule ad-tracker"
+                    class="w-10 h-5 rounded-full bg-electric-cyan p-0.5 flex items-center justify-end transition-colors duration-state-change"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-on-primary shadow"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Rule 4 -->
+              <div class="flex items-center justify-between gap-gutter-md px-gutter-md py-2.5 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase shrink-0">GEOIP</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">Private / LAN</span>
+                </div>
+                <div class="flex items-center gap-gutter-md shrink-0">
+                  <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-success/15 text-success font-label text-label-sm">Direct</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="Toggle rule Private / LAN"
+                    class="w-10 h-5 rounded-full bg-white/[0.12] p-0.5 flex items-center justify-start transition-colors duration-state-change"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-on-surface-variant shadow"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Rule 5 -->
+              <div class="flex items-center justify-between gap-gutter-md px-gutter-md py-2.5 rounded-md bg-white/[0.02] border border-white/[0.08]">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span data-design-text-token="label-sm" class="px-2 py-0.5 rounded-sm bg-white/[0.06] font-mono text-label-sm text-on-surface-variant uppercase shrink-0">FINAL</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface truncate">Unmatched Traffic</span>
+                </div>
+                <div class="flex items-center gap-gutter-md shrink-0">
+                  <span data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">Proxy</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    aria-label="Toggle rule Unmatched Traffic"
+                    class="w-10 h-5 rounded-full bg-electric-cyan p-0.5 flex items-center justify-end transition-colors duration-state-change"
+                  >
+                    <span class="w-4 h-4 rounded-full bg-on-primary shadow"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+        </div>
+
+      </main>
+
+      <!-- Footer -->
+      <footer class="py-gutter-xs text-center">
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+          AetherOS Firmware v4.2.0 • Primary Node • All telemetry nominal
+        </p>
+      </footer>
+
+    </div>
+  </div>
+
+</body>
+</html>

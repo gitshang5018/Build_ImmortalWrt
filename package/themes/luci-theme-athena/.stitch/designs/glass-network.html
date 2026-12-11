@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Network Interfaces — Router Gateway</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-deep-midnight text-on-surface font-body antialiased selection:bg-primary/30 selection:text-on-surface">
+
+  <!-- Ambient Atmospheric Backdrop -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden="true">
+    <div class="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-electric-cyan/15 blur-3xl scale-150"></div>
+    <div class="absolute -bottom-32 -right-24 w-96 h-96 rounded-full bg-indigo-violet/20 blur-3xl scale-150"></div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="min-h-screen p-gutter-md lg:p-gutter-lg grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-gutter-md lg:gap-gutter-lg items-stretch">
+
+    <!-- Floating Frosted-Glass Sidebar -->
+    <aside
+      aria-label="Primary navigation"
+      class="flex flex-col justify-between gap-gutter-lg p-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-2xl"
+    >
+      <div class="flex flex-col gap-gutter-lg">
+        <!-- Brand / Router Name Placeholder -->
+        <div class="flex items-center gap-gutter-sm px-2 py-1">
+          <div class="w-9 h-9 rounded-md bg-gradient-to-br from-electric-cyan to-indigo-violet flex items-center justify-center text-on-primary shadow-lg shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3L4 7.5V16.5L12 21L20 16.5V7.5L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="2.5" fill="currentColor"/>
+              <path d="M12 3V9.5M4 16.5L9.8 13.2M20 16.5L14.2 13.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface leading-tight">Router Gateway</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Primary Node</span>
+          </div>
+        </div>
+
+        <!-- Navigation Items -->
+        <nav class="flex flex-col gap-gutter-xs" aria-label="Dashboard sections">
+          <a
+            href="#dashboard"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+
+          <a
+            href="#network"
+            aria-current="page"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md bg-gradient-to-r from-electric-cyan to-indigo-violet text-on-primary shadow-lg transition-all duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">lan</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Network</span>
+          </a>
+
+          <a
+            href="#proxy-routing"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">alt_route</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Proxy &amp; Routing</span>
+          </a>
+
+          <a
+            href="#firewall"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shield</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Firewall</span>
+          </a>
+
+          <a
+            href="#docker-storage"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">deployed_code</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Docker &amp; Storage</span>
+          </a>
+
+          <a
+            href="#system"
+            class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">System</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Pinned Logout Item -->
+      <div class="pt-gutter-md border-t border-white/[0.08]">
+        <a
+          href="#logout"
+          class="flex items-center gap-gutter-sm px-3 py-2.5 rounded-md text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Log out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex flex-col justify-between gap-gutter-lg min-w-0">
+
+      <!-- Top Utility Bar -->
+      <header class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-xl">
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span
+              data-component-id="badge-dot"
+              data-component-type="badge"
+              data-component-variant="dot"
+              role="status"
+              aria-label="System online"
+              class="w-2.5 h-2.5 rounded-full bg-success"
+            ></span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface font-mono">router.local</span>
+          </div>
+
+          <div class="hidden sm:flex items-center gap-gutter-sm text-on-surface-variant">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Linux 6.6.32-lts</span>
+            <span aria-hidden="true" class="text-outline">•</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Uptime 14d 06h 42m</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <!-- WAN IPv4 Pill -->
+          <div class="inline-flex items-center gap-gutter-xs px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.12]">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">WAN IPv4</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">203.0.113.42</span>
+          </div>
+
+          <!-- WAN IPv6 Pill -->
+          <div class="inline-flex items-center gap-gutter-xs px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.12]">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-secondary-container uppercase">WAN IPv6</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">2001:db8:85a3::8a2e</span>
+          </div>
+
+          <!-- Reboot Button -->
+          <button
+            data-component-id="button-secondary"
+            data-component-type="button"
+            data-component-variant="secondary"
+            type="button"
+            class="inline-flex items-center justify-center gap-gutter-xs px-4 py-2 rounded-md bg-white/[0.04] backdrop-blur-xl border border-white/[0.14] text-on-surface hover:bg-white/[0.08] hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">restart_alt</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Reboot</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex flex-col gap-gutter-lg min-w-0">
+
+        <!-- Page Header -->
+        <section class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Interfaces</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+              Manage WAN, LAN, and guest network interfaces, link protocols, and active DHCP address leases.
+            </p>
+          </div>
+
+          <!-- COMPONENT: button-with-icon -->
+          <button
+            data-component-id="button-with-icon"
+            data-component-type="button"
+            data-component-variant="with-icon"
+            type="button"
+            class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded-md bg-gradient-to-r from-electric-cyan to-indigo-violet text-on-primary shadow-[0_0_20px_rgba(0,229,255,0.28)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Add new interface</span>
+          </button>
+        </section>
+
+        <!-- Interfaces Table Card -->
+        <article
+          data-component-id="card-elevated"
+          data-component-type="card"
+          data-component-variant="elevated"
+          class="flex flex-col gap-gutter-md p-gutter-lg rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-2xl"
+        >
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-0.5">
+              <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">Configured Interfaces</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Physical ports, VLAN bridges, and upstream gateway links</p>
+            </div>
+            <span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-full bg-white/[0.06] text-on-surface-variant font-label text-label-sm">4 Active</span>
+          </header>
+
+          <!-- COMPONENT: table-standard -->
+          <div
+            data-component-id="table-standard"
+            data-component-type="table"
+            data-component-variant="standard"
+            class="w-full overflow-x-auto rounded-md border border-white/[0.08] bg-white/[0.02]"
+          >
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-white/[0.10] text-on-surface-variant">
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Interface</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Protocol</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Address</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Uptime</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Traffic in/out</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Status</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4 text-right">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/[0.08]">
+                <!-- WAN -->
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                      <div class="flex flex-col">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">WAN</span>
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">eth0</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">DHCPv4</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">203.0.113.42/24</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">14d 06h 42m</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-cyan tabular-nums">1.42 TB</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant"> / </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-indigo-violet tabular-nums">318 GB</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span
+                      data-component-id="badge-success"
+                      data-component-type="badge"
+                      data-component-variant="success"
+                      role="status"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success/15 border border-success/30 text-success"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Up</span>
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Edit</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface-variant hover:text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Restart</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-error hover:bg-error/15 transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Delete</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- WAN6 -->
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                      <div class="flex flex-col">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">WAN6</span>
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">eth0.6</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">DHCPv6</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">2001:db8:85a3::8a2e/64</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">14d 06h 40m</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-cyan tabular-nums">248 GB</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant"> / </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-indigo-violet tabular-nums">64.2 GB</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span
+                      data-component-id="badge-success"
+                      data-component-type="badge"
+                      data-component-variant="success"
+                      role="status"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success/15 border border-success/30 text-success"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Up</span>
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Edit</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface-variant hover:text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Restart</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-error hover:bg-error/15 transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Delete</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- LAN -->
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+                      <div class="flex flex-col">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">LAN</span>
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">br-lan</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Static</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">192.168.1.1/24</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">14d 06h 42m</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-cyan tabular-nums">892 GB</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant"> / </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-indigo-violet tabular-nums">1.18 TB</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span
+                      data-component-id="badge-success"
+                      data-component-type="badge"
+                      data-component-variant="success"
+                      role="status"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-success/15 border border-success/30 text-success"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-full bg-success"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Up</span>
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Edit</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface-variant hover:text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Restart</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-error hover:bg-error/15 transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Delete</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Guest Network -->
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3.5 px-4">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-2 h-2 rounded-full bg-electric-cyan shrink-0" aria-hidden="true"></span>
+                      <div class="flex flex-col">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Guest Network</span>
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">br-guest</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Static (VLAN 20)</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">192.168.20.1/24</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">08d 14h 19m</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-electric-cyan tabular-nums">42.8 GB</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant"> / </span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-indigo-violet tabular-nums">12.4 GB</span>
+                  </td>
+                  <td class="py-3.5 px-4">
+                    <span
+                      data-component-id="badge-success"
+                      data-component-type="badge"
+                      data-component-variant="success"
+                      role="status"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/15 border border-primary/30 text-primary"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Isolated</span>
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-4 text-right">
+                    <div class="inline-flex items-center justify-end gap-gutter-xs">
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Edit</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-on-surface-variant hover:text-on-surface hover:bg-white/[0.08] transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Restart</span>
+                      </button>
+                      <button type="button" class="px-2.5 py-1 rounded-sm bg-white/[0.04] border border-white/[0.10] text-error hover:bg-error/15 transition-colors duration-state-change">
+                        <span data-design-text-token="label-md" class="font-label text-label-md">Delete</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- DHCP Leases Card -->
+        <article
+          data-component-id="card-elevated"
+          data-component-type="card"
+          data-component-variant="elevated"
+          class="flex flex-col gap-gutter-md p-gutter-lg rounded-lg bg-white/[0.03] backdrop-blur-xl border border-white/[0.14] shadow-2xl"
+        >
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-0.5">
+              <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-on-surface">DHCP Leases</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Active dynamic address assignments across LAN and Guest subnets</p>
+            </div>
+            <span data-design-text-token="label-sm" class="px-2.5 py-1 rounded-full bg-white/[0.06] text-on-surface-variant font-label text-label-sm">4 Active Leases</span>
+          </header>
+
+          <!-- COMPONENT: table-standard -->
+          <div
+            data-component-id="table-standard"
+            data-component-type="table"
+            data-component-variant="standard"
+            class="w-full overflow-x-auto rounded-md border border-white/[0.08] bg-white/[0.02]"
+          >
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-white/[0.10] text-on-surface-variant">
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Hostname</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Address</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">MAC Identifier</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Remaining Lease</span>
+                  </th>
+                  <th scope="col" class="py-3 px-4 text-right">
+                    <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/[0.08]">
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">workstation-01.local</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">192.168.1.104</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface-variant tabular-nums">A4:83:E7:2F:91:04</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">11h 42m</span>
+                  </td>
+                  <td class="py-3 px-4 text-right">
+                    <button type="button" class="px-3 py-1 rounded-sm bg-white/[0.04] border border-white/[0.12] text-on-surface hover:bg-white/[0.08] hover:border-primary/40 transition-colors duration-state-change">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Reserve</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">laptop-02.local</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">192.168.1.118</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface-variant tabular-nums">3C:22:FB:8A:19:4C</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">09h 15m</span>
+                  </td>
+                  <td class="py-3 px-4 text-right">
+                    <button type="button" class="px-3 py-1 rounded-sm bg-white/[0.04] border border-white/[0.12] text-on-surface hover:bg-white/[0.08] hover:border-primary/40 transition-colors duration-state-change">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Reserve</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">nas-storage.local</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">192.168.1.142</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface-variant tabular-nums">00:11:32:9D:4E:B0</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">23h 50m</span>
+                  </td>
+                  <td class="py-3 px-4 text-right">
+                    <button type="button" class="px-3 py-1 rounded-sm bg-white/[0.04] border border-white/[0.12] text-on-surface hover:bg-white/[0.08] hover:border-primary/40 transition-colors duration-state-change">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Reserve</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr class="hover:bg-white/[0.03] transition-colors duration-state-change">
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">media-client.local</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">192.168.1.165</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface-variant tabular-nums">B8:27:EB:41:7C:D2</span>
+                  </td>
+                  <td class="py-3 px-4">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">04h 08m</span>
+                  </td>
+                  <td class="py-3 px-4 text-right">
+                    <button type="button" class="px-3 py-1 rounded-sm bg-white/[0.04] border border-white/[0.12] text-on-surface hover:bg-white/[0.08] hover:border-primary/40 transition-colors duration-state-change">
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Reserve</span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+      </main>
+
+      <!-- Footer -->
+      <footer class="py-gutter-xs text-center">
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+          AetherOS Firmware v4.2.0 • Primary Node • All telemetry nominal
+        </p>
+      </footer>
+
+    </div>
+  </div>
+
+</body>
+</html>

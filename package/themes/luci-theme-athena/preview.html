@@ -1,775 +1,306 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Athena LuCI Theme Preview — 雅典娜主题预览</title>
+  <title>Athena LuCI Theme Preview — 深色磨砂玻璃拟态预览</title>
+  <!--
+    视觉验证页（非 LuCI 真实页）：直接引用主题三件套 CSS，
+    页面中全部数字 / IP / 延迟均为预览示例数据，不代表任何真实设备。
+    区段锚点：#dashboard / #login / #form / #table，方便逐区截图审计。
+  -->
   <link rel="stylesheet" href="htdocs/luci-static/athena/css/cascade.css">
   <link rel="stylesheet" href="htdocs/luci-static/athena/css/dark.css">
   <link rel="stylesheet" href="htdocs/luci-static/athena/css/mobile.css">
   <style>
-    /* 预览页专属：浮动切换工具栏（不属于主题本身） */
+    /* 预览页专属（不属于主题本身）：底部区段导航 + 区段标题 + 登录区收高 */
     .preview-bar {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.90);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 40px;
-      padding: 8px 16px;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      z-index: 10000;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
-      max-width: 95vw;
-      overflow-x: auto;
-      white-space: nowrap;
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--glass-bg-strong);
+      backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+      border: 1px solid var(--glass-border); border-radius: 9999px;
+      padding: 8px 12px; display: flex; gap: 6px; align-items: center;
+      z-index: 10000; box-shadow: var(--elevated-shadow);
+      max-width: 95vw; overflow-x: auto; white-space: nowrap;
     }
-
-    .preview-btn {
-      background: rgba(255, 255, 255, 0.10);
-      border: none;
-      color: #FFFFFF;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+    .preview-bar a, .preview-bar button {
+      background: transparent; border: 1px solid transparent; color: var(--text-secondary);
+      padding: 6px 14px; border-radius: 9999px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; text-decoration: none; font-family: var(--font-sans);
     }
-
-    .preview-btn:hover, .preview-btn.active {
-      background: #1E88E5;
-      box-shadow: 0 4px 12px rgba(30, 136, 229, 0.4);
+    .preview-bar a:hover, .preview-bar button:hover {
+      color: var(--nav-active-color); background: var(--nav-active-bg);
+      border-color: var(--nav-active-border); box-shadow: var(--nav-active-glow);
+      text-decoration: none;
     }
-
-    .preview-view {
-      display: none;
+    .preview-section-title {
+      font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+      color: var(--text-muted); text-transform: uppercase; margin: 28px 0 14px;
     }
-
-    .preview-view.active {
-      display: block;
+    .preview-login .athena-login-wrapper { min-height: 0; padding: 8px 0 4px; }
+    .preview-note { font-size: 12px; color: var(--text-muted); margin: 4px 0 0; }
+    .preview-hw-row { display: flex; gap: 18px; align-items: center; margin-top: 6px; }
+    .preview-mem-row {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted);
+      margin-top: 14px;
     }
-
-    /* 预览页专属：登录页全屏背景容器（卡片样式走 cascade.css 的 .athena-login-*） */
-    .login-mock-container {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #0B1120 url('htdocs/luci-static/athena/img/bg-login.svg') no-repeat center center / cover;
-      padding: 20px;
-    }
-
-    /* 预览页专属：端口矩阵小块 */
-    .port-indicator {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      width: 80px;
-      height: 60px;
-      background: var(--input-bg);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      margin-right: 10px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .port-indicator.active {
-      border-color: var(--success-green);
-      background: var(--success-green-subtle);
-      color: var(--success-green);
-    }
-    .port-indicator.wan {
-      border-color: var(--primary-blue);
-      background: var(--primary-blue-subtle);
-      color: var(--primary-blue);
-    }
+    .preview-mem-row strong { color: var(--text-primary); font-size: 13px; }
+    body { padding-bottom: 84px; }
+    section[id] { scroll-margin-top: 104px; }
   </style>
 </head>
 <body>
-
-  <!-- 浮动控制工具栏（预览页专属，不属于主题） -->
-  <div class="preview-bar">
-    <span style="color: #94A3B8; font-size: 12px; font-weight: bold; margin-right: 4px;">视图切换:</span>
-    <button class="preview-btn active" onclick="switchTab('dashboard', this)">状态概览</button>
-    <button class="preview-btn" onclick="switchTab('clients', this)">终端设备</button>
-    <button class="preview-btn" onclick="switchTab('wifi', this)">无线网络</button>
-    <button class="preview-btn" onclick="switchTab('led', this)">点阵屏控制</button>
-    <button class="preview-btn" onclick="switchTab('plugins', this)">插件兼容</button>
-    <button class="preview-btn" onclick="switchTab('login', this)">登录界面</button>
-    <div style="width: 1px; height: 18px; background: rgba(255,255,255,0.2); margin: 0 4px;"></div>
-    <button class="preview-btn" id="preview-dark-btn" onclick="toggleTheme()">暗黑模式</button>
+<div class="main">
+  <!-- 浮动玻璃侧栏 -->
+  <div class="main-left" id="mainmenu">
+    <div class="sidenav-header">
+      <a class="brand" href="#dashboard">
+        <img src="htdocs/luci-static/athena/img/logo.svg" alt="Athena Logo">
+        <span class="brand-text">Athena</span>
+      </a>
+    </div>
+    <ul class="nav">
+      <li class="active"><a href="#dashboard" class="active"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span><span>Dashboard</span></a></li>
+      <li><a href="#table"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span>Network</span></a></li>
+      <li><a href="#dashboard"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/></svg></span><span>Proxy &amp; Routing</span></a></li>
+      <li><a href="#form"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>Firewall</span></a></li>
+      <li><a href="#table"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg></span><span>Docker &amp; Storage</span></a></li>
+      <li><a href="#form"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>System</span></a></li>
+    </ul>
   </div>
 
-  <div id="athena-backdrop" class="athena-mobile-backdrop" onclick="closeDrawer()"></div>
-
-  <!-- 1. 状态概览看板 (Dashboard) -->
-  <div id="view-dashboard" class="preview-view active">
-    <div class="main">
-      <div class="main-left">
-        <div class="sidenav-header">
-          <a class="brand" href="#">
-            <img src="htdocs/luci-static/athena/img/logo.svg" alt="Athena Logo">
-            <span class="brand-text">ImmortalWrt</span>
-          </a>
-        </div>
-        <ul class="nav">
-          <li class="active"><a href="javascript:void(0)" class="active"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>状态概览</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('clients', document.querySelectorAll('.preview-btn')[1])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>终端设备</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('wifi', document.querySelectorAll('.preview-btn')[2])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span>无线网络</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('led', document.querySelectorAll('.preview-btn')[3])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span><span>点阵屏控制</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('plugins', document.querySelectorAll('.preview-btn')[4])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>PassWall 加速</span></a></li>
-          <li><a href="javascript:void(0)"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span><span>MosDNS 智能分流</span></a></li>
-          <li><a href="javascript:void(0)"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span>防火墙 &amp; NAT</span></a></li>
-          <li><a href="javascript:void(0)"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>系统设置</span></a></li>
-        </ul>
+  <div class="main-right">
+    <!-- 顶栏：hostname + 状态 pills（预览示例数据） -->
+    <header class="athena-header">
+      <div class="header-left">
+        <a class="showSide" aria-label="菜单" onclick="toggleDrawer()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></a>
+        <div class="brand-badge">Athena</div>
+        <span class="athena-pill">kernel <strong>6.12.0</strong></span>
+        <span class="athena-pill">uptime <strong>12d 04:31</strong></span>
       </div>
+      <div class="header-right">
+        <span class="athena-pill"><span class="athena-pill-dot"></span>WAN <strong>203.0.113.8</strong></span>
+        <span class="athena-pill"><span class="athena-pill-dot"></span>WAN6 <strong>2001:db8::8</strong></span>
+        <button class="athena-icon-btn" onclick="toggleTheme()" title="明暗模式切换" aria-label="明暗模式切换">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+        <button class="cbi-button cbi-button-reset" type="button">重启</button>
+      </div>
+    </header>
 
-      <div class="main-right">
-        <header class="athena-header">
-          <div class="header-left">
-            <a class="showSide" aria-label="菜单" onclick="openDrawer()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></a>
-            <div class="brand-badge">ImmortalWrt · 系统在线</div>
-          </div>
-          <div class="header-right">
-            <span style="font-size: 13px; color: var(--text-secondary); margin-right: 8px;">运行时间: 5天 14小时 22分</span>
-            <button class="athena-icon-btn" onclick="toggleTheme()" title="明暗模式切换">
-              <span id="athena-theme-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
-            </button>
-            <button class="athena-icon-btn" onclick="switchTab('login', document.querySelectorAll('.preview-btn')[5])" title="退出登录"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-          </div>
-        </header>
+    <div class="darkMask" onclick="toggleDrawer()"></div>
 
-        <div id="maincontent">
-          <div class="container">
-            <div class="athena-grid">
-              <!-- 实时网速波形看板 -->
-              <div class="athena-stat-card" style="grid-column: 1 / -1;">
-                <div class="athena-stat-header">
-                  <span class="athena-stat-title">实时流量监测</span>
-                  <div style="display: flex; gap: 16px; font-size: 13px; font-weight: 600;">
-                    <span style="color: #1E88E5;">下载: <span id="demo-rx">34.8 MB/s</span></span>
-                    <span style="color: #00BCD4;">上传: <span id="demo-tx">4.2 MB/s</span></span>
-                  </div>
+    <div id="maincontent">
+      <div class="container">
+
+        <!-- ============ #dashboard Bento ============ -->
+        <section id="dashboard">
+          <div class="athena-bento">
+            <!-- 系统硬件：环形进度 + per-core + 内存 + 温度 -->
+            <div class="athena-stat-card athena-span-4">
+              <div class="athena-stat-header">
+                <span class="athena-stat-title">系统硬件</span>
+                <span class="temp-pill cool">CPU 48.2 °C</span>
+              </div>
+              <div class="preview-hw-row">
+                <div class="athena-ring-wrap">
+                  <div class="athena-ring" style="--ring-value: 23"></div>
+                  <div class="athena-ring-center"><strong>23%</strong><span>CPU</span></div>
                 </div>
-                <div class="traffic-chart-box">
-                  <canvas id="athena-traffic-canvas" style="width: 100%; height: 100%;"></canvas>
+                <div class="athena-core-bars">
+                  <div class="athena-core-row"><span>CPU0</span><div class="athena-core-track"><div class="athena-core-fill" style="width: 31%"></div></div><span>31%</span></div>
+                  <div class="athena-core-row"><span>CPU1</span><div class="athena-core-track"><div class="athena-core-fill" style="width: 18%"></div></div><span>18%</span></div>
+                  <div class="athena-core-row"><span>CPU2</span><div class="athena-core-track"><div class="athena-core-fill" style="width: 26%"></div></div><span>26%</span></div>
+                  <div class="athena-core-row"><span>CPU3</span><div class="athena-core-track"><div class="athena-core-fill" style="width: 17%"></div></div><span>17%</span></div>
                 </div>
               </div>
+              <div class="preview-mem-row"><span>内存</span><span><strong>412 MB</strong> / 1.0 GB · 40%</span></div>
+              <div class="cbi-progressbar" title="40%" style="margin: 6px 0 0;"><div style="width: 40%"></div></div>
+            </div>
 
-              <!-- CPU 状态卡片 -->
-              <div class="athena-stat-card">
-                <div class="athena-stat-header">
-                  <span class="athena-stat-title">CPU 处理器负载</span>
-                  <span class="temp-pill cool">48.5 °C</span>
-                </div>
-                <div class="athena-stat-value">12%</div>
-                <div class="cbi-progressbar" style="margin: 8px 0;">
-                  <div style="width: 12%;"></div>
-                </div>
-                <div class="athena-stat-subtitle">4 核 · NSS 硬件加速已开启</div>
-              </div>
-
-              <!-- 内存状态卡片 -->
-              <div class="athena-stat-card">
-                <div class="athena-stat-header">
-                  <span class="athena-stat-title">物理内存</span>
-                  <span class="temp-pill cool">可用 642 MB</span>
-                </div>
-                <div class="athena-stat-value">38%</div>
-                <div class="cbi-progressbar" style="margin: 8px 0;">
-                  <div style="width: 38%;"></div>
-                </div>
-                <div class="athena-stat-subtitle">已用 382 MB / 总共 1024 MB</div>
-              </div>
-
-              <!-- 2.4G 频段 -->
-              <div class="athena-stat-card">
-                <div class="athena-stat-header">
-                  <span class="athena-stat-title">2.4GHz 基础覆盖</span>
-                  <span class="temp-pill cool">45.0 °C</span>
-                </div>
-                <div class="athena-stat-value">Radio1 · 信道 1</div>
-                <div class="athena-stat-subtitle">2x2 574Mbps（在线 8 台）</div>
-              </div>
-
-              <!-- 5.8G 频段 -->
-              <div class="athena-stat-card">
-                <div class="athena-stat-header">
-                  <span class="athena-stat-title">5.8GHz 日常影音</span>
-                  <span class="temp-pill cool">47.2 °C</span>
-                </div>
-                <div class="athena-stat-value">Radio0 · 信道 149</div>
-                <div class="athena-stat-subtitle">2x2 80M 1201Mbps（在线 6 台）</div>
-              </div>
-
-              <!-- 5.2G 频段 -->
-              <div class="athena-stat-card">
-                <div class="athena-stat-header">
-                  <span class="athena-stat-title">5.2GHz 电竞高频宽</span>
-                  <span class="temp-pill warm">51.0 °C</span>
-                </div>
-                <div class="athena-stat-value">Radio2 · 信道 44</div>
-                <div class="athena-stat-subtitle">4x4 160M 4804Mbps</div>
-              </div>
-
-              <!-- 物理以太网接口状态卡片 -->
-              <div class="athena-stat-card" style="grid-column: 1 / -1;">
-                <div class="athena-stat-header">
-                  <span class="athena-stat-title">物理以太网端口链路矩阵</span>
-                  <span style="font-size: 12px; color: var(--text-secondary);">WAN口 (2.5G) + 4x LAN (1G)</span>
-                </div>
-                <div style="display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap;">
-                  <div class="port-indicator wan">
-                    <span style="font-size: 14px; margin-bottom: 2px;">WAN</span>
-                    <span>2.5 Gbps</span>
-                  </div>
-                  <div class="port-indicator active">
-                    <span style="font-size: 14px; margin-bottom: 2px;">LAN 1</span>
-                    <span>1000 Mbps</span>
-                  </div>
-                  <div class="port-indicator active">
-                    <span style="font-size: 14px; margin-bottom: 2px;">LAN 2</span>
-                    <span>1000 Mbps</span>
-                  </div>
-                  <div class="port-indicator">
-                    <span style="font-size: 14px; margin-bottom: 2px;">LAN 3</span>
-                    <span style="color: var(--text-muted);">未连接</span>
-                  </div>
-                  <div class="port-indicator">
-                    <span style="font-size: 14px; margin-bottom: 2px;">LAN 4</span>
-                    <span style="color: var(--text-muted);">未连接</span>
-                  </div>
+            <!-- 流量双线 spline：下载青 / 上传紫 -->
+            <div class="athena-stat-card athena-span-8">
+              <div class="athena-stat-header">
+                <span class="athena-stat-title">实时流量</span>
+                <div style="display: flex; gap: 16px; font-size: 12px; font-weight: 600; font-family: var(--font-mono);">
+                  <span style="color: var(--accent-cyan);">▼ 下载 34.8 MB/s</span>
+                  <span style="color: var(--accent-violet-light);">▲ 上传 4.2 MB/s</span>
                 </div>
               </div>
+              <div class="traffic-chart-box" style="height: 150px;">
+                <svg viewBox="0 0 800 180" preserveAspectRatio="none" aria-label="流量曲线预览">
+                  <defs>
+                    <linearGradient id="fillRx" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#00E5FF" stop-opacity="0.28"/>
+                      <stop offset="1" stop-color="#00E5FF" stop-opacity="0"/>
+                    </linearGradient>
+                    <linearGradient id="fillTx" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#6366F1" stop-opacity="0.30"/>
+                      <stop offset="1" stop-color="#6366F1" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <g stroke="rgba(148,163,184,0.14)" stroke-width="1">
+                    <line x1="0" y1="45" x2="800" y2="45"/><line x1="0" y1="90" x2="800" y2="90"/>
+                    <line x1="0" y1="135" x2="800" y2="135"/>
+                  </g>
+                  <path d="M0,150 C80,140 120,96 200,104 C280,112 320,58 400,66 C480,74 520,34 600,48 C680,62 730,40 800,30 L800,180 L0,180 Z" fill="url(#fillRx)"/>
+                  <path d="M0,162 C90,156 140,132 220,138 C300,144 350,116 430,122 C510,128 560,104 640,112 C710,119 760,104 800,98 L800,180 L0,180 Z" fill="url(#fillTx)"/>
+                  <path d="M0,150 C80,140 120,96 200,104 C280,112 320,58 400,66 C480,74 520,34 600,48 C680,62 730,40 800,30" fill="none" stroke="#00E5FF" stroke-width="2.5" stroke-linecap="round" style="filter: drop-shadow(0 0 6px rgba(0,229,255,0.55));"/>
+                  <path d="M0,162 C90,156 140,132 220,138 C300,144 350,116 430,122 C510,128 560,104 640,112 C710,119 760,104 800,98" fill="none" stroke="#818CF8" stroke-width="2.5" stroke-linecap="round" style="filter: drop-shadow(0 0 6px rgba(99,102,241,0.55));"/>
+                </svg>
+              </div>
+              <p class="preview-note">预览示例数据 · 真实页由 theme.js 轮询 ubus 填充</p>
+            </div>
 
-              <!-- 内存释放与清理 -->
-              <div class="athena-stat-card" style="grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between;">
-                <div>
-                  <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">Linux 内核缓存智能释放 (Drop Caches)</div>
-                  <div style="font-size: 12px; color: var(--text-secondary);">一键清理系统 PageCache / Slab 临时缓存，保障高速传输不发生 OOM</div>
-                </div>
-                <button class="cbi-button cbi-button-apply" onclick="demoDropCache(this)">
-                  立即释放内存缓存
-                </button>
+            <!-- 代理延迟 tiles -->
+            <div class="athena-stat-card athena-span-5">
+              <div class="athena-stat-header">
+                <span class="athena-stat-title">代理延迟</span>
+                <span class="athena-pill">auto <strong>18 ms</strong></span>
+              </div>
+              <div class="athena-latency-grid">
+                <div class="athena-latency-tile"><span class="athena-latency-name">节点 A · 直连优选</span><span class="athena-latency-pill good">18 ms</span></div>
+                <div class="athena-latency-tile"><span class="athena-latency-name">节点 B · 中转</span><span class="athena-latency-pill good">32 ms</span></div>
+                <div class="athena-latency-tile"><span class="athena-latency-name">节点 C · 备用</span><span class="athena-latency-pill warn">45 ms</span></div>
+                <div class="athena-latency-tile"><span class="athena-latency-name">节点 D · 远端</span><span class="athena-latency-pill warn">96 ms</span></div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- 2. 终端设备管理 (Clients) -->
-  <div id="view-clients" class="preview-view">
-    <div class="main">
-      <div class="main-left">
-        <div class="sidenav-header">
-          <a class="brand" href="#">
-            <img src="htdocs/luci-static/athena/img/logo.svg" alt="Athena Logo">
-            <span class="brand-text">ImmortalWrt</span>
-          </a>
-        </div>
-        <ul class="nav">
-          <li><a href="javascript:void(0)" onclick="switchTab('dashboard', document.querySelectorAll('.preview-btn')[0])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>状态概览</span></a></li>
-          <li class="active"><a href="javascript:void(0)" class="active"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>终端设备</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('wifi', document.querySelectorAll('.preview-btn')[2])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span>无线网络</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('led', document.querySelectorAll('.preview-btn')[3])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span><span>点阵屏控制</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('plugins', document.querySelectorAll('.preview-btn')[4])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>PassWall 加速</span></a></li>
-          <li><a href="javascript:void(0)"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>系统设置</span></a></li>
-        </ul>
-      </div>
-
-      <div class="main-right">
-        <header class="athena-header">
-          <div class="header-left">
-            <a class="showSide" aria-label="菜单" onclick="openDrawer()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></a>
-            <div class="brand-badge">终端管理 · 在线 14 台 / 离线 3 台（共 17 台）</div>
-          </div>
-          <div class="header-right">
-            <button class="athena-icon-btn" onclick="toggleTheme()" title="明暗模式切换"><span class="athena-theme-icon-slot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></button>
-            <button class="athena-icon-btn" onclick="switchTab('login', document.querySelectorAll('.preview-btn')[5])" title="退出登录"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-          </div>
-        </header>
-
-        <div id="maincontent">
-          <div class="container">
-            <div class="cbi-section">
-              <div class="cbi-section-legend">已连接与历史终端列表</div>
-              <table class="cbi-section-table">
-                <thead>
-                  <tr>
-                    <th>状态</th>
-                    <th>设备名称（备注）</th>
-                    <th>IP 地址</th>
-                    <th>MAC 物理地址</th>
-                    <th>连接类型</th>
-                    <th>信号 / 速率</th>
-                    <th>厂商识别</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
+            <!-- 接口与 DHCP 租约玻璃表 -->
+            <div class="athena-stat-card athena-span-7">
+              <div class="athena-stat-header">
+                <span class="athena-stat-title">接口与 DHCP 租约</span>
+                <span class="temp-pill cool">3 在线</span>
+              </div>
+              <table class="table">
+                <thead><tr><th>主机</th><th>IPv4</th><th>MAC</th><th>租约剩余</th></tr></thead>
                 <tbody>
-                  <tr>
-                    <td><span class="temp-pill cool">● 在线</span></td>
-                    <td><strong>iPhone 15 Pro Max（我的手机）</strong></td>
-                    <td>10.10.10.105</td>
-                    <td>3c:22:fb:8a:12:94</td>
-                    <td><span class="temp-pill cool">5.2G 电竞</span></td>
-                    <td>-42 dBm · 2402 Mbps</td>
-                    <td>Apple Inc.</td>
-                    <td><button class="cbi-button" style="padding: 4px 8px; font-size: 11px;">静态绑定</button></td>
-                  </tr>
-                  <tr>
-                    <td><span class="temp-pill cool">● 在线</span></td>
-                    <td><strong>MacBook Pro 16 M3</strong></td>
-                    <td>10.10.10.102</td>
-                    <td>a4:83:e7:51:c8:0b</td>
-                    <td><span class="temp-pill cool">5.8G 影音</span></td>
-                    <td>-48 dBm · 1201 Mbps</td>
-                    <td>Apple Inc.</td>
-                    <td><button class="cbi-button" style="padding: 4px 8px; font-size: 11px;">静态绑定</button></td>
-                  </tr>
-                  <tr>
-                    <td><span class="temp-pill cool">● 在线</span></td>
-                    <td><strong>群晖 Synology NAS</strong></td>
-                    <td>10.10.10.200</td>
-                    <td>00:11:32:c4:90:12</td>
-                    <td><span class="temp-pill cool">LAN 1（千兆）</span></td>
-                    <td>1000 Mbps</td>
-                    <td>Synology</td>
-                    <td><span class="temp-pill cool">已静态绑定</span></td>
-                  </tr>
-                  <tr>
-                    <td><span class="temp-pill cool">● 在线</span></td>
-                    <td><strong>米家智能空调伴侣</strong></td>
-                    <td>10.10.10.55</td>
-                    <td>64:cc:2e:91:0a:77</td>
-                    <td><span class="temp-pill cool">2.4G 基础</span></td>
-                    <td>-55 dBm · 72 Mbps</td>
-                    <td>Xiaomi (IoT)</td>
-                    <td><button class="cbi-button" style="padding: 4px 8px; font-size: 11px;">静态绑定</button></td>
-                  </tr>
-                  <tr style="opacity: 0.65; background: var(--input-bg);">
-                    <td><span class="temp-pill" style="background: rgba(148, 163, 184, 0.2); color: #94A3B8;">○ 离线</span></td>
-                    <td>Nintendo Switch OLED</td>
-                    <td>10.10.10.128</td>
-                    <td>f8:e4:e3:10:99:a4</td>
-                    <td><span class="temp-pill" style="background: rgba(148, 163, 184, 0.2); color: #94A3B8;">历史 5G</span></td>
-                    <td>--</td>
-                    <td>Nintendo</td>
-                    <td><button class="cbi-button" style="padding: 4px 8px; font-size: 11px;">静态绑定</button></td>
-                  </tr>
-                  <tr style="opacity: 0.65; background: var(--input-bg);">
-                    <td><span class="temp-pill" style="background: rgba(148, 163, 184, 0.2); color: #94A3B8;">○ 离线</span></td>
-                    <td>iPad Air 5</td>
-                    <td>10.10.10.110</td>
-                    <td>ac:de:48:aa:bb:cc</td>
-                    <td><span class="temp-pill" style="background: rgba(148, 163, 184, 0.2); color: #94A3B8;">历史 5.2G</span></td>
-                    <td>--</td>
-                    <td>Apple Inc.</td>
-                    <td><button class="cbi-button" style="padding: 4px 8px; font-size: 11px;">静态绑定</button></td>
-                  </tr>
+                  <tr><td>workstation</td><td class="numeric">192.168.1.101</td><td class="numeric">02:00:00:00:01:01</td><td class="numeric">11:42:08</td></tr>
+                  <tr><td>phone</td><td class="numeric">192.168.1.102</td><td class="numeric">02:00:00:00:01:02</td><td class="numeric">09:17:53</td></tr>
+                  <tr><td>nas</td><td class="numeric">192.168.1.103</td><td class="numeric">02:00:00:00:01:03</td><td class="numeric">23:58:31</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  </div>
+        </section>
 
-  <!-- 3. 无线网络配置 (Wi-Fi) -->
-  <div id="view-wifi" class="preview-view">
-    <div class="main">
-      <div class="main-left">
-        <div class="sidenav-header">
-          <a class="brand" href="#">
-            <img src="htdocs/luci-static/athena/img/logo.svg" alt="Athena Logo">
-            <span class="brand-text">ImmortalWrt</span>
-          </a>
-        </div>
-        <ul class="nav">
-          <li><a href="javascript:void(0)" onclick="switchTab('dashboard', document.querySelectorAll('.preview-btn')[0])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>状态概览</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('clients', document.querySelectorAll('.preview-btn')[1])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>终端设备</span></a></li>
-          <li class="active"><a href="javascript:void(0)" class="active"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span>无线网络</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('led', document.querySelectorAll('.preview-btn')[3])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span><span>点阵屏控制</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('plugins', document.querySelectorAll('.preview-btn')[4])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>PassWall 加速</span></a></li>
-          <li><a href="javascript:void(0)"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>系统设置</span></a></li>
-        </ul>
-      </div>
-
-      <div class="main-right">
-        <header class="athena-header">
-          <div class="header-left">
-            <a class="showSide" aria-label="菜单" onclick="openDrawer()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></a>
-            <div class="brand-badge">无线网络 · 三频射频调度</div>
-          </div>
-          <div class="header-right">
-            <button class="athena-icon-btn" onclick="toggleTheme()" title="明暗模式切换"><span class="athena-theme-icon-slot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></button>
-            <button class="athena-icon-btn" onclick="switchTab('login', document.querySelectorAll('.preview-btn')[5])" title="退出登录"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-          </div>
-        </header>
-
-        <div id="maincontent">
-          <div class="container">
-            <div class="cbi-map">
-              <div class="cbi-map-title">5.2GHz 电竞独享频段</div>
-              <div class="cbi-map-descr">4x4 160MHz 满血高频宽，专属独立功放驱动</div>
-
-              <div class="cbi-section">
-                <div class="cbi-value">
-                  <div class="cbi-value-title">无线名称 (SSID)</div>
-                  <div class="cbi-value-field"><input type="text" value="Athena_5G2"></div>
+        <!-- ============ #login 登录卡 ============ -->
+        <section id="login" class="preview-login">
+          <h2 class="preview-section-title">Login · 登录卡</h2>
+          <div class="athena-login-wrapper">
+            <div class="athena-login-card">
+              <img src="htdocs/luci-static/athena/img/logo.svg" alt="Logo" class="athena-login-logo">
+              <h1>Athena</h1>
+              <p>智能路由系统</p>
+              <form method="post" onsubmit="return false">
+                <div class="athena-input-group">
+                  <label for="preview_user">Username</label>
+                  <input type="text" id="preview_user" value="root" autocomplete="username">
                 </div>
-                <div class="cbi-value">
-                  <div class="cbi-value-title">工作信道与频宽</div>
-                  <div class="cbi-value-field">
-                    <select>
-                      <option selected>信道 44 (5220 MHz) · HE160 (160MHz 频宽 4804Mbps)</option>
-                      <option>信道 36 (5180 MHz) · HE160</option>
-                      <option>信道 48 (5240 MHz) · HE80</option>
-                    </select>
-                  </div>
+                <div class="athena-input-group">
+                  <label for="preview_password">Password</label>
+                  <input type="password" id="preview_password" value="preview" autocomplete="current-password">
                 </div>
-                <div class="cbi-value">
-                  <div class="cbi-value-title">漫游与空口调度机制</div>
-                  <div class="cbi-value-field">
-                    <span class="temp-pill cool" style="margin-right: 6px;">802.11k 开启</span>
-                    <span class="temp-pill cool" style="margin-right: 6px;">802.11v BSS Transition 开启</span>
-                    <span class="temp-pill cool" style="margin-right: 6px;">MU-MIMO 波束成形 开启</span>
-                    <span class="temp-pill warm">802.11r 关闭（避免拒连）</span>
-                  </div>
-                </div>
-                <div class="cbi-page-actions">
-                  <button class="cbi-button cbi-button-apply">保存并应用</button>
-                </div>
-              </div>
+                <button type="submit" class="athena-submit-btn">Log in</button>
+              </form>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  </div>
+        </section>
 
-  <!-- 4. LED 点阵屏控制 -->
-  <div id="view-led" class="preview-view">
-    <div class="main">
-      <div class="main-left">
-        <div class="sidenav-header">
-          <a class="brand" href="#">
-            <img src="htdocs/luci-static/athena/img/logo.svg" alt="Athena Logo">
-            <span class="brand-text">ImmortalWrt</span>
-          </a>
-        </div>
-        <ul class="nav">
-          <li><a href="javascript:void(0)" onclick="switchTab('dashboard', document.querySelectorAll('.preview-btn')[0])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>状态概览</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('clients', document.querySelectorAll('.preview-btn')[1])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>终端设备</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('wifi', document.querySelectorAll('.preview-btn')[2])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span>无线网络</span></a></li>
-          <li class="active"><a href="javascript:void(0)" class="active"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span><span>点阵屏控制</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('plugins', document.querySelectorAll('.preview-btn')[4])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>PassWall 加速</span></a></li>
-          <li><a href="javascript:void(0)"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>系统设置</span></a></li>
-        </ul>
-      </div>
-
-      <div class="main-right">
-        <header class="athena-header">
-          <div class="header-left">
-            <a class="showSide" aria-label="菜单" onclick="openDrawer()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></a>
-            <div class="brand-badge">前面板 LED 点阵屏 · 实时动态显示</div>
-          </div>
-          <div class="header-right">
-            <button class="athena-icon-btn" onclick="toggleTheme()" title="明暗模式切换"><span class="athena-theme-icon-slot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></button>
-            <button class="athena-icon-btn" onclick="switchTab('login', document.querySelectorAll('.preview-btn')[5])" title="退出登录"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-          </div>
-        </header>
-
-        <div id="maincontent">
-          <div class="container">
-            <div class="cbi-map">
-              <div class="cbi-map-title">前面板点阵屏工作模式与亮度</div>
-              <div class="cbi-map-descr">控制机身正面 LED 像素矩阵的显示内容、滚动动画与时段休眠</div>
-
-              <div class="cbi-section">
-                <div class="cbi-value">
-                  <div class="cbi-value-title">显示模式</div>
-                  <div class="cbi-value-field">
-                    <select>
-                      <option selected>时钟 + 实时网速轮显（推荐）</option>
-                      <option>实时 CPU/Wi-Fi 温度监控</option>
-                      <option>天气与室外温湿度</option>
-                      <option>自定义文字跑马灯</option>
-                      <option>完全关闭屏显（夜间免打扰）</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="cbi-value">
-                  <div class="cbi-value-title">屏显亮度等级</div>
-                  <div class="cbi-value-field">
-                    <input type="range" min="1" max="5" value="3" style="width: 200px;">
-                    <span style="margin-left: 12px; font-weight: bold;">中等亮度 (Level 3)</span>
-                  </div>
-                </div>
-
-                <div class="cbi-value">
-                  <div class="cbi-value-title">夜间自动熄屏</div>
-                  <div class="cbi-value-field">
-                    <input type="checkbox" checked style="width: 20px; height: 20px;">
-                    <span style="margin-left: 8px; font-size: 13px; color: var(--text-secondary);">23:00 至 次日 07:00 自动关闭</span>
-                  </div>
-                </div>
-
-                <div class="cbi-page-actions">
-                  <button class="cbi-button cbi-button-apply">保存屏显策略</button>
-                </div>
+        <!-- ============ #form 表单 / tabs / 按钮 ============ -->
+        <section id="form">
+          <h2 class="preview-section-title">Form · 表单</h2>
+          <div class="cbi-map">
+            <h2 class="cbi-map-title">无线网络</h2>
+            <p class="cbi-map-descr">表单示例：cbi-value 行、输入、select、checkbox、tabs 与按钮在玻璃卡上的样子。</p>
+            <ul class="cbi-tabmenu">
+              <li class="cbi-tab-active"><a href="#form">基本设置</a></li>
+              <li><a href="#form">高级设置</a></li>
+              <li><a href="#form">MAC 过滤</a></li>
+            </ul>
+            <div class="alert-message">这是一条信息提示（alert-message）。</div>
+            <div class="cbi-value">
+              <label class="cbi-value-title" for="preview_ssid">SSID</label>
+              <div class="cbi-value-field">
+                <input type="text" id="preview_ssid" value="Athena-5G">
+                <div class="cbi-value-description">广播的无线网络名称。</div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 5. 插件兼容展示 (PassWall / MosDNS) -->
-  <div id="view-plugins" class="preview-view">
-    <div class="main">
-      <div class="main-left">
-        <div class="sidenav-header">
-          <a class="brand" href="#">
-            <img src="htdocs/luci-static/athena/img/logo.svg" alt="Athena Logo">
-            <span class="brand-text">ImmortalWrt</span>
-          </a>
-        </div>
-        <ul class="nav">
-          <li><a href="javascript:void(0)" onclick="switchTab('dashboard', document.querySelectorAll('.preview-btn')[0])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>状态概览</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('clients', document.querySelectorAll('.preview-btn')[1])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>终端设备</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('wifi', document.querySelectorAll('.preview-btn')[2])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></span><span>无线网络</span></a></li>
-          <li><a href="javascript:void(0)" onclick="switchTab('led', document.querySelectorAll('.preview-btn')[3])"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg></span><span>点阵屏控制</span></a></li>
-          <li class="active"><a href="javascript:void(0)" class="active"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span>PassWall 加速</span></a></li>
-          <li><a href="javascript:void(0)"><span class="menu-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span>系统设置</span></a></li>
-        </ul>
-      </div>
-
-      <div class="main-right">
-        <header class="athena-header">
-          <div class="header-left">
-            <a class="showSide" aria-label="菜单" onclick="openDrawer()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></a>
-            <div class="brand-badge">PassWall · 核心运行中</div>
-          </div>
-          <div class="header-right">
-            <button class="athena-icon-btn" onclick="toggleTheme()" title="明暗模式切换"><span class="athena-theme-icon-slot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></button>
-            <button class="athena-icon-btn" onclick="switchTab('login', document.querySelectorAll('.preview-btn')[5])" title="退出登录"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
-          </div>
-        </header>
-
-        <div id="maincontent">
-          <div class="container">
-            <div class="cbi-map">
-              <div class="cbi-map-title">科学网关主节点与分流策略</div>
-              <div class="cbi-map-descr">基于 Go 运行时内存限流，杜绝内存溢出</div>
-
-              <div class="cbi-section">
-                <div class="cbi-value">
-                  <div class="cbi-value-title">运行状态</div>
-                  <div class="cbi-value-field">
-                    <span class="temp-pill cool">TCP 代理运行正常</span>
-                    <span class="temp-pill cool" style="margin-left: 8px;">UDP 游戏加速运行正常</span>
-                    <span class="temp-pill cool" style="margin-left: 8px;">延迟: 42 ms</span>
-                  </div>
-                </div>
-
-                <div class="cbi-value">
-                  <div class="cbi-value-title">TCP 默认节点</div>
-                  <div class="cbi-value-field">
-                    <select>
-                      <option selected>香港 01 - 高速专线</option>
-                      <option>日本 02 - BGP 优化线路</option>
-                      <option>美国 01 - 住宅原生 IP</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="cbi-value">
-                  <div class="cbi-value-title">DNS 分流后端</div>
-                  <div class="cbi-value-field">
-                    <select>
-                      <option selected>MosDNS 本地防污染缓存 (127.0.0.1:5335)</option>
-                      <option>SmartDNS 双栈加速</option>
-                      <option>Dnsmasq 原生查询</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="cbi-page-actions">
-                  <button class="cbi-button cbi-button-apply">保存并重启服务</button>
-                </div>
+            <div class="cbi-value">
+              <label class="cbi-value-title" for="preview_channel">信道</label>
+              <div class="cbi-value-field">
+                <select id="preview_channel">
+                  <option>自动</option><option selected>36</option><option>44</option><option>149</option>
+                </select>
               </div>
             </div>
+            <div class="cbi-value">
+              <label class="cbi-value-title" for="preview_enabled">启用</label>
+              <div class="cbi-value-field">
+                <label><input type="checkbox" id="preview_enabled" checked> 启用此无线网络</label>
+              </div>
+            </div>
+            <div class="cbi-page-actions">
+              <button class="cbi-button cbi-button-reset" type="button">重置</button>
+              <button class="cbi-button cbi-button-save" type="button">保存</button>
+              <button class="cbi-button cbi-button-apply" type="button">保存并应用</button>
+            </div>
           </div>
-        </div>
+        </section>
+
+        <!-- ============ #table 表格 / 徽章 ============ -->
+        <section id="table">
+          <h2 class="preview-section-title">Table · 表格</h2>
+          <div class="cbi-section">
+            <h3 class="cbi-section-legend">接口状态</h3>
+            <table class="table cbi-section-table">
+              <thead><tr><th>接口</th><th>状态</th><th>IPv4</th><th>流量</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="ifacebadge online">wan</span></td><td>已连接</td>
+                  <td class="numeric">203.0.113.8/24</td><td class="numeric">↓ 1.24 GB ↑ 318 MB</td>
+                  <td><button class="cbi-button cbi-button-edit" type="button">编辑</button></td>
+                </tr>
+                <tr>
+                  <td><span class="ifacebadge online">lan</span></td><td>已连接</td>
+                  <td class="numeric">192.168.1.1/24</td><td class="numeric">↓ 862 MB ↑ 1.05 GB</td>
+                  <td><button class="cbi-button cbi-button-edit" type="button">编辑</button></td>
+                </tr>
+                <tr>
+                  <td><span class="ifacebadge offline">guest</span></td><td>未启用</td>
+                  <td class="numeric">—</td><td class="numeric">—</td>
+                  <td><button class="cbi-button cbi-button-add" type="button">启用</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
       </div>
     </div>
   </div>
+</div>
 
-  <!-- 6. 登录页视图 (Login Mock，样式走 cascade.css 的 .athena-login-*) -->
-  <div id="view-login" class="preview-view">
-    <div class="login-mock-container">
-      <div class="athena-login-card">
-        <img src="htdocs/luci-static/athena/img/logo.svg" alt="Logo" class="athena-login-logo">
-        <h1>ImmortalWrt</h1>
-        <p>智能路由系统</p>
+<!-- 预览区段导航 -->
+<nav class="preview-bar" aria-label="预览区段">
+  <a href="#dashboard">Dashboard</a>
+  <a href="#login">登录</a>
+  <a href="#form">表单</a>
+  <a href="#table">表格</a>
+  <button type="button" onclick="toggleTheme()">明 / 暗</button>
+</nav>
 
-        <form onsubmit="event.preventDefault(); switchTab('dashboard', document.querySelectorAll('.preview-btn')[0]);">
-          <div class="athena-input-group">
-            <label for="mock-user">管理员账号</label>
-            <input type="text" id="mock-user" value="root">
-          </div>
-
-          <div class="athena-input-group">
-            <label for="mock-pwd">登录密码</label>
-            <input type="password" id="mock-pwd" value="password" placeholder="请输入密码">
-          </div>
-
-          <button type="submit" class="athena-submit-btn">
-            即 刻 登 录
-          </button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    // 视图切换
-    function switchTab(viewName, btn) {
-      document.querySelectorAll('.preview-view').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('.preview-btn').forEach(el => el.classList.remove('active'));
-
-      const target = document.getElementById('view-' + viewName);
-      if (target) target.classList.add('active');
-      if (btn) btn.classList.add('active');
-      closeDrawer();
-
-      if (viewName === 'dashboard') {
-        setTimeout(initWaveform, 100);
-      }
-    }
-
-    // 明暗主题切换（内联 SVG 月亮/太阳，与 theme.js 同款）
-    var moonSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
-    var sunSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
-
-    function toggleTheme() {
-      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      const next = isDark ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-
-      const btn = document.getElementById('preview-dark-btn');
-      btn.innerText = next === 'dark' ? '明亮模式' : '暗黑模式';
-      document.querySelectorAll('#athena-theme-icon, .athena-theme-icon-slot').forEach(function (el) {
-        el.innerHTML = next === 'dark' ? sunSvg : moonSvg;
-      });
-    }
-
-    // 移动端抽屉（mobile.css 的 .main-left.active + .athena-mobile-backdrop.active）
-    function openDrawer() {
-      const view = document.querySelector('.preview-view.active');
-      const sidebar = view && view.querySelector('.main-left');
-      if (sidebar) sidebar.classList.add('active');
-      document.getElementById('athena-backdrop').classList.add('active');
-    }
-
-    function closeDrawer() {
-      document.querySelectorAll('.main-left.active').forEach(el => el.classList.remove('active'));
-      document.getElementById('athena-backdrop').classList.remove('active');
-    }
-
-    // 内存释放演示动画
-    function demoDropCache(btn) {
-      btn.disabled = true;
-      btn.innerHTML = '正在释放 PageCache...';
-      setTimeout(() => {
-        btn.innerHTML = '内存已释放（可用 +128MB）';
-        setTimeout(() => {
-          btn.disabled = false;
-          btn.innerHTML = '立即释放内存缓存';
-        }, 2000);
-      }, 800);
-    }
-
-    // 动态绘制实时贝塞尔波形图演示
-    let rxPoints = new Array(30).fill(20);
-    let txPoints = new Array(30).fill(5);
-
-    function initWaveform() {
-      const canvas = document.getElementById('athena-traffic-canvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-
-      function draw() {
-        rxPoints.shift();
-        rxPoints.push(Math.max(5, (rxPoints[rxPoints.length - 1] || 20) + (Math.random() * 12 - 6)));
-        txPoints.shift();
-        txPoints.push(Math.max(1, (txPoints[txPoints.length - 1] || 5) + (Math.random() * 4 - 2)));
-
-        const rect = canvas.getBoundingClientRect();
-        canvas.width = rect.width * (window.devicePixelRatio || 1);
-        canvas.height = rect.height * (window.devicePixelRatio || 1);
-        ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
-
-        const w = rect.width;
-        const h = rect.height;
-        ctx.clearRect(0, 0, w, h);
-
-        const maxVal = 40;
-        drawCurve(ctx, rxPoints, w, h, maxVal, '#1E88E5', 'rgba(30, 136, 229, 0.18)');
-        drawCurve(ctx, txPoints, w, h, maxVal, '#00BCD4', 'rgba(0, 188, 212, 0.15)');
-
-        const rxEl = document.getElementById('demo-rx');
-        if (rxEl) rxEl.innerText = (rxPoints[rxPoints.length - 1] * 1.1).toFixed(1) + ' MB/s';
-        const txEl = document.getElementById('demo-tx');
-        if (txEl) txEl.innerText = (txPoints[txPoints.length - 1] * 0.8).toFixed(1) + ' MB/s';
-      }
-
-      function drawCurve(ctx, pts, w, h, max, stroke, fill) {
-        if (pts.length < 2) return;
-        const step = w / (pts.length - 1);
-        ctx.beginPath();
-        ctx.moveTo(0, h - (pts[0] / max) * (h - 10));
-        for (let i = 0; i < pts.length - 1; i++) {
-          const x0 = i * step;
-          const y0 = h - (pts[i] / max) * (h - 10);
-          const x1 = (i + 1) * step;
-          const y1 = h - (pts[i + 1] / max) * (h - 10);
-          const cx = (x0 + x1) / 2;
-          ctx.bezierCurveTo(cx, y0, cx, y1, x1, y1);
-        }
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
-      }
-
-      setInterval(draw, 1000);
-      draw();
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      initWaveform();
-    });
-  </script>
+<script>
+  // 预览专属：明暗切换（默认深色）+ 移动端抽屉
+  function toggleTheme() {
+    var root = document.documentElement;
+    root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  }
+  function toggleDrawer() {
+    document.querySelector('.main-left').classList.toggle('active');
+    document.querySelector('.darkMask').classList.toggle('active');
+  }
+</script>
 </body>
 </html>

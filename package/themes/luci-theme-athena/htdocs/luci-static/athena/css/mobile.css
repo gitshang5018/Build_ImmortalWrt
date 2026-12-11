@@ -36,13 +36,46 @@
   }
 
   header.athena-header {
-    padding: 0 16px;
+    margin: 12px 12px 0;
+    padding: 8px 12px;
+    top: 12px;
   }
 
-  /* 侧栏抽屉：默认移出，.active / .open 滑入 */
+  /* 顶栏 pills 收纳：不溢出，超出横向可滚但不撑破顶栏（截图审计修：pill 曾被 flex 压缩重叠） */
+  .header-left,
+  .header-right {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .header-left::-webkit-scrollbar,
+  .header-right::-webkit-scrollbar {
+    display: none;
+  }
+
+  .athena-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  #indicators {
+    max-width: 38vw;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #indicators::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 侧栏抽屉（浮动玻璃）：默认移出，.active / .open 滑入 */
   .main-left {
-    transform: translateX(-100%);
-    box-shadow: 0 0 30px rgba(0, 0, 0, 0.25);
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: min(280px, calc(100vw - 48px));
+    transform: translateX(calc(-100% - 24px));
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.45);
   }
 
   .main-left.active,
@@ -63,7 +96,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(11, 17, 32, 0.55);
+    background: rgba(3, 5, 10, 0.55);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     z-index: 95;
@@ -72,6 +105,19 @@
   .darkMask.active,
   .athena-mobile-backdrop.active {
     display: block;
+  }
+
+  /* Bento 中屏：小卡两列、大卡整行 */
+  .athena-span-3,
+  .athena-span-4,
+  .athena-span-5,
+  .athena-span-6 {
+    grid-column: span 6;
+  }
+
+  .athena-span-7,
+  .athena-span-8 {
+    grid-column: 1 / -1;
   }
 
   /* 顶栏 tab 横向滚动，避免挤占 */
@@ -135,9 +181,26 @@
     max-width: 100%;
   }
 
-  /* 统计卡单列 */
-  .athena-grid {
+  /* 统计卡 / Bento 单列堆叠 */
+  .athena-grid,
+  .athena-bento {
     grid-template-columns: 1fr;
+  }
+
+  .athena-span-3,
+  .athena-span-4,
+  .athena-span-5,
+  .athena-span-6,
+  .athena-span-7,
+  .athena-span-8,
+  .athena-span-12 {
+    grid-column: 1 / -1;
+  }
+
+  /* 窄屏顶栏只留图标：状态 pills 隐藏，避免挤压 */
+  #indicators,
+  header.athena-header .athena-pill {
+    display: none;
   }
 
   /* 表格横向滚动 */

@@ -148,3 +148,145 @@ Same layout as screen 2 (dashboard) rendered in the dark theme, to validate dark
 4. **Stat Cards (4 across):** Dark glass cards with icon chips, bold white numbers, progress bars with gradient fills, muted subtitles, temperature pills (green/amber)
 5. **Port Matrix Card:** Dark tiles, active ports green-tinted glow, empty ports dimmed
 6. **Footer:** Centered muted small text
+
+---
+
+## 2026-12-11 新一轮 — 深色磨砂玻璃拟态（supersede 以上全部旧轮）
+
+> 本轮取代旧轮的蓝金华丽方向（旧记录保留不删）。新方向：深午夜底 + 青/紫光晕球 + 磨砂玻璃卡 + 浮动玻璃侧栏 + Bento 网格。禁止写死主机名/型号（不用示例 OpenWrt-x86，也不写死实际型号），一律通用占位。
+> 规则：增强版存档含 DESIGN SYSTEM 段（可带 hex/字体）；实际发给 Stitch 的生成文本只写布局/结构/内容，不含 hex/字体名，视觉由项目设计系统层处理。设计系统本身通过 conversation_send_message 单独设定（可带 hex）。
+
+### 设计系统消息（实际发送，含 hex/字体）
+
+```
+Create and save the project design system (DESIGN.md) for a dark frosted-glassmorphism router admin theme, then confirm it is saved. Do not generate any screen yet.
+
+**DESIGN SYSTEM (REQUIRED):**
+- Platform: Web, Desktop-first, with a mobile layout variant
+- Theme: Dark glassmorphism, deep midnight, luminous, premium, highly readable
+- Background: Deep Midnight (#06080D) with two large blurred ambient glow orbs: Electric Cyan (#00E5FF) and Indigo Violet (#6366F1)
+- Surface: Frosted glass cards rgba(255,255,255,0.03) with backdrop blur 24px, 1px gradient border rgba(255,255,255,0.14), 16px rounded corners, soft deep shadow
+- Primary Accent: Electric Cyan (#00E5FF) for active states, download line, focus glow
+- Secondary Accent: Indigo Violet (#6366F1) for upload line, secondary highlights, gradient pairing with cyan
+- Text Primary: Near White (#F4F7FB); Text Secondary: Muted Slate (#94A3B8)
+- Success: (#34D399), Warning: (#FBBF24), Error: (#F87171)
+- Typography: Inter for UI text; JetBrains Mono for numerals, addresses, latency and traffic counters
+- Sidebar: Floating detached frosted-glass panel, active item is a glowing cyan-to-indigo gradient pill
+- Buttons: Rounded, primary is cyan-to-indigo gradient with soft glow; ghost buttons are translucent glass
+- Tables: Translucent glass, hairline row dividers, small status pills
+- Never hardcode a specific hostname or hardware model name in any screen; use generic placeholders
+```
+
+### glass-dashboard（实际发送的生成文本，无 hex/字体）
+
+```
+A dark frosted-glass router admin dashboard with a bento grid layout, desktop-first web page.
+
+**PLATFORM:** Web, Desktop-first
+
+**PAGE STRUCTURE:**
+1. **Shell:** Shared shell for every desktop screen: a floating frosted-glass sidebar detached from the screen edges with rounded corners, containing a logo mark and generic router name placeholder at the top, then icon navigation items in this order: Dashboard (active state shown as a glowing pill), Network, Proxy & Routing, Firewall, Docker & Storage, System; a logout item pinned at the bottom. Main area has a top bar showing a generic hostname placeholder, kernel version, uptime, two status pills for WAN IPv4 and WAN IPv6 addresses in monospace-style numerals, and a Reboot button on the right. Behind everything, a deep dark backdrop with two large soft glowing ambient orbs (one upper area, one lower area) visible through translucent frosted-glass cards. Use a generic placeholder wherever a hostname or device model would appear; never invent a specific hostname or hardware model name.
+2. **System Hardware card (bento tile):** Ring/donut progress gauges for CPU usage with a per-core breakdown of small bars, Memory usage ring, and temperature readouts with small status pills.
+3. **Real-time Traffic card (wide bento tile):** A smooth dual-line area chart, one line for download and one for upload with a legend, plus large monospace-style current download and upload counters.
+4. **Proxy Nodes card (bento tile):** A grid of node tiles, each with a node name, protocol tag, and a latency pill; include latency check rows for Google, GitHub, and Streaming with millisecond values.
+5. **Interfaces & DHCP Leases card (wide bento tile):** A translucent glass data table of network interfaces (name, protocol, address, status pill) and a DHCP lease list (hostname placeholder, address, MAC-style identifier, remaining lease time).
+6. **Footer:** Small muted centered text line.
+```
+
+### glass-login（实际发送的生成文本，无 hex/字体）
+
+```
+A dark frosted-glass router login page, desktop-first web page, centered composition over a deep dark backdrop with two large soft glowing ambient orbs.
+
+**PLATFORM:** Web, Desktop-first
+
+**PAGE STRUCTURE:**
+1. **Background:** Deep dark backdrop with glowing ambient orbs and subtle depth, no sidebar or top bar.
+2. **Login Card:** One centered translucent frosted-glass card with rounded corners and a fine bright edge highlight.
+3. **Brand:** Logo mark in a rounded square, a generic router name placeholder as the title (never a specific hostname or hardware model), and a short muted subtitle.
+4. **Form:** Labeled username field prefilled with root, labeled password field, both inset translucent inputs with clear focus states.
+5. **Submit:** Full-width primary button labeled Log in, with a soft glow.
+6. **Footer:** Small muted text under the card.
+```
+
+### glass-network（实际发送的生成文本，无 hex/字体）
+
+```
+A dark frosted-glass router Network interfaces page, desktop-first web page.
+
+**PLATFORM:** Web, Desktop-first
+
+**PAGE STRUCTURE:**
+1. **Shell:** Shared shell for every desktop screen: a floating frosted-glass sidebar detached from the screen edges with rounded corners, containing a logo mark and generic router name placeholder at the top, then icon navigation items in this order: Dashboard (active state shown as a glowing pill), Network, Proxy & Routing, Firewall, Docker & Storage, System; a logout item pinned at the bottom. Main area has a top bar showing a generic hostname placeholder, kernel version, uptime, two status pills for WAN IPv4 and WAN IPv6 addresses in monospace-style numerals, and a Reboot button on the right. Behind everything, a deep dark backdrop with two large soft glowing ambient orbs (one upper area, one lower area) visible through translucent frosted-glass cards. Use a generic placeholder wherever a hostname or device model would appear; never invent a specific hostname or hardware model name. Mark Network as the active navigation pill instead of Dashboard.
+2. **Page Header:** Title Interfaces with a short description and an Add new interface button.
+3. **Interfaces Table card:** Translucent glass table with columns Interface, Protocol, Address, Uptime, Traffic in/out, Status pill, and row actions (Edit, Restart, Delete). Rows for WAN, WAN6, LAN, and a guest network, each with a small status indicator.
+4. **DHCP Leases card:** Glass table of active leases: hostname placeholder, address, MAC-style identifier, remaining lease time, and a Reserve action.
+5. **Footer:** Small muted centered text line.
+```
+
+### glass-proxy（实际发送的生成文本，无 hex/字体）
+
+```
+A dark frosted-glass router Proxy & Routing page, desktop-first web page.
+
+**PLATFORM:** Web, Desktop-first
+
+**PAGE STRUCTURE:**
+1. **Shell:** Shared shell for every desktop screen: a floating frosted-glass sidebar detached from the screen edges with rounded corners, containing a logo mark and generic router name placeholder at the top, then icon navigation items in this order: Dashboard (active state shown as a glowing pill), Network, Proxy & Routing, Firewall, Docker & Storage, System; a logout item pinned at the bottom. Main area has a top bar showing a generic hostname placeholder, kernel version, uptime, two status pills for WAN IPv4 and WAN IPv6 addresses in monospace-style numerals, and a Reboot button on the right. Behind everything, a deep dark backdrop with two large soft glowing ambient orbs (one upper area, one lower area) visible through translucent frosted-glass cards. Use a generic placeholder wherever a hostname or device model would appear; never invent a specific hostname or hardware model name. Mark Proxy & Routing as the active navigation pill instead of Dashboard.
+2. **Status Strip:** Glass strip showing proxy core running status pill, current mode selector (Rule / Global / Direct segmented control), and an overall latency readout.
+3. **Node Tiles Grid:** Grid of proxy node tiles, each with node name, protocol tag, region label, latency pill in milliseconds, and a selected state with glowing outline on one tile; one tile shows a timeout state.
+4. **Latency Checks card:** Rows for Google, GitHub, and Streaming with latency pills and a Run test button.
+5. **Routing Rules card:** Compact glass list of routing rules with match type, target policy pill, and enable toggles.
+6. **Footer:** Small muted centered text line.
+```
+
+### glass-firewall（实际发送的生成文本，无 hex/字体）
+
+```
+A dark frosted-glass router Firewall settings form page, desktop-first web page.
+
+**PLATFORM:** Web, Desktop-first
+
+**PAGE STRUCTURE:**
+1. **Shell:** Shared shell for every desktop screen: a floating frosted-glass sidebar detached from the screen edges with rounded corners, containing a logo mark and generic router name placeholder at the top, then icon navigation items in this order: Dashboard (active state shown as a glowing pill), Network, Proxy & Routing, Firewall, Docker & Storage, System; a logout item pinned at the bottom. Main area has a top bar showing a generic hostname placeholder, kernel version, uptime, two status pills for WAN IPv4 and WAN IPv6 addresses in monospace-style numerals, and a Reboot button on the right. Behind everything, a deep dark backdrop with two large soft glowing ambient orbs (one upper area, one lower area) visible through translucent frosted-glass cards. Use a generic placeholder wherever a hostname or device model would appear; never invent a specific hostname or hardware model name. Mark Firewall as the active navigation pill instead of Dashboard.
+2. **Page Header:** Title Firewall with a short description.
+3. **General Settings card:** Form rows with label column and field column: enable toggle switch, default input policy dropdown, default forward policy dropdown, SYN-flood protection toggle, each with small muted help text under the field.
+4. **Zones card:** Glass table of firewall zones (LAN, WAN, guest) with input/output/forward policy pills and masquerading toggle.
+5. **Port Forwards card:** Compact glass table of port-forward rules with name, external port, internal address placeholder, internal port, protocol pill, enable toggle, and Edit/Delete actions.
+6. **Page Actions:** Right-aligned Reset button and primary Save & Apply button separated by a hairline divider.
+7. **Footer:** Small muted centered text line.
+```
+
+### glass-system（实际发送的生成文本，无 hex/字体）
+
+```
+A dark frosted-glass router System settings form page, desktop-first web page.
+
+**PLATFORM:** Web, Desktop-first
+
+**PAGE STRUCTURE:**
+1. **Shell:** Shared shell for every desktop screen: a floating frosted-glass sidebar detached from the screen edges with rounded corners, containing a logo mark and generic router name placeholder at the top, then icon navigation items in this order: Dashboard (active state shown as a glowing pill), Network, Proxy & Routing, Firewall, Docker & Storage, System; a logout item pinned at the bottom. Main area has a top bar showing a generic hostname placeholder, kernel version, uptime, two status pills for WAN IPv4 and WAN IPv6 addresses in monospace-style numerals, and a Reboot button on the right. Behind everything, a deep dark backdrop with two large soft glowing ambient orbs (one upper area, one lower area) visible through translucent frosted-glass cards. Use a generic placeholder wherever a hostname or device model would appear; never invent a specific hostname or hardware model name. Mark System as the active navigation pill instead of Dashboard.
+2. **Page Header:** Title System with a short description.
+3. **General Settings card:** Form rows with label column and field column: hostname text input with a generic placeholder value (never a specific hostname or hardware model), timezone dropdown, NTP server inputs, each with small muted help text.
+4. **Administration card:** Form rows for admin password change (current, new, confirm password fields), SSH access toggle, and SSH port number input.
+5. **Backup / Firmware card:** Two action rows with descriptions and buttons: Download backup archive, and Flash new firmware with a file-picker style control and a warning note.
+6. **Page Actions:** Right-aligned Reset button and primary Save & Apply button separated by a hairline divider.
+7. **Footer:** Small muted centered text line.
+```
+
+### glass-mobile（实际发送的生成文本，无 hex/字体）
+
+```
+A dark frosted-glass mobile router admin dashboard, mobile-first web page in a narrow phone viewport, single-column layout over a deep dark backdrop with soft glowing ambient orbs.
+
+**PLATFORM:** Web, Mobile-first
+
+**PAGE STRUCTURE:**
+1. **Top Bar:** Compact translucent glass bar with a hamburger icon button, generic router name placeholder (never a specific hostname or hardware model), and a status dot.
+2. **Status Pills Row:** Horizontally scrollable pills for WAN IPv4, WAN IPv6, uptime, and kernel version in monospace-style numerals.
+3. **Traffic Card:** Full-width frosted-glass card with a dual-line download/upload area chart, legend, and large current counters.
+4. **Hardware Card:** Ring gauges for CPU and Memory side by side, per-core mini bars, and temperature pills.
+5. **Proxy Latency Card:** Rows for Google, GitHub, and Streaming with latency pills, plus the current node tile.
+6. **Interfaces Card:** Compact stacked list of interfaces with status pills and addresses.
+7. **Bottom Navigation:** Floating frosted-glass bottom bar with icon items Dashboard (active glowing pill), Network, Proxy, Firewall, System.
+```

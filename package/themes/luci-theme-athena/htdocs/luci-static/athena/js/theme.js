@@ -31,7 +31,8 @@
     KEY: 'athena-theme-preference',
 
     init() {
-      const saved = localStorage.getItem(this.KEY) || 'auto';
+      // 深色磨砂为默认首屏：无已存偏好默认 dark，已存偏好优先（auto 跟随系统）
+      const saved = localStorage.getItem(this.KEY) || 'dark';
       this.apply(saved);
 
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -56,7 +57,7 @@
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
 
       var meta = document.getElementById('athena-theme-color');
-      if (meta) meta.setAttribute('content', isDark ? '#0B1120' : '#1E88E5');
+      if (meta) meta.setAttribute('content', isDark ? '#06080D' : '#EEF1F8');
 
       // 内联 SVG 图标（离线可用，不用 emoji / 图标字体）
       var sunSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
@@ -184,8 +185,9 @@
 
   // ========== 2. 状态概览页仪表盘增强 (波形图/三频温控/释放缓存) ==========
   const DashboardEnhancer = {
-    historyRx: [200, 350, 420, 310, 500, 620, 480, 530, 410, 380, 490, 600, 520, 430, 390, 460, 550, 610, 500, 470, 520, 630, 540, 460, 420, 480, 580, 640, 510, 490],
-    historyTx: [120, 180, 240, 190, 280, 320, 260, 290, 230, 210, 270, 310, 280, 240, 220, 260, 300, 330, 270, 250, 280, 340, 290, 250, 230, 270, 320, 350, 280, 260],
+    // 不预填假数据：从 0 起，真实 ubus 轮询逐步填充波形
+    historyRx: new Array(30).fill(0),
+    historyTx: new Array(30).fill(0),
     lastRxBytes: 0,
     lastTxBytes: 0,
     lastTime: Date.now(),
@@ -224,14 +226,14 @@
       if (document.getElementById('athena-enhanced-dashboard')) return;
 
       const dashboardHtml = `
-        <div id="athena-enhanced-dashboard" class="athena-grid">
+        <div id="athena-enhanced-dashboard" class="athena-bento">
           <!-- 实时网速波形看板 -->
-          <div class="athena-stat-card" style="grid-column: 1 / -1;">
+          <div class="athena-stat-card athena-span-12">
             <div class="athena-stat-header">
               <span class="athena-stat-title">实时流量监测 (实时双向波形)</span>
               <div style="display: flex; gap: 16px; font-size: 12px; font-weight: 600;">
-                <span style="color: #1E88E5;">▼ 下载: <span id="athena-rx-speed">0.0 KB/s</span></span>
-                <span style="color: #00BCD4;">▲ 上传: <span id="athena-tx-speed">0.0 KB/s</span></span>
+                <span style="color: var(--accent-cyan); font-family: var(--font-mono);">▼ 下载: <span id="athena-rx-speed">0.0 KB/s</span></span>
+                <span style="color: var(--accent-violet-light); font-family: var(--font-mono);">▲ 上传: <span id="athena-tx-speed">0.0 KB/s</span></span>
               </div>
             </div>
             <div class="traffic-chart-box" style="position: relative; width: 100%; height: 110px;">
@@ -240,7 +242,7 @@
           </div>
 
           <!-- CPU 温控卡片 -->
-          <div class="athena-stat-card">
+          <div class="athena-stat-card athena-span-3">
             <div class="athena-stat-header">
               <span class="athena-stat-title">CPU 处理器核心</span>
               <span id="athena-cpu-badge" class="temp-pill cool">正常</span>
@@ -250,7 +252,7 @@
           </div>
 
           <!-- 雅典娜 2.4G 频段 -->
-          <div class="athena-stat-card">
+          <div class="athena-stat-card athena-span-3">
             <div class="athena-stat-header">
               <span class="athena-stat-title">2.4GHz 基础覆盖</span>
               <span class="temp-pill cool" id="athena-w24-badge">Radio1</span>
@@ -260,7 +262,7 @@
           </div>
 
           <!-- 雅典娜 5.8G 频段 -->
-          <div class="athena-stat-card">
+          <div class="athena-stat-card athena-span-3">
             <div class="athena-stat-header">
               <span class="athena-stat-title">5.8GHz 日常影音</span>
               <span class="temp-pill cool" id="athena-w58-badge">Radio0</span>
@@ -270,7 +272,7 @@
           </div>
 
           <!-- 雅典娜 5.2G 电竞频段 -->
-          <div class="athena-stat-card">
+          <div class="athena-stat-card athena-span-3">
             <div class="athena-stat-header">
               <span class="athena-stat-title">5.2GHz 电竞高频宽</span>
               <span class="temp-pill cool" id="athena-w52-badge">Radio2</span>
@@ -280,7 +282,7 @@
           </div>
 
           <!-- 内存与一键清理 -->
-          <div class="athena-stat-card" style="grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between;">
+          <div class="athena-stat-card athena-span-12" style="display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
             <div>
               <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">Linux 内核缓存智能管理</div>
               <div style="font-size: 12px; color: var(--text-secondary);">释放系统 PageCache / Slab 临时占用，提升高负载可用空间</div>
@@ -441,8 +443,9 @@
 
       const maxVal = Math.max(...this.historyRx, ...this.historyTx, 2048);
 
-      this.drawBezierPath(ctx, this.historyRx, w, h, maxVal, '#1E88E5', 'rgba(30, 136, 229, 0.20)');
-      this.drawBezierPath(ctx, this.historyTx, w, h, maxVal, '#00BCD4', 'rgba(0, 188, 212, 0.16)');
+      // 下载青 / 上传紫（与 preview 双线图一致）
+      this.drawBezierPath(ctx, this.historyRx, w, h, maxVal, '#00E5FF', 'rgba(0, 229, 255, 0.16)');
+      this.drawBezierPath(ctx, this.historyTx, w, h, maxVal, '#818CF8', 'rgba(99, 102, 241, 0.18)');
     },
 
     drawBezierPath(ctx, points, w, h, maxVal, strokeColor, fillColor) {
@@ -464,7 +467,10 @@
 
       ctx.strokeStyle = strokeColor;
       ctx.lineWidth = 2.5;
+      ctx.shadowColor = strokeColor;
+      ctx.shadowBlur = 8;
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       ctx.lineTo(w, h);
       ctx.lineTo(0, h);

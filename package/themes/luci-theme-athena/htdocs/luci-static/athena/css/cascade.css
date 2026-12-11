@@ -1,68 +1,101 @@
 /**
  * luci-theme-athena — Athena （雅典娜）主题主样式
  *
- * 设计依据：package/themes/luci-theme-athena/DESIGN.md
- *   §2 色板（浅色令牌）· §3 字体栈 · §4 组件 · §5 布局
- * 深色令牌与深色修正见 dark.css；移动端媒体查询见 mobile.css。
+ * 设计：深色磨砂玻璃拟态（默认深色）+ 对应浅色磨砂版。
+ *   深午夜底 #06080D + 青 #00E5FF / 紫 #6366F1 环境光晕球（body::before 固定层）；
+ *   玻璃卡 rgba(255,255,255,0.03) + backdrop blur(24px) + 1px 左上受光渐变描边
+ *   + 16px 圆角；浮动玻璃侧栏 + 发光激活 pill；顶栏状态 pills；Bento 卡片。
+ * 本文件放浅色磨砂令牌与全部组件；深色令牌与深色修正见 dark.css；
+ * 移动端媒体查询见 mobile.css。加载顺序 cascade → dark → mobile。
  *
  * 约束：不引入外部字体 CDN / 外部样式导入 / React / 图标字体；
- * 图标一律内联 SVG data URI 或 CSS 绘制；颜色一律走 §2 CSS 变量
- * （登录卡本身就是深色玻璃，属 DESIGN.md §4 明确例外）。
+ * 字体 Inter / JetBrains Mono 首选 + 系统回退（本机有则用，无则回退，不下载）；
+ * 图标一律内联 SVG data URI 或 CSS 绘制；颜色一律走 CSS 变量令牌。
+ * --primary-blue / --bg-card 为兼容别名令牌，分别指向青色主色与玻璃卡底。
  */
 
 :root {
-  /* ---------- §2 色板 · 浅色 ---------- */
-  --bg-main: #F6F7FB;
-  --bg-card: #FFFFFF;
-  --bg-sidebar: rgba(255, 255, 255, 0.92);
-  --bg-header: rgba(255, 255, 255, 0.85);
-  --border-color: #E2E8F0;
-  --border-color-subtle: #EDF2F7;
-  --text-primary: #16213A;
-  --text-secondary: #64748B;
+  /* ---------- 色板 · 浅色磨砂（深色见 dark.css，默认深色） ---------- */
+  --bg-main: #EEF1F8;
+  --bg-card: rgba(255, 255, 255, 0.55);
+  --bg-sidebar: rgba(255, 255, 255, 0.55);
+  --bg-header: rgba(255, 255, 255, 0.55);
+  --border-color: rgba(15, 23, 42, 0.10);
+  --border-color-subtle: rgba(15, 23, 42, 0.06);
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
   --text-muted: #94A3B8;
 
-  --primary-blue: #1E88E5;
-  --primary-blue-hover: #1565C0;
-  --primary-blue-subtle: rgba(30, 136, 229, 0.12);
-  --secondary-cyan: #00BCD4;
-  --secondary-cyan-subtle: rgba(0, 188, 212, 0.12);
-  --primary-gradient: linear-gradient(135deg, #1E88E5, #00BCD4);
-  --gold: #C9A227;
-  --gold-subtle: rgba(201, 162, 39, 0.12);
+  /* 青 / 紫双主色；--primary-blue 为兼容别名（浅色下取可读的深青） */
+  --accent-cyan: #00B8D9;
+  --accent-cyan-bright: #00E5FF;
+  --accent-violet: #6366F1;
+  --accent-violet-light: #818CF8;
+  --primary-blue: #0E7490;
+  --primary-blue-hover: #155E75;
+  --primary-blue-subtle: rgba(0, 184, 217, 0.12);
+  --secondary-cyan: #00B8D9;
+  --secondary-cyan-subtle: rgba(0, 229, 255, 0.14);
+  --primary-gradient: linear-gradient(135deg, #00C2E8, #6366F1);
+  --gold: #818CF8;
+  --gold-subtle: rgba(99, 102, 241, 0.12);
 
-  --success-green: #34C759;
-  --success-green-subtle: rgba(52, 199, 89, 0.15);
-  --warning-orange: #FF9500;
-  --warning-orange-subtle: rgba(255, 149, 0, 0.15);
-  --error-red: #FF3B30;
-  --error-red-subtle: rgba(255, 59, 48, 0.15);
-  --info-blue: #1E88E5;
-  --info-blue-subtle: rgba(30, 136, 229, 0.12);
+  --success-green: #16A34A;
+  --success-green-subtle: rgba(22, 163, 74, 0.14);
+  --warning-orange: #D97706;
+  --warning-orange-subtle: rgba(217, 119, 6, 0.14);
+  --error-red: #DC2626;
+  --error-red-subtle: rgba(220, 38, 38, 0.12);
+  --info-blue: #0E7490;
+  --info-blue-subtle: rgba(0, 184, 217, 0.12);
+
+  /* ---------- 玻璃 ---------- */
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-bg-hover: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  /* 1px 左上受光渐变描边（配合 mask 只留边框环） */
+  --glass-edge: linear-gradient(135deg, rgba(255, 255, 255, 0.9),
+    rgba(255, 255, 255, 0.25) 38%, rgba(0, 184, 217, 0.18) 72%, rgba(99, 102, 241, 0.22));
+  --glass-blur: blur(24px) saturate(1.4);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+
+  /* 环境光晕球（浅色版更淡） */
+  --orb-cyan: rgba(0, 229, 255, 0.20);
+  --orb-violet: rgba(99, 102, 241, 0.20);
+  --orb-cyan-soft: rgba(0, 229, 255, 0.10);
+
+  /* 导航 / tab 激活 pill */
+  --nav-active-bg: linear-gradient(135deg, rgba(0, 194, 232, 0.20), rgba(99, 102, 241, 0.28));
+  --nav-active-border: rgba(0, 184, 217, 0.45);
+  --nav-active-color: #0F172A;
+  --nav-active-glow: 0 0 18px rgba(0, 194, 232, 0.30), 0 8px 24px rgba(99, 102, 241, 0.22);
 
   /* ---------- 输入 ---------- */
-  --input-bg: #F8FAFC;
-  --input-border: #CBD5E1;
-  --input-focus-border: #1E88E5;
-  --input-focus-ring: rgba(30, 136, 229, 0.25);
+  --input-bg: rgba(255, 255, 255, 0.55);
+  --input-border: rgba(15, 23, 42, 0.14);
+  --input-focus-border: #00B8D9;
+  --input-focus-ring: rgba(0, 229, 255, 0.28);
 
   /* ---------- 阴影（浅色） ---------- */
-  --card-shadow: 0 4px 16px rgba(22, 33, 58, 0.06), 0 1px 3px rgba(22, 33, 58, 0.04);
-  --elevated-shadow: 0 12px 32px rgba(22, 33, 58, 0.12);
-  --glow-primary: 0 8px 24px rgba(30, 136, 229, 0.35);
+  --card-shadow: 0 8px 32px rgba(15, 23, 42, 0.08);
+  --elevated-shadow: 0 16px 44px rgba(15, 23, 42, 0.16);
+  --glow-primary: 0 8px 24px rgba(0, 184, 217, 0.35);
 
   /* ---------- 尺寸与动效 ---------- */
-  --card-radius: 18px;
+  --card-radius: 16px;
   --input-radius: 12px;
   --btn-radius: 12px;
-  --sidebar-width: 260px;
+  --sidebar-width: 248px;
   --header-height: 60px;
+  --shell-gap: 16px;
   --ease-state: cubic-bezier(0.2, 0, 0, 1);
 
-  /* ---------- §3 字体栈 ---------- */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+  /* ---------- 字体栈（无外部 CDN，本机字体优先） ---------- */
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas,
+    "Liberation Mono", monospace;
 }
 
 /* ================================================================
@@ -82,15 +115,31 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   background-color: var(--bg-main);
-  /* §2：页面底顶部带柔和径向蓝光晕 */
-  background-image: radial-gradient(ellipse 80% 50% at 50% -10%,
-    rgba(30, 136, 229, 0.08), transparent);
-  background-repeat: no-repeat;
   color: var(--text-primary);
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* 环境光晕球：青（左上）+ 紫（右下）径向渐变固定层，垫在所有玻璃之下。
+   pointer-events:none 且 z-index:0；.main / 登录页抬到 z-index:1。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 560px at 12% -6%, var(--orb-cyan), transparent 68%),
+    radial-gradient(circle 640px at 92% 108%, var(--orb-violet), transparent 68%),
+    radial-gradient(circle 420px at 78% 8%, var(--orb-cyan-soft), transparent 70%);
+}
+
+.main,
+.athena-login-page {
+  position: relative;
+  z-index: 1;
 }
 
 h1,
@@ -195,21 +244,20 @@ td,
 /* ---------- 侧栏 ---------- */
 .main-left {
   width: var(--sidebar-width);
-  height: 100%;
-  min-height: 100vh;
   flex-shrink: 0;
   z-index: 100;
   background-color: var(--bg-sidebar);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-right: 1px solid var(--border-color);
-  box-shadow: var(--card-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  box-shadow: var(--card-shadow), var(--glass-inset);
   overflow-y: auto;
   overflow-x: hidden;
   position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
+  top: var(--shell-gap);
+  left: var(--shell-gap);
+  bottom: var(--shell-gap);
   transition: transform 300ms var(--ease-state), box-shadow 300ms var(--ease-state);
 }
 
@@ -270,29 +318,32 @@ td,
   font-size: 13.5px;
   font-weight: 500;
   color: var(--text-secondary);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   text-decoration: none;
   cursor: pointer;
   transition: all 150ms var(--ease-state);
 }
 
 .main-left .nav > li > a:hover {
-  background: var(--input-bg);
+  background: var(--glass-bg-hover);
   color: var(--text-primary);
   text-decoration: none;
 }
 
+/* 发光激活 pill：青→紫半透明渐变 + 青色描边 + 外发光 */
 .main-left .nav > li > a.active,
 .main-left .nav > li.active > a {
-  background: var(--primary-gradient);
-  color: #FFFFFF;
+  background: var(--nav-active-bg);
+  border-color: var(--nav-active-border);
+  color: var(--nav-active-color);
   font-weight: 600;
-  box-shadow: var(--glow-primary);
+  box-shadow: var(--nav-active-glow);
 }
 
 .main-left .nav > li > a.active:hover,
 .main-left .nav > li.active > a:hover {
-  color: #FFFFFF;
+  color: var(--nav-active-color);
 }
 
 .menu-icon {
@@ -338,7 +389,7 @@ td,
 
 .main-left .slide-menu > li > a:hover {
   color: var(--primary-blue);
-  background: var(--input-bg);
+  background: var(--glass-bg-hover);
   text-decoration: none;
 }
 
@@ -346,34 +397,39 @@ td,
   color: var(--primary-blue);
   font-weight: 700;
   background: var(--primary-blue-subtle);
+  border-radius: 9999px;
 }
 
 /* ---------- 右侧内容区 ---------- */
 .main-right {
   flex: 1;
-  margin-left: var(--sidebar-width);
+  margin-left: calc(var(--sidebar-width) + var(--shell-gap) * 2);
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 100vh;
-  background-color: var(--bg-main);
+  /* 透明，让 body::before 环境光晕透出来垫在玻璃卡之下 */
+  background-color: transparent;
 }
 
 /* ---------- 顶栏 ---------- */
 header.athena-header {
-  height: var(--header-height);
+  min-height: var(--header-height);
   background: var(--bg-header);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow), var(--glass-inset);
   position: sticky;
-  top: 0;
+  top: var(--shell-gap);
   z-index: 90;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 24px;
+  margin: var(--shell-gap) 20px 0;
+  padding: 8px 16px;
 }
 
 .header-left,
@@ -391,8 +447,9 @@ a.showSide {
   cursor: pointer;
   color: var(--text-primary);
   padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--input-bg);
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
   text-decoration: none;
 }
 
@@ -409,12 +466,14 @@ a.showSide:hover {
 }
 
 .brand-badge {
-  background: var(--primary-blue-subtle);
-  color: var(--primary-blue);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-inset);
+  color: var(--text-primary);
   font-weight: 700;
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 6px;
+  font-size: 12.5px;
+  padding: 6px 14px;
+  border-radius: 9999px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -430,15 +489,17 @@ a.showSide:hover {
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--success-green);
+  box-shadow: 0 0 8px var(--success-green);
 }
 
 .athena-icon-btn {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-inset);
   color: var(--text-primary);
   display: inline-flex;
   align-items: center;
@@ -451,8 +512,9 @@ a.showSide:hover {
 
 .athena-icon-btn:hover {
   background: var(--primary-blue-subtle);
-  color: var(--primary-blue);
-  border-color: var(--primary-blue);
+  color: var(--accent-cyan);
+  border-color: var(--nav-active-border);
+  box-shadow: var(--nav-active-glow);
   text-decoration: none;
 }
 
@@ -478,9 +540,56 @@ a.showSide:hover {
   white-space: nowrap;
 }
 
+/* 顶栏状态 pills：只给 LuCI 既有 #indicators 子元素套玻璃胶囊，不新增数据 */
+#indicators > span,
+#indicators > a,
+#indicators > .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-inset);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
 #indicators .label {
   font-weight: 600;
   color: var(--text-primary);
+}
+
+/* 通用状态 pill（preview 顶栏 / 真实页可复用） */
+.athena-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-inset);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.athena-pill strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.athena-pill .athena-pill-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--success-green);
+  box-shadow: 0 0 8px var(--success-green);
 }
 
 /* 移动端遮罩（桌面端隐藏；行为与切换见 mobile.css） */
@@ -520,8 +629,10 @@ ul.tabs {
 #tabmenu ul.tabs > li,
 ul.tabs > li {
   border-radius: 9999px;
-  background: var(--input-bg);
-  border: 1px solid var(--border-color-subtle);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   transition: all 150ms var(--ease-state);
 }
 
@@ -550,14 +661,14 @@ ul.tabs > li:hover > a {
 
 #tabmenu ul.tabs > li.active,
 ul.tabs > li.active {
-  background: var(--primary-gradient);
-  border-color: transparent;
-  box-shadow: var(--glow-primary);
+  background: var(--nav-active-bg);
+  border-color: var(--nav-active-border);
+  box-shadow: var(--nav-active-glow);
 }
 
 #tabmenu ul.tabs > li.active > a,
 ul.tabs > li.active > a {
-  color: #FFFFFF;
+  color: var(--nav-active-color);
 }
 
 /* ---------- 面包屑 / modemenu ---------- */
@@ -635,9 +746,12 @@ a.luci-link:hover {
 }
 
 /* ================================================================
-   3. 卡片 / 区块（§4 Cards）
-   18px 圆角、1px 边框、卡片阴影、20px 内边距、下 18px；
-   ::before 顶部 2px 蓝→青→金渐变亮边，左右各留 20px。
+   3. 卡片 / 区块（玻璃卡）
+   rgba 玻璃底 + backdrop blur(24px) + 16px 圆角 + 20px 内边距；
+   ::before 用 mask 只留 1px 环，做左上受光渐变描边
+   （深色 rgba(255,255,255,0.14) 起，见 dark.css --glass-edge）。
+   注意 overflow:hidden 会裁掉卡内下拉弹出层——原主题即如此，
+   cbi-dropdown 弹出菜单 z-index 1050 且多在卡外渲染，保持现状。
    ================================================================ */
 .cbi-map,
 .cbi-section,
@@ -646,7 +760,9 @@ a.luci-link:hover {
 .cbi-tabgroup {
   position: relative;
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid transparent;
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
   padding: 20px;
@@ -658,19 +774,23 @@ a.luci-link:hover {
 .cbi-section::before,
 .panel::before,
 .cbi-section-node::before,
-.cbi-tabgroup::before {
+.cbi-tabgroup::before,
+.athena-stat-card::before {
   content: "";
   position: absolute;
-  top: 0;
-  left: 20px;
-  right: 20px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--primary-blue), var(--secondary-cyan), var(--gold));
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--glass-edge);
+  -webkit-mask: linear-gradient(#FFFFFF 0 0) content-box, linear-gradient(#FFFFFF 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#FFFFFF 0 0) content-box, linear-gradient(#FFFFFF 0 0);
+  mask-composite: exclude;
   pointer-events: none;
+  z-index: 1;
 }
 
-/* 嵌套区块不重复亮边 */
+/* 嵌套区块不重复描边、不重复模糊（性能 + 避免双层发灰） */
 .cbi-section .cbi-section::before,
 .cbi-map .cbi-section::before,
 .cbi-section-node .cbi-section::before {
@@ -681,6 +801,9 @@ a.luci-link:hover {
 .cbi-map .cbi-section {
   box-shadow: none;
   border-color: var(--border-color-subtle);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: transparent;
 }
 
 /* ---------- 标题与描述 ---------- */
@@ -707,7 +830,7 @@ h3,
   gap: 8px;
 }
 
-/* §3：标题下方 2px 金线装饰（短金线） */
+/* 标题下方 2px 紫→青短渐变线 */
 .cbi-map-title::after,
 .cbi-section-legend::after {
   content: "";
@@ -849,7 +972,7 @@ select:focus,
 textarea:focus {
   border-color: var(--input-focus-border);
   box-shadow: 0 0 0 3px var(--input-focus-ring);
-  background: var(--bg-card);
+  background: var(--glass-bg-strong);
 }
 
 input::placeholder,
@@ -1014,8 +1137,9 @@ textarea.cbi-input-invalid:focus {
 .cbi-button,
 .btn,
 button {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-inset);
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-weight: 600;
@@ -1037,8 +1161,8 @@ button {
 .cbi-button:hover,
 .btn:hover,
 button:hover {
-  background: var(--input-bg);
-  border-color: var(--text-secondary);
+  background: var(--glass-bg-hover);
+  border-color: var(--nav-active-border);
   text-decoration: none;
 }
 
@@ -1065,18 +1189,18 @@ button:active {
   color: #FFFFFF;
   border-color: transparent;
   transform: translateY(-1px);
-  box-shadow: 0 10px 28px rgba(30, 136, 229, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 229, 255, 0.35), 0 6px 20px rgba(99, 102, 241, 0.35);
 }
 
 /* 保存：白底 */
 .cbi-button-save {
-  background: var(--bg-card);
+  background: var(--glass-bg);
   color: var(--text-primary);
   border-color: var(--border-color);
 }
 
 .cbi-button-save:hover {
-  background: var(--input-bg);
+  background: var(--glass-bg-hover);
   border-color: var(--text-secondary);
 }
 
@@ -1155,13 +1279,13 @@ button:active {
 }
 
 .cbi-button-neutral {
-  background: var(--input-bg);
+  background: var(--glass-bg);
   color: var(--text-secondary);
   border-color: var(--border-color);
 }
 
 .cbi-button-neutral:hover {
-  background: var(--input-bg);
+  background: var(--glass-bg-hover);
   color: var(--text-primary);
   border-color: var(--text-secondary);
 }
@@ -1211,8 +1335,8 @@ button:disabled,
 
 .cbi-tabmenu > li {
   border-radius: 9999px;
-  background: var(--input-bg);
-  border: 1px solid var(--border-color-subtle);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   transition: all 150ms var(--ease-state);
   cursor: pointer;
   list-style: none;
@@ -1243,15 +1367,15 @@ button:disabled,
 .cbi-tabmenu > li.cbi-tab-active,
 .cbi-tabmenu > li[data-tab-active="true"],
 .cbi-tabmenu > li.active {
-  background: var(--primary-gradient);
-  border-color: transparent;
-  box-shadow: var(--glow-primary);
+  background: var(--nav-active-bg);
+  border-color: var(--nav-active-border);
+  box-shadow: var(--nav-active-glow);
 }
 
 .cbi-tabmenu > li.cbi-tab-active > a,
 .cbi-tabmenu > li[data-tab-active="true"] > a,
 .cbi-tabmenu > li.active > a {
-  color: #FFFFFF;
+  color: var(--nav-active-color);
 }
 
 .cbi-tabcontainer,
@@ -1330,7 +1454,7 @@ table td {
 
 .th,
 table th {
-  background: var(--input-bg);
+  background: var(--glass-bg-hover);
   color: var(--text-secondary);
   font-weight: 600;
   font-size: 12.5px;
@@ -1376,7 +1500,7 @@ table td.numeric,
 }
 
 .cbi-section-table-titles .th {
-  background: var(--input-bg);
+  background: var(--glass-bg-hover);
   color: var(--text-secondary);
   font-weight: 600;
   font-size: 12.5px;
@@ -1437,14 +1561,16 @@ cbi-dropdown.open,
 .cbi-dropdown.open {
   border-color: var(--input-focus-border);
   box-shadow: 0 0 0 3px var(--input-focus-ring);
-  background: var(--bg-card);
+  background: var(--glass-bg-strong);
 }
 
 /* 弹出菜单 */
 cbi-dropdown > ul.dropdown,
 .cbi-dropdown > ul.dropdown {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--input-radius);
   box-shadow: var(--elevated-shadow);
   z-index: 1050;
@@ -1508,8 +1634,8 @@ cbi-dropdown > ul.dropdown > li[selected],
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.4;
-  background: var(--input-bg);
-  border: 1px solid var(--border-color);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   color: var(--text-primary);
   white-space: nowrap;
   vertical-align: middle;
@@ -1573,8 +1699,8 @@ cbi-dropdown > ul.dropdown > li[selected],
   align-items: stretch;
   align-self: flex-start;
   gap: 8px;
-  background: var(--input-bg);
-  border: 1px solid var(--border-color);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   border-radius: 12px;
   padding: 12px;
   margin: 4px;
@@ -1636,8 +1762,10 @@ cbi-dropdown > ul.dropdown > li[selected],
   margin-bottom: 16px;
   font-size: 13.5px;
   line-height: 1.5;
-  border: 1px solid var(--border-color-subtle);
-  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   color: var(--text-primary);
 }
 
@@ -1712,17 +1840,19 @@ cbi-dropdown > ul.dropdown > li[selected],
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(11, 17, 32, 0.55);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(3, 5, 10, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .cbi-modal .modal-box,
 .modal .modal-box,
 .cbi-modal > div,
 .modal > div {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
   border-radius: var(--card-radius);
   box-shadow: var(--elevated-shadow);
   padding: 24px;
@@ -1780,8 +1910,9 @@ cbi-dropdown > ul.dropdown > li[selected],
   display: block;
   width: 100%;
   height: 22px;
-  background: var(--border-color-subtle);
-  border-radius: 6px;
+  background: var(--glass-bg-hover);
+  border: 1px solid var(--border-color-subtle);
+  border-radius: 9999px;
   overflow: hidden;
   position: relative;
   margin: 10px 0;
@@ -1790,8 +1921,9 @@ cbi-dropdown > ul.dropdown > li[selected],
 
 .cbi-progressbar > div {
   height: 100%;
-  border-radius: 6px;
+  border-radius: 9999px;
   background: var(--primary-gradient);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.45);
   transition: width 300ms var(--ease-state);
 }
 
@@ -1813,7 +1945,7 @@ cbi-dropdown > ul.dropdown > li[selected],
 }
 
 /* ================================================================
-   12. Athena 专属：统计卡 / 流量图（theme.js / preview 用）
+   12. Athena 专属：Bento 网格 / 统计卡 / 流量图（theme.js / preview 用）
    ================================================================ */
 .athena-grid {
   display: grid;
@@ -1822,33 +1954,42 @@ cbi-dropdown > ul.dropdown > li[selected],
   margin-bottom: 20px;
 }
 
+/* Bento：12 列，子卡用 .athena-span-* 占列（移动端堆叠见 mobile.css） */
+.athena-bento {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.athena-span-3 { grid-column: span 3; }
+.athena-span-4 { grid-column: span 4; }
+.athena-span-5 { grid-column: span 5; }
+.athena-span-6 { grid-column: span 6; }
+.athena-span-7 { grid-column: span 7; }
+.athena-span-8 { grid-column: span 8; }
+.athena-span-12 { grid-column: 1 / -1; }
+
 .athena-stat-card {
   position: relative;
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid transparent;
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
   padding: 18px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-width: 0;
   transition: box-shadow 150ms var(--ease-state), transform 150ms var(--ease-state);
 }
 
-.athena-stat-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 20px;
-  right: 20px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--primary-blue), var(--secondary-cyan), var(--gold));
-  pointer-events: none;
-}
+/* 渐变描边 ::before 与 §3 卡片共用同一规则（见上） */
 
 .athena-stat-card:hover {
-  box-shadow: var(--elevated-shadow);
+  box-shadow: var(--elevated-shadow), 0 0 24px rgba(0, 229, 255, 0.12);
   transform: translateY(-1px);
 }
 
@@ -1896,14 +2037,138 @@ cbi-dropdown > ul.dropdown > li[selected],
   display: block;
 }
 
+/* 环形进度：--ring-value 为 0–100 的数字，中心标签绝对定位叠加 */
+.athena-ring-wrap {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  flex-shrink: 0;
+}
+
+.athena-ring {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent-cyan-bright) calc(var(--ring-value, 0) * 1%),
+    var(--glass-bg-hover) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.35));
+}
+
+.athena-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+}
+
+.athena-ring-center strong {
+  font-size: 22px;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.athena-ring-center span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* per-core 横条 */
+.athena-core-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.athena-core-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.athena-core-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--glass-bg-hover);
+  overflow: hidden;
+}
+
+.athena-core-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--primary-gradient);
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.45);
+}
+
+/* 延迟 tiles */
+.athena-latency-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+}
+
+.athena-latency-tile {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.athena-latency-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.athena-latency-pill {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.athena-latency-pill.good {
+  background: var(--success-green-subtle);
+  color: var(--success-green);
+  box-shadow: 0 0 12px var(--success-green-subtle);
+}
+
+.athena-latency-pill.warn {
+  background: var(--warning-orange-subtle);
+  color: var(--warning-orange);
+}
+
+.athena-latency-pill.bad {
+  background: var(--error-red-subtle);
+  color: var(--error-red);
+}
+
 /* ================================================================
-   13. 登录页（§4 登录卡）
-   420px、24px 圆角、玻璃 rgba(20,29,51,0.85)+blur 24px、
-   1px 蓝→金渐变边框、深阴影。登录卡本身就是深色，属设计例外，
-   因此本节色值按 DESIGN.md §4 直接写（不走浅色变量）。
+   13. 登录页（玻璃登录卡）
+   420px、24px 圆角、玻璃底 + blur(24px)、1px 青→紫受光渐变描边。
+   走令牌：深色为深午夜玻璃，浅色为白玻璃，环境光晕由 body::before 提供。
    ================================================================ */
 .athena-login-page {
-  background: #0B1120 url("../img/bg-login.svg") no-repeat center center / cover;
+  background: transparent;
   min-height: 100vh;
   width: 100vw;
   margin: 0;
@@ -1925,27 +2190,27 @@ cbi-dropdown > ul.dropdown > li[selected],
 .athena-login-card {
   width: 100%;
   max-width: 420px;
-  background: rgba(20, 29, 51, 0.85);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid transparent;
   background-clip: padding-box;
   border-radius: 24px;
   padding: 36px 30px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-  color: #F8FAFC;
+  box-shadow: var(--elevated-shadow), 0 0 40px rgba(0, 229, 255, 0.10);
+  color: var(--text-primary);
   text-align: center;
   position: relative;
 }
 
-/* 1px 蓝→金渐变边框（border-image 之外的兼容写法） */
+/* 1px 青→紫受光渐变描边（mask 只留边框环） */
 .athena-login-card::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 24px;
   padding: 1px;
-  background: linear-gradient(135deg, #1E88E5, #00BCD4 55%, #C9A227);
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.65), rgba(255, 255, 255, 0.14) 45%, rgba(99, 102, 241, 0.65));
   -webkit-mask: linear-gradient(#FFFFFF 0 0) content-box, linear-gradient(#FFFFFF 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1960,9 +2225,9 @@ cbi-dropdown > ul.dropdown > li[selected],
   margin: 0 auto 16px auto;
   display: block;
   border-radius: 18px;
-  border: 2px solid #C9A227;
-  background: linear-gradient(135deg, #1E88E5, #00BCD4);
-  box-shadow: 0 8px 25px rgba(30, 136, 229, 0.4);
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(135deg, #00C2E8, #6366F1);
+  box-shadow: 0 8px 25px rgba(0, 229, 255, 0.35), 0 8px 25px rgba(99, 102, 241, 0.30);
   object-fit: cover;
 }
 
@@ -1970,12 +2235,12 @@ cbi-dropdown > ul.dropdown > li[selected],
   font-size: 22px;
   font-weight: 700;
   margin-bottom: 6px;
-  color: #FFFFFF;
+  color: var(--text-primary);
 }
 
 .athena-login-card p {
   font-size: 13px;
-  color: #94A3B8;
+  color: var(--text-secondary);
   margin-bottom: 26px;
 }
 
@@ -1988,36 +2253,36 @@ cbi-dropdown > ul.dropdown > li[selected],
   display: block;
   font-size: 12.5px;
   font-weight: 600;
-  color: #CBD5E1;
+  color: var(--text-secondary);
   margin-bottom: 6px;
 }
 
 .athena-input-group input {
   width: 100%;
   max-width: 100%;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
   border-radius: 12px;
   padding: 12px 14px;
-  color: #FFFFFF;
+  color: var(--text-primary);
   font-size: 14px;
   outline: none;
   transition: all 150ms var(--ease-state);
 }
 
 .athena-input-group input:focus {
-  border-color: #38BDF8;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
-  background: rgba(15, 23, 42, 0.85);
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-ring);
+  background: var(--glass-bg-strong);
 }
 
 .athena-input-group input::placeholder {
-  color: #64748B;
+  color: var(--text-muted);
 }
 
 .athena-submit-btn {
   width: 100%;
-  background: linear-gradient(135deg, #1E88E5, #00BCD4);
+  background: linear-gradient(135deg, #00C2E8, #6366F1);
   border: none;
   border-radius: 12px;
   color: #FFFFFF;
@@ -2025,22 +2290,22 @@ cbi-dropdown > ul.dropdown > li[selected],
   font-size: 15px;
   padding: 13px;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(30, 136, 229, 0.4);
+  box-shadow: 0 8px 20px rgba(0, 229, 255, 0.30), 0 8px 20px rgba(99, 102, 241, 0.30);
   transition: all 150ms var(--ease-state);
   margin-top: 10px;
 }
 
 .athena-submit-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 25px rgba(30, 136, 229, 0.6);
+  box-shadow: 0 10px 25px rgba(0, 229, 255, 0.45), 0 10px 25px rgba(99, 102, 241, 0.40);
 }
 
 .athena-error-box {
-  background: rgba(239, 68, 68, 0.2);
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: var(--error-red-subtle);
+  border: 1px solid var(--error-red);
   border-radius: 10px;
   padding: 10px;
-  color: #FCA5A5;
+  color: var(--error-red);
   font-size: 13px;
   margin-bottom: 18px;
   text-align: left;
@@ -2051,7 +2316,7 @@ cbi-dropdown > ul.dropdown > li[selected],
    ================================================================ */
 img[src*="port_up"],
 img[src*="eth"] {
-  content: url('data:image/svg+xml;utf8,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%231E88E5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><path d="M6 18h.01"/><path d="M10 18h.01"/><path d="M12 14v-4"/><path d="M8 6h8"/><path d="M12 6V2"/></svg>');
+  content: url('data:image/svg+xml;utf8,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2300B8D9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><path d="M6 18h.01"/><path d="M10 18h.01"/><path d="M12 14v-4"/><path d="M8 6h8"/><path d="M12 6V2"/></svg>');
 }
 
 img[src*="port_down"],
@@ -2061,7 +2326,7 @@ img[src*="port_none"] {
 }
 
 img[src*="wifi"] {
-  content: url('data:image/svg+xml;utf8,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2300BCD4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>');
+  content: url('data:image/svg+xml;utf8,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2300E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>');
 }
 
 /* ================================================================
