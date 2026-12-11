@@ -71,7 +71,7 @@
   --nav-active-glow: 0 0 18px rgba(0, 229, 255, 0.35), 0 8px 24px rgba(99, 102, 241, 0.30);
 
   /* ---------- 输入（深色玻璃） ---------- */
-  --input-bg: rgba(255, 255, 255, 0.04);
+  --input-bg: rgba(8, 12, 20, 0.45);
   --input-border: rgba(255, 255, 255, 0.12);
   --input-focus-border: #00E5FF;
   --input-focus-ring: rgba(0, 229, 255, 0.25);
@@ -132,8 +132,8 @@
 [data-theme="dark"] .cbi-button-apply,
 [data-theme="dark"] .btn-primary,
 [data-theme="dark"] .cbi-button-action {
-  background: var(--primary-gradient);
-  color: #FFFFFF;
+  background: var(--apply-gradient);
+  color: #03252E;
   border-color: transparent;
 }
 

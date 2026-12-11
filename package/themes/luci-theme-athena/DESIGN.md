@@ -71,7 +71,7 @@
 | `--success-green` | `#34D399` | `#059669` | 成功/在线/低延迟 |
 | `--warning-orange` | `#FBBF24` | `#D97706` | 警告/中延迟/温度偏高 |
 | `--error-red` | `#F87171` | `#DC2626` | 错误/离线/高延迟/温度过高 |
-| `--input-bg` | `rgba(255,255,255,0.04)` | `rgba(255,255,255,0.65)` | 输入底 |
+| `--input-bg` | `rgba(8,12,20,0.45)` | `rgba(255,255,255,0.65)` | 输入底 |
 | `--input-border` | `rgba(255,255,255,0.10)` | `rgba(15,23,42,0.12)` | 输入边框 |
 | `--input-focus-border` | `#00E5FF` | `#0891B2` | 输入焦点边框 |
 | `--input-focus-ring` | `rgba(0,229,255,0.22)` | `rgba(8,145,178,0.20)` | 输入焦点光环（3px） |
@@ -145,9 +145,10 @@ CPU/内存占用 `< 70%` 青紫渐变、`70–90%` 黄、`> 90%` 红。
 默认按钮：玻璃面（`--glass-bg-strong` + `--border-color` 1px 边框 +
 `--text-primary` 字），悬停边框提亮至 `rgba(255,255,255,0.20)`
 （浅色 `rgba(15,23,42,0.20)`）。
-主按钮（`.cbi-button-apply` / `.btn-primary` / `.cbi-button-action`）：
-`--primary-gradient` 底 + `--on-primary` 字 + 辉光
-`0 4px 24px rgba(0,229,255,0.25)`，悬停上浮 1px、辉光增强；
+Save & Apply 主按钮（`.cbi-button-apply` / `.btn-primary` /
+`.cbi-button-action`）：亮青色渐变胶囊 `--apply-gradient`
+（`#67E8F9 → #00E5FF → #00A8CC`）+ 深色字 `#03252E` + 9999px 圆角 +
+`9px 22px` 内边距 + 青色辉光，悬停上浮 1px、提亮、辉光增强；
 危险（`.cbi-button-reset` / `.btn-danger`）：`rgba(248,113,113,0.12)` 底 +
 `--error-red` 字 + 红色半透明边框；保存（`.cbi-button-save`）用默认玻璃按钮；
 禁用态 50% 透明 + `cursor: not-allowed`，且不发光。
@@ -163,8 +164,10 @@ CPU/内存占用 `< 70%` 青紫渐变、`70–90%` 黄、`> 90%` 红。
 
 ### 4.3 输入与表单（`.cbi-value` 行内控件）
 
-12px 圆角、`--input-bg` 底、1px `--input-border`；
-焦点：边框 `--input-focus-border` + 3px `--input-focus-ring` 光环，
+胶囊形（9999px 圆角，`textarea`/文件选择除外保持 16px）、深色半透明
+玻璃底 `--input-bg` + blur 16px、1px `--input-border`、顶部内高光；
+焦点：边框 `--input-focus-border` + 3px `--input-focus-ring` 光环 +
+`0 0 18px rgba(0,229,255,0.18)` 柔和青色辉光，
 底色提亮一档（深色 `rgba(255,255,255,0.06)`，浅色 `#FFFFFF`）。
 错误态（`.cbi-value-error` / `.cbi-input-invalid`）：`--error-red` 边框 +
 `rgba(248,113,113,0.20)` 光环。`select` 自定义下拉箭头（内联 SVG
