@@ -452,7 +452,7 @@ func TestDotInbound(t *testing.T) {
 	// 开启: direct 入站仅 TCP + hijack-dns 路由规则, 查询走 sing-box DNS
 	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, DotPort: 8853}, twoNodes, nil)
 	raw, _ = json.Marshal(m)
-	for _, want := range []string{`"tag":"dns-dot"`, `"listen_port":8853`, `"network":"tcp"`, `"inbound":["dns-dot"],"action":"hijack-dns"`} {
+	for _, want := range []string{`"tag":"dns-dot"`, `"listen_port":8853`, `"network":"tcp"`, `"action":"hijack-dns","inbound":["dns-dot"]`} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("expected dot inbound %s: %s", want, raw)
 		}
@@ -475,7 +475,7 @@ func TestDotInbound(t *testing.T) {
 	// MosDNS 模式下同样生效
 	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeMosDNS, MosDNSPort: 5335, DotPort: 8853}, twoNodes, nil)
 	raw, _ = json.Marshal(m)
-	if !strings.Contains(string(raw), `"tag":"dns-dot"`) || !strings.Contains(string(raw), `"inbound":["dns-dot"],"action":"hijack-dns"`) {
+	if !strings.Contains(string(raw), `"tag":"dns-dot"`) || !strings.Contains(string(raw), `"action":"hijack-dns","inbound":["dns-dot"]`) {
 		t.Fatalf("expected dot inbound in mosdns mode: %s", raw)
 	}
 }
