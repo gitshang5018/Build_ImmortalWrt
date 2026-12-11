@@ -410,6 +410,15 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 					"fc00::/7",
 					"fe80::/10",
 					"ff00::/8",
+					// Bootstrap DNS 直连上游必须绕过 TUN: auto_detect_interface 在个别
+					// 路由器上取不到正确 WAN 口时, dns-direct 到 223.5.5.5 的查询会被
+					// 路由回 tun0 自环, 表现为 Smart 模式下 DNS 全 REFUSED (直连
+					// nslookup 223.5.5.5 能通, 经 sing-box 就 REFUSED)。把上游 IP
+					// 排除在 TUN 之外, 查询强制走物理口直出, 不依赖接口探测。
+					"223.5.5.5/32",
+					"223.6.6.6/32",
+					"1.1.1.1/32",
+					"8.8.8.8/32",
 				},
 			},
 			{

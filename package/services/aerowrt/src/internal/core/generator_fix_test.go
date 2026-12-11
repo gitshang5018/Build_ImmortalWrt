@@ -541,6 +541,20 @@ func TestDNSDirectDetour(t *testing.T) {
 	}
 }
 
+func TestTunExcludesBootstrapDNS(t *testing.T) {
+	// Bootstrap DNS 上游 (223.5.5.5 等) 必须绕过 TUN: auto_detect_interface 在个别
+	// 路由器上取不到正确 WAN 口时, dns-direct 的查询会被路由回 tun0 自环,
+	// 表现为 Smart 模式下 DNS 全 REFUSED (直连 nslookup 223.5.5.5 能通,
+	// 经 sing-box 就 REFUSED)。route_exclude_address 强制这些上游走物理口直出。
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	for _, want := range []string{`"223.5.5.5/32"`, `"223.6.6.6/32"`, `"1.1.1.1/32"`, `"8.8.8.8/32"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("tun route_exclude_address must contain bootstrap DNS %s: %s", want, raw)
+		}
+	}
+}
+
 func TestDnsmasqHijack(t *testing.T) {
 	// 默认关闭: 没有 dns-dnsmasq 入站, dnsmasq 不转发
 	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
