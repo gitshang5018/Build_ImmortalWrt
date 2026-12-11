@@ -187,6 +187,15 @@ export function SettingsPage(): JSX.Element {
                 onChange={(e) => set('adg_port', parseInt(e.target.value, 10) || 0)}
               />
             </Field>
+            <Field label="DoT 入口端口" hint="填 8853，供 NAS 反代把解密后的 DoT 转发到 路由器IP:8853（Android 私人 DNS 走 NAS 证书）；填 0 关闭。仅 TCP、仅供局域网 (NAS) 访问，不要转发到外网；不要填 53 / MosDNS 端口 / ADG 端口。">
+              <TextInput
+                type="number"
+                min={0}
+                max={65535}
+                value={form.dot_port}
+                onChange={(e) => set('dot_port', parseInt(e.target.value, 10) || 0)}
+              />
+            </Field>
             <Field label="本机服务端口" hint="本机监听端口、端口转发的服务端口都会自动直连，这里只需填服务还没启动、当时没监听的端口，逗号分隔，如 8080,8443。22/80/443 与控制台端口已默认直连。">
               <TextInput
                 value={form.local_service_ports}

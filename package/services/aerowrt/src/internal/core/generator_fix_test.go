@@ -440,3 +440,42 @@ func TestRealityKeyNormalizeAndSkip(t *testing.T) {
 		t.Fatal("invalid reality node must be skipped")
 	}
 }
+
+func TestDotInbound(t *testing.T) {
+	// 默认关闭: 没有 dns-dot 入站
+	m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}, twoNodes, nil)
+	raw, _ := json.Marshal(m)
+	if strings.Contains(string(raw), "dns-dot") {
+		t.Fatalf("dot inbound must be off by default: %s", raw)
+	}
+
+	// 开启: direct 入站仅 TCP + hijack-dns 路由规则, 查询走 sing-box DNS
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, DotPort: 8853}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	for _, want := range []string{`"tag":"dns-dot"`, `"listen_port":8853`, `"network":"tcp"`, `"inbound":["dns-dot"],"action":"hijack-dns"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("expected dot inbound %s: %s", want, raw)
+		}
+	}
+
+	// 端口冲突时不生成入站: 53 (dnsmasq)、5335 (MosDNS 默认)、与 ADG 端口相同
+	for _, port := range []int{53, 5335} {
+		m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, DotPort: port}, twoNodes, nil)
+		raw, _ = json.Marshal(m)
+		if strings.Contains(string(raw), "dns-dot") {
+			t.Fatalf("dot inbound must not be created on conflicting port %d: %s", port, raw)
+		}
+	}
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, DotPort: 5353, AdgPort: 5353}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if strings.Contains(string(raw), "dns-dot") {
+		t.Fatalf("dot inbound must not conflict with adg port: %s", raw)
+	}
+
+	// MosDNS 模式下同样生效
+	m = gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: model.DNSModeMosDNS, MosDNSPort: 5335, DotPort: 8853}, twoNodes, nil)
+	raw, _ = json.Marshal(m)
+	if !strings.Contains(string(raw), `"tag":"dns-dot"`) || !strings.Contains(string(raw), `"inbound":["dns-dot"],"action":"hijack-dns"`) {
+		t.Fatalf("expected dot inbound in mosdns mode: %s", raw)
+	}
+}

@@ -139,6 +139,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.BlockType65 = data.Settings.BlockType65
 	s.settings.BlockDoH = data.Settings.BlockDoH
 	s.settings.BlockDoT = data.Settings.BlockDoT
+	s.settings.DotPort = data.Settings.DotPort
 	// ADG 上游端口: 直接覆盖, 0 为关闭
 	s.settings.AdgPort = data.Settings.AdgPort
 	s.settings.LocalServicePorts = data.Settings.LocalServicePorts
@@ -440,6 +441,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"strategy_mode":         s.settings.StrategyMode,
 		"mosdns_port":           s.settings.MosDNSPort,
 		"adg_port":              s.settings.AdgPort,
+		"dot_port":              s.settings.DotPort,
 		"test_url":              s.settings.TestURL,
 		"urltest_interval_mins": s.settings.UrlTestIntervalMins,
 		"auto_update_sub_hours": s.settings.AutoUpdateSubHours,
@@ -1109,6 +1111,20 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		req.AdgPort = 0
 	}
 	s.settings.AdgPort = req.AdgPort
+	// DoT 入口端口: 0 为关闭; 负数当 0 处理; 不能与 dnsmasq(53)、MosDNS 监听端口、ADG 上游端口冲突
+	if req.DotPort < 0 {
+		req.DotPort = 0
+	}
+	mosPort := s.settings.MosDNSPort
+	if mosPort <= 0 {
+		mosPort = 5335
+	}
+	if req.DotPort == 53 || req.DotPort == mosPort || (req.DotPort > 0 && req.DotPort == s.settings.AdgPort) {
+		s.mu.Unlock()
+		http.Error(w, "DoT 入口端口不能用 53 / MosDNS 监听端口 / ADG 上游端口, 请换一个 (如 8853)", http.StatusBadRequest)
+		return
+	}
+	s.settings.DotPort = req.DotPort
 	// 本机服务端口: 字符串直接覆盖, 空表示没有自定义端口
 	s.settings.LocalServicePorts = req.LocalServicePorts
 

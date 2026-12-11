@@ -424,7 +424,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 				"listen":      "127.0.0.1",
 				"listen_port": 2080,
 			},
-		}, adgInbound(settings)...),
+		}, adgInbound(settings)..., dotInbound(settings)...),
 		"outbounds": g.buildOutbounds(settings, nodes, effectiveGroups),
 		"route":     route,
 	}
@@ -769,6 +769,47 @@ func adgInbound(settings model.SystemSettings) []map[string]interface{} {
 	}
 }
 
+// dotInboundTag 为供 NAS 反代转发明文 DNS (解密后的 DoT) 的入口
+const dotInboundTag = "dns-dot"
+
+// dotPortEnabled 返回 DoT 入口端口是否生效: 0 为关闭; 53 (dnsmasq)、MosDNS 监听端口、
+// ADG 上游端口都绝不监听 (抢了会让对应服务起不来或端口冲突)。
+func dotPortEnabled(settings model.SystemSettings) bool {
+	if settings.DotPort <= 0 || settings.DotPort == 53 {
+		return false
+	}
+	mosPort := settings.MosDNSPort
+	if mosPort <= 0 {
+		mosPort = 5335
+	}
+	if settings.DotPort == mosPort || settings.DotPort == settings.AdgPort {
+		return false
+	}
+	return true
+}
+
+// dotInbound 生成 DoT 入口: direct 入站仅收 TCP (NAS 反代转发的是解密后的 DoT, 走 TCP),
+// 查询由路由层的 hijack-dns 接到 sing-box DNS (走当前 DNS 模式: MosDNS/smart/custom)。
+// 未开启或端口冲突时返回空, 不改变现有入站列表。
+func dotInbound(settings model.SystemSettings) []map[string]interface{} {
+	if settings.DotPort > 0 && !dotPortEnabled(settings) {
+		log.Printf("[WARN] DoT 入口端口 %d 与 53/MosDNS/ADG 端口冲突, 已忽略", settings.DotPort)
+		return nil
+	}
+	if !dotPortEnabled(settings) {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"type":        "direct",
+			"tag":         dotInboundTag,
+			"listen":      "0.0.0.0",
+			"listen_port": settings.DotPort,
+			"network":     "tcp",
+		},
+	}
+}
+
 // MosDNSSocksPort 为提供给 MosDNS 国外上游使用的本地 socks5 端口
 var MosDNSSocksPort = 1080
 
@@ -824,6 +865,10 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	if adgPortEnabled(settings) {
 		// AdGuard Home 上游入口的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
 		rules = append(rules, map[string]interface{}{"inbound": []string{adgInboundTag}, "action": "hijack-dns"})
+	}
+	if dotPortEnabled(settings) {
+		// DoT 入口 (NAS 反代解密后的 DoT 转发) 的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
+		rules = append(rules, map[string]interface{}{"inbound": []string{dotInboundTag}, "action": "hijack-dns"})
 	}
 	rules = append(rules,
 		hijack,

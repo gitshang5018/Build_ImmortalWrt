@@ -78,6 +78,7 @@ export interface SystemSettings {
   block_type65: boolean;
   block_doh: boolean;
   block_dot: boolean;
+  dot_port: number;
   adg_port: number;
   local_service_ports: string;
   console_password_set?: boolean;
