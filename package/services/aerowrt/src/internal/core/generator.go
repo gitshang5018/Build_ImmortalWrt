@@ -498,7 +498,11 @@ func transportBlock(n model.Node, sni string) map[string]interface{} {
 
 func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.Node, groups []model.OutboundGroup) []map[string]interface{} {
 	outbounds := []map[string]interface{}{
-		{"type": "direct", "tag": "direct"},
+		// domain_resolver 不可少: sing-box >=1.12 拒绝 detour 指向“空 direct 出站”
+		// (detour to an empty direct outbound makes no sense)，dns-direct 的 detour
+		// 正是指向它。填 route.default_domain_resolver (dns-direct) 与默认行为一致，
+		// 只是让它不再是空出站；直连流量解析域名本来就该走 dns-direct。
+		{"type": "direct", "tag": "direct", "domain_resolver": dnsDirectTag},
 	}
 
 	// 标签唯一性处理，避免因重复标签导致 sing-box 解析失败; 保留字也要避开

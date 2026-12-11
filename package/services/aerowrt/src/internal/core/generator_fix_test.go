@@ -507,6 +507,8 @@ func TestDNSDirectDetour(t *testing.T) {
 	// dns-direct 是启动解析器 (default_domain_resolver), 必须显式 detour direct:
 	// 否则 geoip-cn.srs 缺失时 223.5.5.5 落到 final=proxy, 解析节点域名要先连节点、
 	// 连节点又要先解析域名, 死循环, Smart 模式下全网断网。
+	// 同时 direct 出站必须带 domain_resolver: sing-box >=1.12 拒绝 detour 指向
+	// “空 direct 出站” (detour to an empty direct outbound makes no sense)。
 	for _, mode := range []model.DNSMode{model.DNSModeMosDNS, model.DNSModeSmart, model.DNSModeCustom} {
 		m := gen(t, model.SystemSettings{RoutingMode: "bypass_cn", DNSMode: mode, MosDNSPort: 5335}, twoNodes, nil)
 		dns := m["dns"].(map[string]interface{})
@@ -522,6 +524,19 @@ func TestDNSDirectDetour(t *testing.T) {
 		}
 		if !found {
 			t.Fatalf("mode %s: dns-direct server missing", mode)
+		}
+		directFound := false
+		for _, o := range m["outbounds"].([]interface{}) {
+			ob := o.(map[string]interface{})
+			if ob["tag"] == "direct" {
+				directFound = true
+				if ob["domain_resolver"] != dnsDirectTag {
+					t.Fatalf("mode %s: direct outbound must carry domain_resolver (else detour target is empty), got %v", mode, ob["domain_resolver"])
+				}
+			}
+		}
+		if !directFound {
+			t.Fatalf("mode %s: direct outbound missing", mode)
 		}
 	}
 }
