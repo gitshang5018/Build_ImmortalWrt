@@ -36,6 +36,8 @@ type Supervisor struct {
 	// 看门狗退避: 配置错误或核心反复崩溃时避免每 2 秒重启一次把 CPU 和日志打满
 	failCount int
 	startedAt time.Time
+	// DNAT 绕行告警只报一次 (成功后重置), 避免每次重应用都刷 WARN
+	dnatBypassWarned bool
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -465,6 +467,9 @@ func (s *Supervisor) applySourceRoutingRules() {
 		return
 	}
 
+	// 端口转发回包绕行 (DNAT bypass): 回包不命中下面的 pref 40/50, 必须先立标记规则
+	s.ensureDnatBypass()
+
 	// 1. 设置系统所有接口为宽松反向路径校验 (Loose rp_filter = 2)
 	// 彻底防止 Linux 内核在 Sing-box TUN 建立 table 2022 默认路由后，
 	// 因 Strict rp_filter=1 将来自物理 WAN 口（如外网反代 VPS）的合法入站请求当成火星包 (martian) 静默丢弃
@@ -556,6 +561,8 @@ func (s *Supervisor) cleanSourceRoutingRules() {
 	if runtime.GOOS != "linux" {
 		return
 	}
+
+	s.cleanDnatBypass()
 
 	wanIfaces := []string{"pppoe-wan", "wan", "wan6"}
 	if ifaces, err := net.Interfaces(); err == nil {
