@@ -1843,25 +1843,38 @@ cbi-dropdown > ul.dropdown > li[selected],
   margin-bottom: 0;
 }
 
-/* 弹窗 */
-.cbi-modal,
-.modal {
+/* 弹窗：LuCI ui.js 初始化时就把 #modal_overlay > .modal 挂到 body，
+   showModal 时给 body 加 .modal-overlay-active，hideModal 时移除。
+   遮罩层是 #modal_overlay 本身，默认必须完全隐藏且不拦截点击，
+   否则空弹窗会盖住整页（曾因此整页有遮罩无法点击）。 */
+#modal_overlay {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: 900;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto;
   background: rgba(3, 5, 10, 0.55);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 150ms var(--ease-state), visibility 150ms var(--ease-state);
 }
 
-.cbi-modal .modal-box,
-.modal .modal-box,
-.cbi-modal > div,
-.modal > div {
+body.modal-overlay-active #modal_overlay {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* 对话框本体（遮罩由 #modal_overlay 提供，这里只是玻璃卡） */
+.cbi-modal,
+.modal {
+  position: relative;
   background: var(--glass-bg-strong);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -1870,9 +1883,15 @@ cbi-dropdown > ul.dropdown > li[selected],
   box-shadow: var(--elevated-shadow);
   padding: 24px;
   width: 100%;
-  max-width: 520px;
+  max-width: 560px;
   max-height: calc(100vh - 80px);
   overflow-y: auto;
+  color: var(--text-primary);
+}
+
+.cbi-modal .modal-box,
+.modal .modal-box {
+  width: 100%;
   color: var(--text-primary);
 }
 

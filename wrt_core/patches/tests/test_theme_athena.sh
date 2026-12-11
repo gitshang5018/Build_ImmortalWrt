@@ -26,4 +26,7 @@ grep -q "mobile.css" "$THEME_DIR/ucode/template/themes/athena/header.ut" || { ec
 ! grep -q "\.cbi-tabcontainer:not(\.cbi-tab-active)" "$THEME_DIR/htdocs/luci-static/athena/css/cascade.css" || { echo "FAIL: 包含破坏 LuCI 原生 Tab 显隐的强制伪类规则"; exit 1; }
 grep -q "syncTabs" "$THEME_DIR/htdocs/luci-static/athena/js/theme.js" || { echo "FAIL: 缺失 syncTabs 逻辑"; exit 1; }
 
+grep -q "#modal_overlay" "$THEME_DIR/htdocs/luci-static/athena/css/cascade.css" || { echo "FAIL: 缺 #modal_overlay 遮罩样式（LuCI 常驻弹窗层会盖住整页）"; exit 1; }
+grep -q "body.modal-overlay-active #modal_overlay" "$THEME_DIR/htdocs/luci-static/athena/css/cascade.css" || { echo "FAIL: 缺 modal-overlay-active 显示规则"; exit 1; }
+grep -A20 "^#modal_overlay" "$THEME_DIR/htdocs/luci-static/athena/css/cascade.css" | grep -q "pointer-events: none" || { echo "FAIL: #modal_overlay 默认必须 pointer-events: none"; exit 1; }
 echo "PASS: test_theme_athena (主题文件结构、核心特性与布局兼容性验证全部通过)"
