@@ -88,6 +88,9 @@ func dedupeInts(in []int) []int {
 	}
 	return out
 }
+
+// MosDNSAvailable 检测本机 MosDNS 端口是否在监听 (可在测试中覆盖)。
+var MosDNSAvailable = func(port int) bool {
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), 300*time.Millisecond)
 	if err != nil {
 		return false
