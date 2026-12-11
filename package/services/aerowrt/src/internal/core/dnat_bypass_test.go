@@ -9,7 +9,7 @@ func TestNftChainHasDnatBypassRule(t *testing.T) {
 	withRule := "table inet fw4 {\n" +
 		"\tchain mangle_prerouting {\n" +
 		"\t\ttype filter hook prerouting priority mangle; policy accept;\n" +
-		"\t\tct status dnat meta mark set 0x100 comment \"aerowrt-dnat-bypass\"\n" +
+		"\t\tct direction reply meta mark set 0x100 comment \"aerowrt-dnat-bypass\"\n" +
 		"\t}\n" +
 		"}\n"
 	if !nftChainHasDnatBypassRule(withRule) {
@@ -24,7 +24,7 @@ func TestNftChainHasDnatBypassRule(t *testing.T) {
 		t.Fatalf("expected no rule to be detected")
 	}
 	// 其他工具的标记规则 (不同注释) 不应误认
-	otherMark := "\t\tct status dnat meta mark set 0x200 comment \"other-tool\"\n"
+	otherMark := "\t\tct direction reply meta mark set 0x200 comment \"other-tool\"\n"
 	if nftChainHasDnatBypassRule(otherMark) {
 		t.Fatalf("other tool's mark rule must not match")
 	}
@@ -34,7 +34,7 @@ func TestNftDnatBypassRuleHandle(t *testing.T) {
 	out := "table inet fw4 {\n" +
 		"\tchain mangle_prerouting {\n" +
 		"\t\ttype filter hook prerouting priority mangle; policy accept;\n" +
-		"\t\tct status dnat meta mark set 0x100 comment \"aerowrt-dnat-bypass\" # handle 7\n" +
+		"\t\tct direction reply meta mark set 0x100 comment \"aerowrt-dnat-bypass\" # handle 7\n" +
 		"\t}\n" +
 		"}\n"
 	if got := nftDnatBypassRuleHandle(out); got != "7" {
@@ -42,6 +42,23 @@ func TestNftDnatBypassRuleHandle(t *testing.T) {
 	}
 	if got := nftDnatBypassRuleHandle("table inet fw4 {\n\tchain mangle_prerouting {\n\t}\n}\n"); got != "" {
 		t.Fatalf("handle = %q, want empty", got)
+	}
+}
+
+func TestNftOldDnatBypassRuleHandle(t *testing.T) {
+	// 60 版旧规则与新规则共存时, 只应找到旧规则的 handle
+	out := "table inet fw4 {\n" +
+		"\tchain mangle_prerouting {\n" +
+		"\t\tct direction reply meta mark set 0x100 comment \"aerowrt-dnat-bypass\" # handle 9\n" +
+		"\t\tct status dnat meta mark set 0x100 comment \"aerowrt-dnat-bypass\" # handle 7\n" +
+		"\t}\n" +
+		"}\n"
+	if got := nftOldDnatBypassRuleHandle(out); got != "7" {
+		t.Fatalf("old handle = %q, want \"7\"", got)
+	}
+	newOnly := "\t\tct direction reply meta mark set 0x100 comment \"aerowrt-dnat-bypass\" # handle 9\n"
+	if got := nftOldDnatBypassRuleHandle(newOnly); got != "" {
+		t.Fatalf("old handle = %q, want empty", got)
 	}
 }
 
@@ -68,7 +85,7 @@ func TestIpRuleHasFwmark(t *testing.T) {
 func TestDnatBypassNftRuleArgs(t *testing.T) {
 	args := dnatBypassNftRuleArgs()
 	want := []string{"insert", "rule", "inet", "fw4", "mangle_prerouting",
-		"ct", "status", "dnat", "meta", "mark", "set", "0x100",
+		"ct", "direction", "reply", "meta", "mark", "set", "0x100",
 		"comment", "aerowrt-dnat-bypass"}
 	if len(args) != len(want) {
 		t.Fatalf("args = %v, want %v", args, want)
@@ -83,7 +100,7 @@ func TestDnatBypassNftRuleArgs(t *testing.T) {
 func TestDnatBypassNftRuleText(t *testing.T) {
 	// include 文件内容与运行时规则必须是同一条规则 (文本形式)
 	text := dnatBypassNftRuleText()
-	if !strings.Contains(text, "ct status dnat") || !strings.Contains(text, "meta mark set 0x100") {
+	if !strings.Contains(text, "ct direction reply") || !strings.Contains(text, "meta mark set 0x100") {
 		t.Fatalf("rule text = %q", text)
 	}
 	if !strings.Contains(text, "aerowrt-dnat-bypass") {

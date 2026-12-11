@@ -9,16 +9,21 @@ import (
 	"strings"
 )
 
-// 端口转发回包绕行 (DNAT bypass)。
+// 端口转发 / 入站连接回包绕行 (DNAT bypass)。
 //
-// 问题: 外网访客经端口转发访问内网服务 (如 NAS 上的反代 -> 路由器 LuCI) 时,
+// 问题: 外网访客经入站连接访问内网服务 (如 NAS 上的反代 -> 路由器 LuCI) 时,
 // 入站 SYN 因 pref 40 的 iif-wan 规则走 main 表直达内网, 但回包 (源端口=转发服务
 // 端口, 源 IP=内网设备 IP, 与任何接口 IP 都不匹配) 不命中 pref 40/50, 落入 TUN。
 // sing-box 是代理不是路由器: 它没见过这条连接的 SYN, 无法转发"半路"包 (SYN-ACK
-// 或数据), 只能当成新连接向外网访客发 SYN, 必然失败。所以 59 版的 sing-box
+// 或数据), 只能当成新连接向外网访客发 SYN, 必然失败。所以 sing-box 层的
 // source_port 规则对这类流量无效, 必须在内核层绕过 TUN。
 //
-// 做法: nft 在 mangle_prerouting 给 ct status dnat 的包打标记 fwmark 0x100,
+// 匹配条件用 `ct direction reply` 而不用 `ct status dnat`: 回包的本质是"入站发起
+// 的连接的回程方向", IPv4 端口转发 (DNAT) 和 IPv6 防火墙放行 (无 NAT, 只有 allow
+// 规则) 的回包都满足它; 而内网设备主动外出的连接, 其出方向包是 original 方向,
+// 不会被标记, 仍走代理。IPv6 入站没有 DNAT, 所以只认 dnat 状态的上一版漏掉了它。
+//
+// 做法: nft 在 mangle_prerouting 给回程方向的包打标记 fwmark 0x100,
 // ip rule (pref 30, 高于 pref 40/50 且高于 sing-box 的 TUN 规则) 让带标记的包
 // 走 main 表。停用 AeroWrt 时 TUN 消失、ip rule 被清理, 转发恢复正常, 与用户
 // "停掉可以打开" 的现象一致。
@@ -38,14 +43,14 @@ const (
 
 // dnatBypassNftRuleText 返回 nft 标记规则的文本形式 (fw4 include 文件的内容)。
 func dnatBypassNftRuleText() string {
-	return fmt.Sprintf("ct status dnat meta mark set %s comment \"%s\"", dnatBypassMark, dnatBypassComment)
+	return fmt.Sprintf("ct direction reply meta mark set %s comment \"%s\"", dnatBypassMark, dnatBypassComment)
 }
 
 // dnatBypassNftRuleArgs 返回添加运行时 nft 标记规则的命令参数 (不含 "nft" 本身)。
 // 用 insert (链首) 而不用 add, 避免链内后来的规则覆盖标记。
 func dnatBypassNftRuleArgs() []string {
 	return []string{"insert", "rule", "inet", "fw4", dnatBypassChain,
-		"ct", "status", "dnat", "meta", "mark", "set", dnatBypassMark,
+		"ct", "direction", "reply", "meta", "mark", "set", dnatBypassMark,
 		"comment", dnatBypassComment}
 }
 
@@ -70,7 +75,21 @@ func nftDnatBypassRuleHandle(output string) string {
 	return ""
 }
 
-// ipRuleHasFwmark 判断 `ip rule show` 的输出里是否已有我们的 fwmark 规则。
+// nftOldDnatBypassRuleHandle 提取 60 版旧规则 (ct status dnat, 只覆盖 IPv4 端口转发)
+// 的 handle, 用于迁移删除; 找不到返回 ""。
+func nftOldDnatBypassRuleHandle(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		if !strings.Contains(line, dnatBypassComment) || !strings.Contains(line, "ct status dnat") {
+			continue
+		}
+		if i := strings.Index(line, "handle"); i >= 0 {
+			if fields := strings.Fields(line[i+len("handle"):]); len(fields) > 0 {
+				return fields[0]
+			}
+		}
+	}
+	return ""
+}
 func ipRuleHasFwmark(output string) bool {
 	for _, line := range strings.Split(output, "\n") {
 		if strings.Contains(line, "fwmark "+dnatBypassMark) && strings.Contains(line, "lookup main") {
@@ -111,7 +130,7 @@ func (s *Supervisor) ensureDnatBypass() {
 		}
 	}
 
-	// 2. nft 运行时规则: 在 fw4 mangle_prerouting 给 DNAT 连接的包打标记
+	// 2. nft 运行时规则: 在 fw4 mangle_prerouting 给入站连接的回包打标记 (含 IPv6)
 	if s.ensureDnatBypassNft() {
 		changed = true
 	}
@@ -125,13 +144,13 @@ func (s *Supervisor) ensureDnatBypass() {
 		s.mu.Lock()
 		s.dnatBypassWarned = false
 		s.mu.Unlock()
-		s.AddLog("INFO", "端口转发回包绕行已启用 (DNAT 连接打标记 fwmark 0x100, pref 30 走 main 表, 不进 TUN)")
+		s.AddLog("INFO", "入站连接回包绕行已启用 (回包打标记 fwmark 0x100, pref 30 走 main 表, 不进 TUN, 含 IPv6)")
 	}
 }
 
 // ensureDnatBypassNft 确保运行时 nft 标记规则存在; 返回是否新加了一条。
 func (s *Supervisor) ensureDnatBypassNft() bool {
-	out, err := exec.Command("nft", "list", "chain", "inet", "fw4", dnatBypassChain).CombinedOutput()
+	out, err := exec.Command("nft", "list", "chain", "inet", "fw4", dnatBypassChain, "--handle").CombinedOutput()
 	if err != nil {
 		// 链不存在时尝试按 fw4 标准定义创建 (type filter hook prerouting priority mangle),
 		// 失败 (如非 fw4 系统) 则只告警一次, 不阻塞启动。
@@ -142,6 +161,12 @@ func (s *Supervisor) ensureDnatBypassNft() bool {
 			return false
 		}
 		out = nil
+	}
+	// 迁移: 60 版旧规则 (ct status dnat) 只覆盖 IPv4 端口转发, 删掉后按新规则重加;
+	// 删完重新列一次, 避免新规则已存在时重复添加。
+	if handle := nftOldDnatBypassRuleHandle(string(out)); handle != "" {
+		_ = exec.Command("nft", "delete", "rule", "inet", "fw4", dnatBypassChain, "handle", handle).Run()
+		out, _ = exec.Command("nft", "list", "chain", "inet", "fw4", dnatBypassChain, "--handle").CombinedOutput()
 	}
 	if nftChainHasDnatBypassRule(string(out)) {
 		return false
