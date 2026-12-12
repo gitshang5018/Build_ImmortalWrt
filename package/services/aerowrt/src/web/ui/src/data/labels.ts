@@ -90,6 +90,8 @@ export const PROTOCOL_LABELS: Readonly<Record<string, string>> = {
   trojan: 'Trojan',
   shadowsocks: 'SS',
   hysteria2: 'HY2',
+  tuic: 'TUIC',
+  anytls: 'AnyTLS',
 };
 
 export const NODE_METHOD_OPTIONS: readonly string[] = [

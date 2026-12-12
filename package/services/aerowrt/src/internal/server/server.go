@@ -1883,6 +1883,13 @@ func normalizeEditedNode(n *model.Node) {
 	if n.Protocol != model.ProtocolHysteria2 {
 		n.Obfs, n.ObfsPassword = "", ""
 	}
+	if n.Protocol == model.ProtocolTUIC || n.Protocol == model.ProtocolAnyTLS {
+		n.Network = ""
+		n.Security = "tls"
+	}
+	if n.Protocol != model.ProtocolTUIC {
+		n.Congestion, n.UDPRelayMode, n.ZeroRTT = "", "", false
+	}
 	alpn := n.ALPN[:0:0]
 	for _, a := range n.ALPN {
 		if a = strings.TrimSpace(a); a != "" {

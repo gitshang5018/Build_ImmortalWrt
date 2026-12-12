@@ -76,3 +76,16 @@ func TestParseVlessVisionAndVmessHost(t *testing.T) {
 		t.Fatalf("hy2 parse: %+v %v", n, err)
 	}
 }
+
+func TestParseTUICAndAnyTLS(t *testing.T) {
+	n, err := ParseNodeLink("tuic://11111111-2222-3333-4444-555555555555:secret@hk.example.com:443?congestion_control=bbr&udp_relay_mode=quic&alpn=h3&sni=hk.example.com&allow_insecure=1#TUIC-HK")
+	if err != nil { t.Fatal(err) }
+	if n.Protocol != "tuic" || n.UUID == "" || n.Password != "secret" || n.Congestion != "bbr" || n.UDPRelayMode != "quic" || !n.Insecure {
+		t.Fatalf("tuic parse wrong: %+v", n)
+	}
+	n, err = ParseNodeLink("anytls://secret2@jp.example.com:8443?sni=jp.example.com&insecure=1&fp=chrome#AnyTLS-JP")
+	if err != nil { t.Fatal(err) }
+	if n.Protocol != "anytls" || n.Password != "secret2" || n.Port != 8443 || n.Fingerprint != "chrome" || !n.Insecure {
+		t.Fatalf("anytls parse wrong: %+v", n)
+	}
+}

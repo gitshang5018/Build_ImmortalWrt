@@ -154,3 +154,16 @@ func TestGenerateSingboxCustomRulesAndStrategy(t *testing.T) {
 }
 
 
+
+func TestGenerateTUICAndAnyTLS(t *testing.T) {
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	nodes := []model.Node{
+		{ID: "n1", Tag: "TUIC-HK", Protocol: model.ProtocolTUIC, Server: "hk.example.com", Port: 443, UUID: "11111111-2222-3333-4444-555555555555", Password: "secret", Congestion: "bbr", UDPRelayMode: "quic", SNI: "hk.example.com"},
+		{ID: "n2", Tag: "AnyTLS-JP", Protocol: model.ProtocolAnyTLS, Server: "jp.example.com", Port: 8443, Password: "secret2", SNI: "jp.example.com", Fingerprint: "chrome"},
+	}
+	configJSON, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil { t.Fatal(err) }
+	for _, want := range []string{`"type": "tuic"`, `"congestion_control": "bbr"`, `"udp_relay_mode": "quic"`, `"type": "anytls"`} {
+		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
+	}
+}

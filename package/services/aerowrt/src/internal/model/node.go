@@ -8,6 +8,8 @@ const (
 	ProtocolTrojan    ProtocolType = "trojan"
 	ProtocolSS        ProtocolType = "shadowsocks"
 	ProtocolHysteria2 ProtocolType = "hysteria2"
+	ProtocolTUIC      ProtocolType = "tuic"
+	ProtocolAnyTLS    ProtocolType = "anytls"
 )
 
 type Node struct {
@@ -35,6 +37,9 @@ type Node struct {
 	Fingerprint  string       `json:"fingerprint,omitempty"` // uTLS 指纹
 	Obfs         string       `json:"obfs,omitempty"`        // hysteria2 混淆类型 (salamander)
 	ObfsPassword string       `json:"obfs_password,omitempty"`
+	Congestion   string       `json:"congestion_control,omitempty"` // TUIC 拥塞控制 (cubic/new_reno/bbr)
+	UDPRelayMode string       `json:"udp_relay_mode,omitempty"`     // TUIC UDP 中继模式 (native/quic)
+	ZeroRTT      bool         `json:"zero_rtt,omitempty"`           // TUIC 0-RTT 握手
 	DelayMs      int64        `json:"delay_ms"`
 	ChainNode    string       `json:"chain_node,omitempty"` // 前置链式代理节点ID
 	SubID        string       `json:"sub_id,omitempty"`     // 来源订阅 ID, 手动添加/文本导入的节点为空

@@ -154,6 +154,33 @@ func ParseNodeLink(link string) (*model.Node, error) {
 			node.Insecure = true
 		}
 		return node, nil
+	case "tuic":
+		// tuic://uuid:password@host:port?congestion_control=bbr&udp_relay_mode=native&alpn=h3&sni=..&allow_insecure=1
+		node.Protocol = model.ProtocolTUIC
+		if u.User != nil {
+			node.UUID = u.User.Username()
+			if pwd, ok := u.User.Password(); ok {
+				node.Password = pwd
+			}
+		}
+		node.Congestion = firstNonEmpty(q.Get("congestion_control"), q.Get("congestion-control"))
+		node.UDPRelayMode = firstNonEmpty(q.Get("udp_relay_mode"), q.Get("udp-relay-mode"))
+		node.ZeroRTT = isTrue(firstNonEmpty(q.Get("zero_rtt_handshake"), q.Get("zero-rtt"), q.Get("reduce_rtt")))
+		node.Network = ""
+		node.Security = "tls"
+		return node, nil
+	case "anytls":
+		// anytls://password@host:port?sni=..&insecure=1&fp=chrome
+		node.Protocol = model.ProtocolAnyTLS
+		if u.User != nil {
+			node.Password = u.User.Username()
+			if pwd, ok := u.User.Password(); ok && pwd != "" {
+				node.Password = u.User.Username() + ":" + pwd
+			}
+		}
+		node.Network = ""
+		node.Security = "tls"
+		return node, nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", u.Scheme)
 	}

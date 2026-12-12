@@ -34,6 +34,9 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [insecure, setInsecure] = useState(false);
   const [obfs, setObfs] = useState('');
   const [obfsPassword, setObfsPassword] = useState('');
+  const [congestion, setCongestion] = useState('');
+  const [udpRelayMode, setUdpRelayMode] = useState('');
+  const [zeroRtt, setZeroRtt] = useState(false);
   const [publicKey, setPublicKey] = useState('');
   const [shortId, setShortId] = useState('');
   const [chainNode, setChainNode] = useState('');
@@ -63,6 +66,9 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setInsecure(node ? Boolean(node.insecure) : false);
     setObfs(node?.obfs ?? '');
     setObfsPassword(node?.obfs_password ?? '');
+    setCongestion(node?.congestion_control ?? '');
+    setUdpRelayMode(node?.udp_relay_mode ?? '');
+    setZeroRtt(Boolean(node?.zero_rtt));
     setPublicKey(node?.public_key ?? '');
     setShortId(node?.short_id ?? '');
     setChainNode(node?.chain_node ?? '');
@@ -77,8 +83,11 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
 
   const isSS = proto === 'shadowsocks';
   const isHy2 = proto === 'hysteria2';
-  const isUuidProto = proto === 'vless' || proto === 'vmess';
-  const showReality = security === 'reality' && !isHy2 && !isSS;
+  const isTuic = proto === 'tuic';
+  const isAnyTls = proto === 'anytls';
+  const isFixedTls = isHy2 || isTuic || isAnyTls;
+  const isUuidProto = proto === 'vless' || proto === 'vmess' || isTuic;
+  const showReality = security === 'reality' && !isFixedTls && !isSS;
   const title = isEdit ? `编辑节点 ${node?.tag ?? ''}` : '手动添加代理节点';
 
   const handleSave = async (): Promise<void> => {
@@ -103,7 +112,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       server: server.trim(),
       port,
       uuid: isUuidProto ? uuid : node?.uuid ?? '',
-      password: isUuidProto ? node?.password ?? '' : password,
+      password: !isUuidProto || isTuic ? password : node?.password ?? '',
       method: isSS ? method : node?.method ?? '',
       network,
       path,
@@ -118,6 +127,9 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       fingerprint,
       insecure,
       obfs: isHy2 ? obfs : node?.obfs ?? '',
+      congestion_control: isTuic ? congestion : node?.congestion_control ?? '',
+      udp_relay_mode: isTuic ? udpRelayMode : node?.udp_relay_mode ?? '',
+      zero_rtt: isTuic ? zeroRtt : Boolean(node?.zero_rtt),
       obfs_password: isHy2 ? obfsPassword : node?.obfs_password ?? '',
       public_key: showReality ? publicKey : node?.public_key ?? '',
       short_id: showReality ? shortId : node?.short_id ?? '',
@@ -164,11 +176,12 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
           <Field label="用户 UUID">
             <TextInput value={uuid} onChange={(e) => setUuid(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
           </Field>
-        ) : (
+        ) : null}
+        {!isUuidProto || isTuic ? (
           <Field label="连接密码 (Password)">
             <TextInput value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" />
           </Field>
-        )}
+        ) : null}
         {isSS ? (
           <Field label="加密算法 (Method)">
             <SelectInput value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -180,7 +193,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </SelectInput>
           </Field>
         ) : null}
-        {!isHy2 && !isSS ? (
+        {!isFixedTls && !isSS ? (
           <div className="grid grid-cols-2 gap-4">
             <Field label="传输协议 (Network)">
               <SelectInput value={network} onChange={(e) => setNetwork(e.target.value)}>
@@ -196,7 +209,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
           </div>
         ) : null}
-        {!isHy2 && !isSS ? (
+        {!isFixedTls && !isSS ? (
           <Field label="伪装 Host (ws/h2/httpupgrade)" hint="留空则使用 SNI">
             <TextInput value={host} onChange={(e) => setHost(e.target.value)} placeholder="留空则使用 SNI" />
           </Field>
@@ -211,7 +224,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
         ) : null}
         {!isSS ? (
           <div className="grid grid-cols-2 gap-4">
-            {!isHy2 ? (
+            {!isFixedTls ? (
               <Field label="安全类型 (Security / TLS)">
                 <SelectInput value={security} onChange={(e) => setSecurity(e.target.value)}>
                   <option value="">none 不加密</option>
@@ -221,7 +234,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
               </Field>
             ) : (
               <Field label="安全类型 (Security / TLS)">
-                <TextInput value="tls (HY2 固定)" disabled />
+                <TextInput value="tls (协议固定)" disabled />
               </Field>
             )}
             <Field label="SNI / 伪装域名">
@@ -234,7 +247,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             <Field label="ALPN (逗号分隔)">
               <TextInput value={alpn} onChange={(e) => setAlpn(e.target.value)} placeholder="h2,http/1.1" />
             </Field>
-            {!isHy2 ? (
+            {!isHy2 && !isTuic ? (
               <Field label="uTLS 指纹">
                 <SelectInput value={fingerprint} onChange={(e) => setFingerprint(e.target.value)}>
                   {UTLS_FP_OPTIONS.map((f) => (
@@ -269,6 +282,29 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             <Field label="混淆密码">
               <TextInput value={obfsPassword} onChange={(e) => setObfsPassword(e.target.value)} type="password" autoComplete="new-password" />
             </Field>
+          </div>
+        ) : null}
+        {isTuic ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="拥塞控制 (Congestion)">
+              <SelectInput value={congestion} onChange={(e) => setCongestion(e.target.value)}>
+                <option value="">默认 (cubic)</option>
+                <option value="bbr">bbr</option>
+                <option value="cubic">cubic</option>
+                <option value="new_reno">new_reno</option>
+              </SelectInput>
+            </Field>
+            <Field label="UDP 中继模式">
+              <SelectInput value={udpRelayMode} onChange={(e) => setUdpRelayMode(e.target.value)}>
+                <option value="">默认 (native)</option>
+                <option value="native">native</option>
+                <option value="quic">quic</option>
+              </SelectInput>
+            </Field>
+            <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
+              <input type="checkbox" checked={zeroRtt} onChange={(e) => setZeroRtt(e.target.checked)} className="h-4 w-4 accent-[#0284C7]" />
+              0-RTT 握手
+            </label>
           </div>
         ) : null}
         {showReality ? (

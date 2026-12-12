@@ -671,6 +671,31 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 				ob["obfs"] = map[string]interface{}{"type": n.Obfs, "password": n.ObfsPassword}
 			}
 
+		case model.ProtocolTUIC:
+			ob["type"] = "tuic"
+			ob["uuid"] = n.UUID
+			ob["password"] = n.Password
+			if n.Congestion != "" {
+				ob["congestion_control"] = n.Congestion
+			}
+			if n.UDPRelayMode != "" {
+				ob["udp_relay_mode"] = n.UDPRelayMode
+			}
+			if n.ZeroRTT {
+				ob["zero_rtt_handshake"] = true
+			}
+			t := tlsBlock(n, sni)
+			delete(t, "utls") // QUIC 不支持 uTLS 指纹
+			if len(n.ALPN) == 0 {
+				t["alpn"] = []string{"h3"}
+			}
+			ob["tls"] = t
+
+		case model.ProtocolAnyTLS:
+			ob["type"] = "anytls"
+			ob["password"] = n.Password
+			ob["tls"] = tlsBlock(n, sni)
+
 		case model.ProtocolSS:
 			ob["type"] = "shadowsocks"
 			ob["password"] = n.Password
