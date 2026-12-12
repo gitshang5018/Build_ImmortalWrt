@@ -448,6 +448,26 @@ export function SettingsPage(): JSX.Element {
             </div>
             <Toggle checked={Boolean(form.dot_tls)} onChange={(v) => set('dot_tls', v)} label="启用 DoT 服务" />
           </div>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-body-md text-ink">ACME 自动证书</p>
+              <p className="text-body-sm text-secondary">sing-box 自动申请/续期 Let's Encrypt 证书并在 853 终止 TLS，不用再从 Lucky 粘贴。填 Cloudflare Token 走 DNS-01（不用开 80 端口）；不填则走 TLS-ALPN 验证（需外网能连到路由器 853）。开启后下方手工证书不再使用。</p>
+            </div>
+            <Toggle checked={Boolean(form.acme_enabled)} onChange={(v) => set('acme_enabled', v)} label="ACME 自动证书" />
+          </div>
+          {form.acme_enabled ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="证书域名" hint="Android 私人 DNS 填的域名">
+                <TextInput value={form.acme_domain ?? ''} onChange={(e) => set('acme_domain', e.target.value)} placeholder="dns.example.com" />
+              </Field>
+              <Field label="邮箱" hint="ACME 账户邮箱">
+                <TextInput value={form.acme_email ?? ''} onChange={(e) => set('acme_email', e.target.value)} placeholder="you@example.com" />
+              </Field>
+              <Field label="Cloudflare API Token" hint={form.acme_dns_token_set ? '已保存，留空不修改' : 'DNS-01 验证用，需该域名 DNS 编辑权限'}>
+                <TextInput type="password" autoComplete="new-password" value={form.acme_dns_token ?? ''} onChange={(e) => set('acme_dns_token', e.target.value)} placeholder={form.acme_dns_token_set ? '已保存（留空不改）' : 'CF Token'} />
+              </Field>
+            </div>
+          ) : null}
           <p className="text-body-sm text-secondary">
             状态：
             {dotStatus

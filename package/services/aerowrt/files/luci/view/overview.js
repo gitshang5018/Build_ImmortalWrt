@@ -2,6 +2,7 @@
 'require form';
 'require view';
 'require rpc';
+'require fs';
 'require uci';
 
 var callServiceList = rpc.declare({
@@ -11,12 +12,11 @@ var callServiceList = rpc.declare({
 	expect: { '': {} }
 });
 
-var callInitAction = rpc.declare({
-	object: 'luci',
-	method: 'setInitAction',
-	params: ['name', 'action'],
-	expect: { result: false }
-});
+// 新版 LuCI 的 luci ubus 对象已移除 setInitAction (实测 Method not found,
+// 按钮点了没反应), 改用 fs.exec 直接跑 init 脚本 (与 luci-app-mosdns 同做法)。
+var callInitAction = function(name, action) {
+	return fs.exec('/etc/init.d/' + name, [action]);
+};
 
 return view.extend({
 	load: function() {

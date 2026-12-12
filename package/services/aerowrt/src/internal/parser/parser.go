@@ -171,6 +171,24 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		node.Network = ""
 		node.Security = "tls"
 		return node, nil
+	case "wireguard", "wg":
+		// wireguard://私钥@host:port?publickey=..&presharedkey=..&address=172.16.0.2/32&mtu=1280
+		node.Protocol = model.ProtocolWireGuard
+		if u.User != nil {
+			node.PrivateKey = u.User.Username()
+			if pwd, ok := u.User.Password(); ok && pwd != "" {
+				node.PrivateKey = u.User.Username() + ":" + pwd
+			}
+		}
+		node.PeerPublicKey = firstNonEmpty(q.Get("publickey"), q.Get("public_key"), q.Get("peer_public_key"))
+		node.PreSharedKey = firstNonEmpty(q.Get("presharedkey"), q.Get("pre_shared_key"), q.Get("psk"))
+		node.LocalAddress = firstNonEmpty(q.Get("address"), q.Get("local_address"), q.Get("ip"))
+		if mtu, err := strconv.Atoi(q.Get("mtu")); err == nil {
+			node.MTU = mtu
+		}
+		node.Network = ""
+		node.Security = ""
+		return node, nil
 	case "anytls":
 		// anytls://password@host:port?sni=..&insecure=1&fp=chrome
 		node.Protocol = model.ProtocolAnyTLS

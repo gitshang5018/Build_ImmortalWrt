@@ -434,7 +434,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 			"timestamp": true,
 		},
 		"experimental": g.buildExperimental(settings),
-		"endpoints":    buildEndpoints(settings),
+		"endpoints":    buildEndpoints(settings, nodes),
 		"dns":          g.buildDNS(settings, geositeCN != "", rej, settings.FakeIP),
 		"inbounds": append([]map[string]interface{}{
 			primaryInbound(settings),
@@ -455,8 +455,26 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		"outbounds": g.buildOutbounds(settings, nodes, effectiveGroups),
 		"route":     route,
 	}
-	if !settings.TsEnabled {
+	if eps, _ := cfg["endpoints"].([]map[string]interface{}); len(eps) == 0 {
 		delete(cfg, "endpoints")
+	}
+	if settings.AcmeEnabled && settings.AcmeDomain != "" {
+		provider := map[string]interface{}{
+			"type":           "acme",
+			"tag":            "acme",
+			"domain":         []string{settings.AcmeDomain},
+			"data_directory": "/etc/aerowrt/acme",
+		}
+		if settings.AcmeEmail != "" {
+			provider["email"] = settings.AcmeEmail
+		}
+		if settings.AcmeDnsToken != "" {
+			provider["dns01_challenge"] = map[string]interface{}{
+				"provider":  "cloudflare",
+				"api_token": settings.AcmeDnsToken,
+			}
+		}
+		cfg["certificate_providers"] = []map[string]interface{}{provider}
 	}
 
 	data, err := json.MarshalIndent(cfg, "", "  ")
@@ -611,6 +629,9 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			}
 		}
 
+		if n.Protocol == model.ProtocolWireGuard {
+			continue // endpoint 已生成, tag 进 selector 即可
+		}
 		sni := n.SNI
 		if sni == "" {
 			sni = n.Server
@@ -912,6 +933,11 @@ func dotPortEnabled(settings model.SystemSettings) bool {
 // 查询由路由层的 hijack-dns 接到 sing-box DNS (走当前 DNS 模式: MosDNS/smart/custom)。
 // 未开启或端口冲突时返回空, 不改变现有入站列表。
 func dotInbound(settings model.SystemSettings) []map[string]interface{} {
+	if settings.AcmeEnabled && settings.AcmeDomain != "" && settings.DotPort <= 0 {
+		return []map[string]interface{}{{
+			"type": "direct", "tag": dotInboundTag, "listen": "127.0.0.1", "listen_port": 8853, "network": "tcp",
+		}}
+	}
 	if settings.DotPort > 0 && !dotPortEnabled(settings) {
 		log.Printf("[WARN] DoT 入口端口 %d 与 53/MosDNS/ADG 端口冲突, 已忽略", settings.DotPort)
 		return nil
@@ -967,7 +993,34 @@ func optionalInbounds(settings model.SystemSettings) []map[string]interface{} {
 	out = append(out, adgInbound(settings)...)
 	out = append(out, dotInbound(settings)...)
 	out = append(out, dnsmasqInbound(settings)...)
+	out = append(out, acmeDotInbound(settings)...)
 	return out
+}
+
+// acmeDotInbound: ACME 开启时 DoT 853 由 sing-box 终止 TLS (证书自动申请/续期),
+// 解密后转发到本地明文 DNS 入口 (DotPort, 未设时 8853 并自动生成对应 dns-dot 入站)。
+func acmeDotInbound(settings model.SystemSettings) []map[string]interface{} {
+	if !settings.AcmeEnabled || settings.AcmeDomain == "" {
+		return nil
+	}
+	backend := settings.DotPort
+	if backend <= 0 {
+		backend = 8853
+	}
+	return []map[string]interface{}{{
+		"type":             "direct",
+		"tag":              "dot-acme",
+		"listen":           "::",
+		"listen_port":      853,
+		"override_address": "127.0.0.1",
+		"override_port":    backend,
+		"tls": map[string]interface{}{
+			"enabled":              true,
+			"server_name":          settings.AcmeDomain,
+			"alpn":                 []string{"dot"},
+			"certificate_provider": "acme",
+		},
+	}}
 }
 
 // MosDNSSocksPort 为提供给 MosDNS 国外上游使用的本地 socks5 端口
@@ -1407,9 +1460,42 @@ func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]
 
 // buildEndpoints 生成 Tailscale endpoint (sing-box 1.12+ 内置, 无需单独 tailscaled)。
 // 状态存 /etc/aerowrt/tailscale 跨重启保留; auth key 只在首次注册时用。
-func buildEndpoints(settings model.SystemSettings) []map[string]interface{} {
+func buildEndpoints(settings model.SystemSettings, nodes []model.Node) []map[string]interface{} {
+	var out []map[string]interface{}
+	// WireGuard 节点: 每个节点一个 endpoint, tag 与节点 tag 一致, selector 可直接引用
+	for _, n := range validNodes(nodes, false) {
+		if n.Protocol != model.ProtocolWireGuard {
+			continue
+		}
+		tag := assignNodeTags(validNodes(nodes, false), reservedTags())[n.ID]
+		addr := n.LocalAddress
+		if addr == "" {
+			addr = "172.16.0.2/32"
+		}
+		peer := map[string]interface{}{
+			"address":     n.Server,
+			"port":        n.Port,
+			"public_key":  n.PeerPublicKey,
+			"allowed_ips": []string{"0.0.0.0/0", "::/0"},
+			"persistent_keepalive_interval": 25,
+		}
+		if n.PreSharedKey != "" {
+			peer["pre_shared_key"] = n.PreSharedKey
+		}
+		ep := map[string]interface{}{
+			"type":        "wireguard",
+			"tag":         tag,
+			"address":     splitList(addr),
+			"private_key": n.PrivateKey,
+			"peers":       []map[string]interface{}{peer},
+		}
+		if n.MTU > 0 {
+			ep["mtu"] = n.MTU
+		}
+		out = append(out, ep)
+	}
 	if !settings.TsEnabled {
-		return []map[string]interface{}{}
+		return out
 	}
 	ep := map[string]interface{}{
 		"type":            "tailscale",
@@ -1438,7 +1524,7 @@ func buildEndpoints(settings model.SystemSettings) []map[string]interface{} {
 		ep["exit_node"] = settings.TsExitNode
 		ep["exit_node_allow_lan_access"] = true
 	}
-	return []map[string]interface{}{ep}
+	return append(out, ep)
 }
 
 // RemoteRuleSet 一条用户远程规则集: .srs 地址 + 出站 (direct/proxy)。

@@ -95,7 +95,7 @@ func (s *Server) SetDotCertFiles(certFile, keyFile string) {
 // 不影响核心配置应用 (证书缺失是常见状态, 等用户上传证书)。
 func (s *Server) SyncDotServer() {
 	s.mu.Lock()
-	enabled := s.settings.DotTLS
+	enabled := s.settings.DotTLS && !s.settings.AcmeEnabled // ACME 开启时 853 由 sing-box 终止, Go DoT 服务停用防抢端口
 	backendPort := s.settings.DotPort
 	certFile, keyFile := s.dotCertFile, s.dotKeyFile
 	if s.dotServer == nil && certFile != "" && keyFile != "" {
@@ -274,6 +274,10 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.TsAdvertiseExitNode = data.Settings.TsAdvertiseExitNode
 	s.settings.TsAcceptRoutes = data.Settings.TsAcceptRoutes
 	s.settings.TsExitNode = data.Settings.TsExitNode
+	s.settings.AcmeEnabled = data.Settings.AcmeEnabled
+	s.settings.AcmeDomain = data.Settings.AcmeDomain
+	s.settings.AcmeEmail = data.Settings.AcmeEmail
+	s.settings.AcmeDnsToken = data.Settings.AcmeDnsToken
 	s.settings.ConsolePasswordHash = data.Settings.ConsolePasswordHash
 	// 可选 DNS 功能开关: 布尔值直接覆盖, 默认 false 即保持旧行为
 	s.settings.DnsOptimisticCache = data.Settings.DnsOptimisticCache
@@ -1196,11 +1200,13 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		safe := s.settings
 		safe.ConsolePasswordHash = ""
 		safe.TsAuthKey = "" // auth key 不回显
+		safe.AcmeDnsToken = ""
 		out := map[string]interface{}{}
 		b, _ := json.Marshal(safe)
 		_ = json.Unmarshal(b, &out)
 		out["console_password_set"] = strings.TrimSpace(s.settings.ConsolePasswordHash) != ""
 		out["ts_auth_key_set"] = strings.TrimSpace(s.settings.TsAuthKey) != ""
+		out["acme_dns_token_set"] = strings.TrimSpace(s.settings.AcmeDnsToken) != ""
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -1272,6 +1278,12 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.TsAdvertiseExitNode = req.TsAdvertiseExitNode
 	s.settings.TsAcceptRoutes = req.TsAcceptRoutes
 	s.settings.TsExitNode = req.TsExitNode
+	s.settings.AcmeEnabled = req.AcmeEnabled
+	s.settings.AcmeDomain = req.AcmeDomain
+	s.settings.AcmeEmail = req.AcmeEmail
+	if req.AcmeDnsToken != "" {
+		s.settings.AcmeDnsToken = req.AcmeDnsToken
+	}
 	// 可选 DNS 功能开关: 布尔值直接覆盖 (关闭即恢复旧行为)
 	s.settings.DnsOptimisticCache = req.DnsOptimisticCache
 	s.settings.FakeIP = req.FakeIP
@@ -1931,6 +1943,11 @@ func normalizeEditedNode(n *model.Node) {
 	}
 	if n.Protocol != model.ProtocolTUIC {
 		n.Congestion, n.UDPRelayMode, n.ZeroRTT = "", "", false
+	}
+	if n.Protocol == model.ProtocolWireGuard {
+		n.Network, n.Security = "", ""
+	} else {
+		n.PrivateKey, n.PeerPublicKey, n.PreSharedKey, n.LocalAddress, n.MTU = "", "", "", "", 0
 	}
 	alpn := n.ALPN[:0:0]
 	for _, a := range n.ALPN {

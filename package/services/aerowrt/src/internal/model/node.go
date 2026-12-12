@@ -10,6 +10,7 @@ const (
 	ProtocolHysteria2 ProtocolType = "hysteria2"
 	ProtocolTUIC      ProtocolType = "tuic"
 	ProtocolAnyTLS    ProtocolType = "anytls"
+	ProtocolWireGuard ProtocolType = "wireguard"
 )
 
 type Node struct {
@@ -42,6 +43,11 @@ type Node struct {
 	ZeroRTT      bool         `json:"zero_rtt,omitempty"`           // TUIC 0-RTT 握手
 	ServerPorts  string       `json:"server_ports,omitempty"`       // HY2 端口跳跃范围, 如 20000-30000 或 8443,8444
 	HopInterval  string       `json:"hop_interval,omitempty"`       // HY2 跳跃间隔, 如 30s
+	PrivateKey   string       `json:"private_key,omitempty"`        // WireGuard 本机私钥
+	PeerPublicKey string      `json:"peer_public_key,omitempty"`    // WireGuard 对端公钥
+	PreSharedKey string       `json:"pre_shared_key,omitempty"`     // WireGuard 预共享密钥 (可选)
+	LocalAddress string       `json:"local_address,omitempty"`      // WireGuard 本机隧道地址, 如 172.16.0.2/32
+	MTU          int          `json:"mtu,omitempty"`                // WireGuard MTU
 	DelayMs      int64        `json:"delay_ms"`
 	ChainNode    string       `json:"chain_node,omitempty"` // 前置链式代理节点ID
 	SubID        string       `json:"sub_id,omitempty"`     // 来源订阅 ID, 手动添加/文本导入的节点为空
@@ -105,6 +111,10 @@ type SystemSettings struct {
 	TsAdvertiseExitNode bool     `json:"ts_advertise_exit_node,omitempty"`
 	TsAcceptRoutes      bool     `json:"ts_accept_routes,omitempty"`
 	TsExitNode          string   `json:"ts_exit_node,omitempty"`      // 使用的出口节点名/IP, 空=不用
+	AcmeEnabled         bool     `json:"acme_enabled,omitempty"`      // ACME 自动证书: sing-box 申请/续期, DoT 853 由 sing-box 终止 TLS
+	AcmeDomain          string   `json:"acme_domain,omitempty"`       // 证书域名 (Android 私人 DNS 填的那个)
+	AcmeEmail           string   `json:"acme_email,omitempty"`
+	AcmeDnsToken        string   `json:"acme_dns_token,omitempty"`    // Cloudflare API Token (DNS-01), 不回显前端
 	DnsOptimisticCache bool     `json:"dns_optimistic_cache"`  // sing-box 乐观 DNS 缓存 (1.14+): 命中缓存立即返回、后台刷新; 仅 smart/custom 模式生效, MosDNS 模式由 MosDNS 自身缓存接管
 	FakeIP              bool     `json:"fake_ip"`               // Fake-IP (仅 IPv4): 非国内域名返回 198.18.0.0/15 假 IP, 路由层按 IP 段走代理; 仅 smart/custom 模式, 与 MosDNS 真实 IP 分流互斥
 	AdBlock             bool     `json:"adblock"`               // 广告拦截: geosite-category-ads-all 规则集, DNS 层 + 路由层拦截; 全部 DNS 模式生效

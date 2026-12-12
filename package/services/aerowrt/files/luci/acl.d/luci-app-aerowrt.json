@@ -9,9 +9,8 @@
 		},
 		"write": {
 			"uci": [ "aerowrt" ],
-			"ubus": {
-				"luci": [ "setInitAction" ],
-				"file": [ "exec" ]
+			"file": {
+				"/etc/init.d/aerowrt": [ "exec" ]
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 // 与 Go 后端 internal/model 对齐的类型定义（字段名与 JSON 保持一致）
 
-export type ProtocolType = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls';
+export type ProtocolType = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls' | 'wireguard';
 export type GroupType = 'urltest' | 'failover' | 'loadbalance' | 'selector';
 export type DnsMode = 'mosdns' | 'smart' | 'custom';
 export type RoutingMode = 'bypass_cn' | 'global' | 'direct';
@@ -36,6 +36,11 @@ export interface Node {
   zero_rtt?: boolean;
   server_ports?: string;
   hop_interval?: string;
+  private_key?: string;
+  peer_public_key?: string;
+  pre_shared_key?: string;
+  local_address?: string;
+  mtu?: number;
   delay_ms: number;
   chain_node?: string;
   sub_id?: string;
@@ -90,6 +95,11 @@ export interface SystemSettings {
   ts_advertise_exit_node?: boolean;
   ts_accept_routes?: boolean;
   ts_exit_node?: string;
+  acme_enabled?: boolean;
+  acme_domain?: string;
+  acme_email?: string;
+  acme_dns_token?: string;
+  acme_dns_token_set?: boolean;
   dns_optimistic_cache: boolean;
   fake_ip: boolean;
   adblock: boolean;

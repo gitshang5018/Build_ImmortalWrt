@@ -39,6 +39,11 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [zeroRtt, setZeroRtt] = useState(false);
   const [serverPorts, setServerPorts] = useState('');
   const [hopInterval, setHopInterval] = useState('');
+  const [privateKey, setPrivateKey] = useState('');
+  const [peerPublicKey, setPeerPublicKey] = useState('');
+  const [preSharedKey, setPreSharedKey] = useState('');
+  const [localAddress, setLocalAddress] = useState('');
+  const [mtu, setMtu] = useState(0);
   const [publicKey, setPublicKey] = useState('');
   const [shortId, setShortId] = useState('');
   const [chainNode, setChainNode] = useState('');
@@ -73,6 +78,11 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setZeroRtt(Boolean(node?.zero_rtt));
     setServerPorts(node?.server_ports ?? '');
     setHopInterval(node?.hop_interval ?? '');
+    setPrivateKey(node?.private_key ?? '');
+    setPeerPublicKey(node?.peer_public_key ?? '');
+    setPreSharedKey(node?.pre_shared_key ?? '');
+    setLocalAddress(node?.local_address ?? '');
+    setMtu(node?.mtu ?? 0);
     setPublicKey(node?.public_key ?? '');
     setShortId(node?.short_id ?? '');
     setChainNode(node?.chain_node ?? '');
@@ -89,7 +99,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const isHy2 = proto === 'hysteria2';
   const isTuic = proto === 'tuic';
   const isAnyTls = proto === 'anytls';
-  const isFixedTls = isHy2 || isTuic || isAnyTls;
+  const isWg = proto === 'wireguard';
+  const isFixedTls = isHy2 || isTuic || isAnyTls || isWg;
   const isUuidProto = proto === 'vless' || proto === 'vmess' || isTuic;
   const showReality = security === 'reality' && !isFixedTls && !isSS;
   const title = isEdit ? `编辑节点 ${node?.tag ?? ''}` : '手动添加代理节点';
@@ -136,6 +147,11 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       zero_rtt: isTuic ? zeroRtt : Boolean(node?.zero_rtt),
       server_ports: isHy2 ? serverPorts : node?.server_ports ?? '',
       hop_interval: isHy2 ? hopInterval : node?.hop_interval ?? '',
+      private_key: isWg ? privateKey : node?.private_key ?? '',
+      peer_public_key: isWg ? peerPublicKey : node?.peer_public_key ?? '',
+      pre_shared_key: isWg ? preSharedKey : node?.pre_shared_key ?? '',
+      local_address: isWg ? localAddress : node?.local_address ?? '',
+      mtu: isWg ? mtu : node?.mtu ?? 0,
       obfs_password: isHy2 ? obfsPassword : node?.obfs_password ?? '',
       public_key: showReality ? publicKey : node?.public_key ?? '',
       short_id: showReality ? shortId : node?.short_id ?? '',
@@ -183,7 +199,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             <TextInput value={uuid} onChange={(e) => setUuid(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
           </Field>
         ) : null}
-        {!isUuidProto || isTuic ? (
+        {(!isUuidProto || isTuic) && !isWg ? (
           <Field label="连接密码 (Password)">
             <TextInput value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" />
           </Field>
@@ -228,7 +244,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </SelectInput>
           </Field>
         ) : null}
-        {!isSS ? (
+        {!isSS && !isWg ? (
           <div className="grid grid-cols-2 gap-4">
             {!isFixedTls ? (
               <Field label="安全类型 (Security / TLS)">
@@ -248,7 +264,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
           </div>
         ) : null}
-        {!isSS ? (
+        {!isSS && !isWg ? (
           <div className="grid grid-cols-2 gap-4">
             <Field label="ALPN (逗号分隔)">
               <TextInput value={alpn} onChange={(e) => setAlpn(e.target.value)} placeholder="h2,http/1.1" />
@@ -266,7 +282,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             ) : null}
           </div>
         ) : null}
-        {!isSS ? (
+        {!isSS && !isWg ? (
           <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
             <input
               type="checkbox"
@@ -293,6 +309,25 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
             <Field label="跳跃间隔" hint="如 30s，留空用默认">
               <TextInput value={hopInterval} onChange={(e) => setHopInterval(e.target.value)} placeholder="30s" />
+            </Field>
+          </div>
+        ) : null}
+        {isWg ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="本机私钥 (Private Key)">
+              <TextInput value={privateKey} onChange={(e) => setPrivateKey(e.target.value)} type="password" autoComplete="new-password" />
+            </Field>
+            <Field label="对端公钥 (Peer Public Key)">
+              <TextInput value={peerPublicKey} onChange={(e) => setPeerPublicKey(e.target.value)} />
+            </Field>
+            <Field label="预共享密钥 (可选)">
+              <TextInput value={preSharedKey} onChange={(e) => setPreSharedKey(e.target.value)} type="password" autoComplete="new-password" />
+            </Field>
+            <Field label="本机隧道地址" hint="如 172.16.0.2/32，留空默认">
+              <TextInput value={localAddress} onChange={(e) => setLocalAddress(e.target.value)} placeholder="172.16.0.2/32" />
+            </Field>
+            <Field label="MTU" hint="0 为默认">
+              <TextInput type="number" min={0} max={9000} value={mtu} onChange={(e) => setMtu(parseInt(e.target.value, 10) || 0)} />
             </Field>
           </div>
         ) : null}
