@@ -27,17 +27,9 @@ func TestHysteriaClientConfig(t *testing.T) {
 	if cfg["auth"] != "secret" {
 		t.Fatalf("auth missing")
 	}
-	bw := cfg["bandwidth"].(map[string]interface{})
-	if bw["up"] != "100 mbps" || bw["down"] != "100 mbps" {
-		t.Fatalf("bandwidth = %v", bw)
-	}
 	socks := cfg["socks5"].(map[string]interface{})
 	if socks["listen"] != "127.0.0.1:22001" {
 		t.Fatalf("socks listen = %v", socks)
-	}
-	udp := cfg["transport"].(map[string]interface{})["udp"].(map[string]interface{})
-	if udp["hopInterval"] != "30s" {
-		t.Fatalf("hopInterval = %v", udp)
 	}
 	obfs := cfg["obfs"].(map[string]interface{})
 	if obfs["type"] != "salamander" {

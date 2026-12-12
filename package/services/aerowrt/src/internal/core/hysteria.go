@@ -80,29 +80,17 @@ func hysteriaClientConfig(n model.Node, socksPort int) map[string]interface{} {
 		"socks5": map[string]interface{}{
 			"listen": fmt.Sprintf("127.0.0.1:%d", socksPort),
 		},
+		"lazy": false,
+		"transport": map[string]interface{}{
+			"quic": map[string]interface{}{"maxIdleTimeout": "30s"},
+		},
 	}
-	if n.UpMbps > 0 || n.DownMbps > 0 {
-		bw := map[string]interface{}{}
-		if n.UpMbps > 0 {
-			bw["up"] = fmt.Sprintf("%d mbps", n.UpMbps)
-		}
-		if n.DownMbps > 0 {
-			bw["down"] = fmt.Sprintf("%d mbps", n.DownMbps)
-		}
-		cfg["bandwidth"] = bw
-	}
+	// 不写 bandwidth/hopInterval: 与 PassWall 生成配置对齐 (2026-12-12 实机:
+	// 带 bandwidth+hopInterval 的 sidecar connect timeout, PassWall 配置可连)
 	if n.Obfs != "" && n.ObfsPassword != "" {
 		cfg["obfs"] = map[string]interface{}{
 			"type": n.Obfs,
 			n.Obfs: map[string]interface{}{"password": n.ObfsPassword},
-		}
-	}
-	if hop := strings.TrimSpace(n.HopInterval); hop != "" && len(splitList(n.ServerPorts)) > 0 {
-		if _, err := strconv.Atoi(hop); err == nil {
-			hop += "s"
-		}
-		cfg["transport"] = map[string]interface{}{
-			"udp": map[string]interface{}{"hopInterval": hop},
 		}
 	}
 	return cfg
