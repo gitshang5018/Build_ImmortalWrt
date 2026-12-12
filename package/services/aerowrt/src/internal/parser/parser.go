@@ -144,6 +144,8 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		}
 		node.Obfs = q.Get("obfs")
 		node.ObfsPassword = firstNonEmpty(q.Get("obfs-password"), q.Get("obfs_password"))
+		node.ServerPorts = firstNonEmpty(q.Get("mport"), q.Get("ports"), q.Get("server_ports"))
+		node.HopInterval = firstNonEmpty(q.Get("hop-interval"), q.Get("hop_interval"))
 		node.Network = ""
 		// HY2 必需开跳过证书验证才通: 机场 HY2 普遍是自签证书, 订阅链接里又常常不带
 		// insecure 参数, 之前默认 false, sing-box 按 CA 校验会报

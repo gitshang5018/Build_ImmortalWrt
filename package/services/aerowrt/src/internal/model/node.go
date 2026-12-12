@@ -40,6 +40,8 @@ type Node struct {
 	Congestion   string       `json:"congestion_control,omitempty"` // TUIC 拥塞控制 (cubic/new_reno/bbr)
 	UDPRelayMode string       `json:"udp_relay_mode,omitempty"`     // TUIC UDP 中继模式 (native/quic)
 	ZeroRTT      bool         `json:"zero_rtt,omitempty"`           // TUIC 0-RTT 握手
+	ServerPorts  string       `json:"server_ports,omitempty"`       // HY2 端口跳跃范围, 如 20000-30000 或 8443,8444
+	HopInterval  string       `json:"hop_interval,omitempty"`       // HY2 跳跃间隔, 如 30s
 	DelayMs      int64        `json:"delay_ms"`
 	ChainNode    string       `json:"chain_node,omitempty"` // 前置链式代理节点ID
 	SubID        string       `json:"sub_id,omitempty"`     // 来源订阅 ID, 手动添加/文本导入的节点为空
@@ -89,6 +91,9 @@ type SystemSettings struct {
 	ProxyDomains        []string `json:"proxy_domains"`         // 自定义代理域名后缀
 	DirectIPs           []string `json:"direct_ips"`            // 自定义直连 IP/CIDR
 	ProxyIPs            []string `json:"proxy_ips"`             // 自定义代理 IP/CIDR
+	DeviceDirectIPs     []string `json:"device_direct_ips,omitempty"` // 按设备直连: 源 IP/CIDR (如 NAS 10.10.10.102)
+	DeviceProxyIPs      []string `json:"device_proxy_ips,omitempty"`  // 按设备代理: 源 IP/CIDR (如电视盒子)
+	HostsEntries        []string `json:"hosts_entries,omitempty"`     // 本地 hosts: 每行 域名=IP (如 nas.lan=10.10.10.102)
 	DnsOptimisticCache bool     `json:"dns_optimistic_cache"`  // sing-box 乐观 DNS 缓存 (1.14+): 命中缓存立即返回、后台刷新; 仅 smart/custom 模式生效, MosDNS 模式由 MosDNS 自身缓存接管
 	FakeIP              bool     `json:"fake_ip"`               // Fake-IP (仅 IPv4): 非国内域名返回 198.18.0.0/15 假 IP, 路由层按 IP 段走代理; 仅 smart/custom 模式, 与 MosDNS 真实 IP 分流互斥
 	AdBlock             bool     `json:"adblock"`               // 广告拦截: geosite-category-ads-all 规则集, DNS 层 + 路由层拦截; 全部 DNS 模式生效

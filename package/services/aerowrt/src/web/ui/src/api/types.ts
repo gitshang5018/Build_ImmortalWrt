@@ -34,6 +34,8 @@ export interface Node {
   congestion_control?: string;
   udp_relay_mode?: string;
   zero_rtt?: boolean;
+  server_ports?: string;
+  hop_interval?: string;
   delay_ms: number;
   chain_node?: string;
   sub_id?: string;
@@ -73,6 +75,9 @@ export interface SystemSettings {
   proxy_domains: string[];
   direct_ips: string[];
   proxy_ips: string[];
+  device_direct_ips?: string[];
+  device_proxy_ips?: string[];
+  hosts_entries?: string[];
   dns_optimistic_cache: boolean;
   fake_ip: boolean;
   adblock: boolean;

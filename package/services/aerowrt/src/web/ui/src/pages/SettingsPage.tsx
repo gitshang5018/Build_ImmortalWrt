@@ -486,6 +486,24 @@ export function SettingsPage(): JSX.Element {
                 placeholder="203.0.113.0/24"
               />
             </Field>
+            <Field label="按设备直连（源 IP）" hint="每行一个设备 IP 或网段，如 NAS 填 10.10.10.102，该设备全部直连">
+              <LinesTextArea
+                rows={4} value={form.device_direct_ips ?? []} onChange={(lines) => set('device_direct_ips', lines)}
+                placeholder="10.10.10.102"
+              />
+            </Field>
+            <Field label="按设备代理（源 IP）" hint="每行一个设备 IP 或网段，如电视盒子，该设备全部走代理">
+              <LinesTextArea
+                rows={4} value={form.device_proxy_ips ?? []} onChange={(lines) => set('device_proxy_ips', lines)}
+                placeholder="10.10.10.150"
+              />
+            </Field>
+            <Field label="本地 hosts" hint="每行 域名=IP，如 nas.lan=10.10.10.102，局域网用名字访问设备">
+              <LinesTextArea
+                rows={4} value={form.hosts_entries ?? []} onChange={(lines) => set('hosts_entries', lines)}
+                placeholder="nas.lan=10.10.10.102"
+              />
+            </Field>
           </div>
           {saveMsg ? (
             <p className={`text-body-md ${saveOk ? 'text-on-success' : 'text-on-error'}`}>{saveMsg}</p>

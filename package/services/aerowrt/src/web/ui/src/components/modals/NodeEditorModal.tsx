@@ -37,6 +37,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [congestion, setCongestion] = useState('');
   const [udpRelayMode, setUdpRelayMode] = useState('');
   const [zeroRtt, setZeroRtt] = useState(false);
+  const [serverPorts, setServerPorts] = useState('');
+  const [hopInterval, setHopInterval] = useState('');
   const [publicKey, setPublicKey] = useState('');
   const [shortId, setShortId] = useState('');
   const [chainNode, setChainNode] = useState('');
@@ -69,6 +71,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setCongestion(node?.congestion_control ?? '');
     setUdpRelayMode(node?.udp_relay_mode ?? '');
     setZeroRtt(Boolean(node?.zero_rtt));
+    setServerPorts(node?.server_ports ?? '');
+    setHopInterval(node?.hop_interval ?? '');
     setPublicKey(node?.public_key ?? '');
     setShortId(node?.short_id ?? '');
     setChainNode(node?.chain_node ?? '');
@@ -130,6 +134,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       congestion_control: isTuic ? congestion : node?.congestion_control ?? '',
       udp_relay_mode: isTuic ? udpRelayMode : node?.udp_relay_mode ?? '',
       zero_rtt: isTuic ? zeroRtt : Boolean(node?.zero_rtt),
+      server_ports: isHy2 ? serverPorts : node?.server_ports ?? '',
+      hop_interval: isHy2 ? hopInterval : node?.hop_interval ?? '',
       obfs_password: isHy2 ? obfsPassword : node?.obfs_password ?? '',
       public_key: showReality ? publicKey : node?.public_key ?? '',
       short_id: showReality ? shortId : node?.short_id ?? '',
@@ -281,6 +287,12 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
             <Field label="混淆密码">
               <TextInput value={obfsPassword} onChange={(e) => setObfsPassword(e.target.value)} type="password" autoComplete="new-password" />
+            </Field>
+            <Field label="端口跳跃范围" hint="如 20000-30000，留空不跳跃">
+              <TextInput value={serverPorts} onChange={(e) => setServerPorts(e.target.value)} placeholder="20000-30000" />
+            </Field>
+            <Field label="跳跃间隔" hint="如 30s，留空用默认">
+              <TextInput value={hopInterval} onChange={(e) => setHopInterval(e.target.value)} placeholder="30s" />
             </Field>
           </div>
         ) : null}

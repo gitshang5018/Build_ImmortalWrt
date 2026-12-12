@@ -670,6 +670,12 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			if n.Obfs != "" && n.ObfsPassword != "" {
 				ob["obfs"] = map[string]interface{}{"type": n.Obfs, "password": n.ObfsPassword}
 			}
+			if ports := splitList(n.ServerPorts); len(ports) > 0 {
+				ob["server_ports"] = ports
+				if n.HopInterval != "" {
+					ob["hop_interval"] = n.HopInterval
+				}
+			}
 
 		case model.ProtocolTUIC:
 			ob["type"] = "tuic"
@@ -1024,6 +1030,13 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		map[string]interface{}{"source_port": srcPorts, "outbound": "direct"},
 	)
 
+	// 按设备分流 (源 IP): 优先级高于域名/IP 段规则, 设备级意图最明确
+	if ips := normalizeSourceCIDRs(settings.DeviceDirectIPs); len(ips) > 0 {
+		rules = append(rules, map[string]interface{}{"source_ip_cidr": ips, "outbound": "direct"})
+	}
+	if ips := normalizeSourceCIDRs(settings.DeviceProxyIPs); len(ips) > 0 {
+		rules = append(rules, map[string]interface{}{"source_ip_cidr": ips, "outbound": "proxy"})
+	}
 	if directDomains := cleanRuleList(settings.DirectDomains); len(directDomains) > 0 {
 		rules = append(rules, map[string]interface{}{"domain_suffix": directDomains, "outbound": "direct"})
 	}
@@ -1216,6 +1229,14 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			// 拦截 DoH 端点 (DNS 层): DoH 服务商域名无法解析, 客户端建不起 DoH 连接。
 			prepend = append(prepend, map[string]interface{}{"domain_suffix": rej.dohDomains, "action": "reject", "no_drop": true})
 		}
+		// 本地 hosts (nas.lan=10.10.10.102): 优先级最高, 排在拒绝规则之前
+		if predefined, domains := parseHostsEntries(settings.HostsEntries); len(domains) > 0 {
+			servers, _ := cfg["servers"].([]map[string]interface{})
+			cfg["servers"] = append(servers, map[string]interface{}{
+				"type": "hosts", "tag": "dns-hosts", "predefined": predefined,
+			})
+			prepend = append([]map[string]interface{}{{"domain": domains, "server": "dns-hosts"}}, prepend...)
+		}
 		if len(prepend) == 0 {
 			return cfg
 		}
@@ -1352,6 +1373,54 @@ func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]
 	return exp
 }
 
+
+// normalizeSourceCIDRs 把裸 IP 补成 /32 或 /128, 已带掩码的原样保留。
+func normalizeSourceCIDRs(list []string) []string {
+	var out []string
+	for _, s := range cleanRuleList(list) {
+		if strings.Contains(s, "/") {
+			out = append(out, s)
+		} else if strings.Contains(s, ":") {
+			out = append(out, s+"/128")
+		} else {
+			out = append(out, s+"/32")
+		}
+	}
+	return out
+}
+
+// splitList 按逗号拆分并去空 (端口跳跃范围等)。
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// parseHostsEntries 解析 "域名=IP" 行, 同域名多 IP 合并。
+func parseHostsEntries(list []string) (map[string][]string, []string) {
+	predefined := map[string][]string{}
+	var domains []string
+	for _, line := range list {
+		parts := strings.SplitN(strings.TrimSpace(line), "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		domain := strings.ToLower(strings.TrimSpace(parts[0]))
+		ip := strings.TrimSpace(parts[1])
+		if domain == "" || ip == "" {
+			continue
+		}
+		if _, ok := predefined[domain]; !ok {
+			domains = append(domains, domain)
+		}
+		predefined[domain] = append(predefined[domain], ip)
+	}
+	return predefined, domains
+}
 
 // directDomainDNSRule: 自定义直连域名必须真实解析, 不能进 Fake-IP。
 // 否则客户端拿到 198.18 假 IP, 路由层 domain_suffix 虽命中 direct,

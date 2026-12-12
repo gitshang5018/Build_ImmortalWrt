@@ -259,6 +259,9 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.ProxyDomains = data.Settings.ProxyDomains
 	s.settings.DirectIPs = data.Settings.DirectIPs
 	s.settings.ProxyIPs = data.Settings.ProxyIPs
+	s.settings.DeviceDirectIPs = data.Settings.DeviceDirectIPs
+	s.settings.DeviceProxyIPs = data.Settings.DeviceProxyIPs
+	s.settings.HostsEntries = data.Settings.HostsEntries
 	s.settings.ConsolePasswordHash = data.Settings.ConsolePasswordHash
 	// 可选 DNS 功能开关: 布尔值直接覆盖, 默认 false 即保持旧行为
 	s.settings.DnsOptimisticCache = data.Settings.DnsOptimisticCache
@@ -1238,6 +1241,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.ProxyDomains = req.ProxyDomains
 	s.settings.DirectIPs = req.DirectIPs
 	s.settings.ProxyIPs = req.ProxyIPs
+	s.settings.DeviceDirectIPs = req.DeviceDirectIPs
+	s.settings.DeviceProxyIPs = req.DeviceProxyIPs
+	s.settings.HostsEntries = req.HostsEntries
 	// 可选 DNS 功能开关: 布尔值直接覆盖 (关闭即恢复旧行为)
 	s.settings.DnsOptimisticCache = req.DnsOptimisticCache
 	s.settings.FakeIP = req.FakeIP
@@ -1882,6 +1888,7 @@ func normalizeEditedNode(n *model.Node) {
 	}
 	if n.Protocol != model.ProtocolHysteria2 {
 		n.Obfs, n.ObfsPassword = "", ""
+		n.ServerPorts, n.HopInterval = "", ""
 	}
 	if n.Protocol == model.ProtocolTUIC || n.Protocol == model.ProtocolAnyTLS {
 		n.Network = ""

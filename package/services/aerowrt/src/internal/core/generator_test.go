@@ -167,3 +167,18 @@ func TestGenerateTUICAndAnyTLS(t *testing.T) {
 		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
 	}
 }
+
+func TestDeviceRoutingHostsAndHy2Hopping(t *testing.T) {
+	settings := model.SystemSettings{
+		ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart,
+		DeviceDirectIPs: []string{"10.10.10.102"},
+		DeviceProxyIPs:  []string{"10.10.10.150"},
+		HostsEntries:    []string{"nas.lan=10.10.10.102"},
+	}
+	nodes := []model.Node{{ID: "n1", Tag: "HY2", Protocol: model.ProtocolHysteria2, Server: "hk.example.com", Port: 443, Password: "pw", ServerPorts: "20000-30000", HopInterval: "30s"}}
+	configJSON, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil { t.Fatal(err) }
+	for _, want := range []string{`"source_ip_cidr"`, `10.10.10.102/32`, `10.10.10.150/32`, `"type": "hosts"`, `nas.lan`, `"server_ports"`, `20000-30000`, `"hop_interval": "30s"`} {
+		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
+	}
+}
