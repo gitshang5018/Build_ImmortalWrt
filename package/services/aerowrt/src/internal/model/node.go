@@ -45,6 +45,8 @@ type Node struct {
 	ZeroRTT      bool         `json:"zero_rtt,omitempty"`           // TUIC 0-RTT 握手
 	ServerPorts  string       `json:"server_ports,omitempty"`       // HY2 端口跳跃范围, 如 20000-30000 或 8443,8444
 	HopInterval  string       `json:"hop_interval,omitempty"`       // HY2 跳跃间隔, 如 30s
+	UpMbps       int          `json:"up_mbps,omitempty"`            // HY2 上行带宽 Mbps, >0 启用 Brutal 拥塞控制
+	DownMbps     int          `json:"down_mbps,omitempty"`          // HY2 下行带宽 Mbps
 	PrivateKey   string       `json:"private_key,omitempty"`        // WireGuard 本机私钥
 	PeerPublicKey string      `json:"peer_public_key,omitempty"`    // WireGuard 对端公钥
 	PreSharedKey string       `json:"pre_shared_key,omitempty"`     // WireGuard 预共享密钥 (可选)

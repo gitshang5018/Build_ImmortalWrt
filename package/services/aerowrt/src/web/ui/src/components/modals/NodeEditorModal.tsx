@@ -39,6 +39,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [zeroRtt, setZeroRtt] = useState(false);
   const [serverPorts, setServerPorts] = useState('');
   const [hopInterval, setHopInterval] = useState('');
+  const [upMbps, setUpMbps] = useState(0);
+  const [downMbps, setDownMbps] = useState(0);
   const [privateKey, setPrivateKey] = useState('');
   const [peerPublicKey, setPeerPublicKey] = useState('');
   const [preSharedKey, setPreSharedKey] = useState('');
@@ -78,6 +80,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setZeroRtt(Boolean(node?.zero_rtt));
     setServerPorts(node?.server_ports ?? '');
     setHopInterval(node?.hop_interval ?? '');
+    setUpMbps(node?.up_mbps ?? 0);
+    setDownMbps(node?.down_mbps ?? 0);
     setPrivateKey(node?.private_key ?? '');
     setPeerPublicKey(node?.peer_public_key ?? '');
     setPreSharedKey(node?.pre_shared_key ?? '');
@@ -147,6 +151,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       zero_rtt: isTuic ? zeroRtt : Boolean(node?.zero_rtt),
       server_ports: isHy2 ? serverPorts : node?.server_ports ?? '',
       hop_interval: isHy2 ? hopInterval : node?.hop_interval ?? '',
+      up_mbps: isHy2 ? upMbps : node?.up_mbps ?? 0,
+      down_mbps: isHy2 ? downMbps : node?.down_mbps ?? 0,
       private_key: isWg ? privateKey : node?.private_key ?? '',
       peer_public_key: isWg ? peerPublicKey : node?.peer_public_key ?? '',
       pre_shared_key: isWg ? preSharedKey : node?.pre_shared_key ?? '',
@@ -309,6 +315,12 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
             <Field label="跳跃间隔" hint="如 30s，留空用默认">
               <TextInput value={hopInterval} onChange={(e) => setHopInterval(e.target.value)} placeholder="30s" />
+            </Field>
+            <Field label="上行带宽 Mbps" hint="填了启用 Brutal，速度差很多；按宽带实际填，如 50">
+              <TextInput type="number" min={0} max={10000} value={upMbps} onChange={(e) => setUpMbps(parseInt(e.target.value, 10) || 0)} />
+            </Field>
+            <Field label="下行带宽 Mbps" hint="按宽带实际填，如 500；0 为 BBR">
+              <TextInput type="number" min={0} max={10000} value={downMbps} onChange={(e) => setDownMbps(parseInt(e.target.value, 10) || 0)} />
             </Field>
           </div>
         ) : null}

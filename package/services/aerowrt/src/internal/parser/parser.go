@@ -146,6 +146,13 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		node.ObfsPassword = firstNonEmpty(q.Get("obfs-password"), q.Get("obfs_password"))
 		node.ServerPorts = firstNonEmpty(q.Get("mport"), q.Get("ports"), q.Get("server_ports"))
 		node.HopInterval = firstNonEmpty(q.Get("hop-interval"), q.Get("hop_interval"))
+		// 带宽参数: up/down (Mbps), 填了才启用 Brutal, 不填 sing-box 用 BBR, 丢包线路上慢很多
+		if v, err := strconv.Atoi(firstNonEmpty(q.Get("up"), q.Get("up_mbps"), q.Get("upmbps"))); err == nil {
+			node.UpMbps = v
+		}
+		if v, err := strconv.Atoi(firstNonEmpty(q.Get("down"), q.Get("down_mbps"), q.Get("downmbps"))); err == nil {
+			node.DownMbps = v
+		}
 		node.Network = ""
 		// HY2 必需开跳过证书验证才通: 机场 HY2 普遍是自签证书, 订阅链接里又常常不带
 		// insecure 参数, 之前默认 false, sing-box 按 CA 校验会报

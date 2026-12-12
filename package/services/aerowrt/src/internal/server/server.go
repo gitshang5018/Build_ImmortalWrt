@@ -1935,7 +1935,7 @@ func normalizeEditedNode(n *model.Node) {
 	}
 	if n.Protocol != model.ProtocolHysteria2 {
 		n.Obfs, n.ObfsPassword = "", ""
-		n.ServerPorts, n.HopInterval = "", ""
+		n.ServerPorts, n.HopInterval, n.UpMbps, n.DownMbps = "", "", 0, 0
 	}
 	if n.Protocol == model.ProtocolTUIC || n.Protocol == model.ProtocolAnyTLS {
 		n.Network = ""

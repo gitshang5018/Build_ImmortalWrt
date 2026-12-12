@@ -36,6 +36,8 @@ export interface Node {
   zero_rtt?: boolean;
   server_ports?: string;
   hop_interval?: string;
+  up_mbps?: number;
+  down_mbps?: number;
   private_key?: string;
   peer_public_key?: string;
   pre_shared_key?: string;

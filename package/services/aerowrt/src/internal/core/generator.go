@@ -697,6 +697,13 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			// Insecure 字段是 false, 生成的配置也跳过校验, 避免 x509 unknown authority
 			t["insecure"] = true
 			ob["tls"] = t
+			// 带宽填了才启用 Brutal; 不填走 BBR, 丢包线路上速度差很多 (PassWall 的 hysteria 核心默认带带宽)
+			if n.UpMbps > 0 {
+				ob["up_mbps"] = n.UpMbps
+			}
+			if n.DownMbps > 0 {
+				ob["down_mbps"] = n.DownMbps
+			}
 			if n.Obfs != "" && n.ObfsPassword != "" {
 				ob["obfs"] = map[string]interface{}{"type": n.Obfs, "password": n.ObfsPassword}
 			}
