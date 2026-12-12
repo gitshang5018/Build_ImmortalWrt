@@ -21,7 +21,7 @@ func TestHysteriaClientConfig(t *testing.T) {
 		ObfsPassword: "obfspw",
 	}
 	cfg := hysteriaClientConfig(n, 22001)
-	if cfg["server"] != "[2600:70ff::1]:40000-50000" {
+	if cfg["server"] != "[2600:70ff::1]:30001,40000-50000" {
 		t.Fatalf("server = %v", cfg["server"])
 	}
 	if cfg["auth"] != "secret" {

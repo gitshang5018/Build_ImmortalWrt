@@ -61,13 +61,10 @@ func Hy2SidecarPorts(settings model.SystemSettings, nodes []model.Node) map[stri
 func hysteriaClientConfig(n model.Node, socksPort int) map[string]interface{} {
 	server := net.JoinHostPort(n.Server, strconv.Itoa(n.Port))
 	if ports := splitList(n.ServerPorts); len(ports) > 0 {
-		// hysteria 端口跳跃写在 server 地址里: host:40000-50000 (连字符)
+		// hysteria 端口跳跃写在 server 地址里: host:主端口,40000-50000
+		// (PassWall 生成格式; 只写跳跃范围会 connect timeout, 2026-12-12 实机)
 		rng := strings.ReplaceAll(ports[0], ":", "-")
-		if strings.Contains(n.Server, ":") && !strings.HasPrefix(n.Server, "[") {
-			server = "[" + n.Server + "]:" + rng
-		} else {
-			server = n.Server + ":" + rng
-		}
+		server = server + "," + rng
 	}
 	sni := n.SNI
 	if sni == "" {
