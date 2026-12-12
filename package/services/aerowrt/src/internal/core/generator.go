@@ -723,7 +723,12 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 				}
 				ob["server_ports"] = ports
 				if n.HopInterval != "" {
-					ob["hop_interval"] = n.HopInterval
+					// 用户常填纯数字 30, sing-box 要 duration 30s, 缺单位内核 FATAL 拒绝整份配置
+					hop := strings.TrimSpace(n.HopInterval)
+					if _, err := strconv.Atoi(hop); err == nil {
+						hop += "s"
+					}
+					ob["hop_interval"] = hop
 				}
 			}
 
