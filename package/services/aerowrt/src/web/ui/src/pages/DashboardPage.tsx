@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PROTOCOL_LABELS, ROUTING_MODE_OPTIONS } from '../data/labels';
 import { useApp } from '../state/appStore';
 import { LogConsole } from '../components/LogConsole';
+import { ConnectionsPanel } from '../components/ConnectionsPanel';
 import { Button, Card, DelayBadge, Icon, SectionHeader, StatusPill } from '../components/ui';
 
 // 总览仪表盘：4 张状态卡 + 常用出站节点（最多 12 张卡片）+ 迷你日志控制台
@@ -120,6 +121,8 @@ export function DashboardPage(): JSX.Element {
           </div>
         )}
       </Card>
+
+      <ConnectionsPanel />
 
       <Card>
         <SectionHeader

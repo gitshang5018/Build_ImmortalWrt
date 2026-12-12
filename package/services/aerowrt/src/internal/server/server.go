@@ -20,6 +20,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -324,6 +325,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/groups", s.handleGroups)
 	mux.HandleFunc("/api/groups/delete", s.handleDeleteGroup)
 	mux.HandleFunc("/api/logs", s.handleLogs)
+	mux.HandleFunc("/api/connections", s.handleConnections)
 	mux.HandleFunc("/api/core/check", s.handleCoreCheck)
 	mux.HandleFunc("/api/core/upgrade", s.handleCoreUpgrade)
 	mux.HandleFunc("/api/core/restart", s.handleCoreRestart)
@@ -1904,4 +1906,75 @@ func normalizeEditedNode(n *model.Node) {
 		}
 	}
 	n.ALPN = alpn
+}
+
+// ========== 连接/流量统计 (Clash API 转发) ==========
+// sing-box Clash API 只绑 127.0.0.1:9090, 控制台经这里转发, 不直接暴露。
+// GET: 连接列表 (按流量降序, 最多 100 条) + 累计上下行; DELETE ?id= 关闭单条, 无 id 关闭全部。
+
+type clashConnection struct {
+	ID       string   `json:"id"`
+	Upload   int64    `json:"upload"`
+	Download int64    `json:"download"`
+	Start    string   `json:"start"`
+	Chains   []string `json:"chains"`
+	Rule     string   `json:"rule"`
+	Metadata struct {
+		Network         string `json:"network"`
+		Type            string `json:"type"`
+		SourceIP        string `json:"sourceIP"`
+		SourcePort      string `json:"sourcePort"`
+		DestinationIP   string `json:"destinationIP"`
+		DestinationPort string `json:"destinationPort"`
+		Host            string `json:"host"`
+	} `json:"metadata"`
+}
+
+func (s *Server) handleConnections(w http.ResponseWriter, r *http.Request) {
+	client := &http.Client{Timeout: 3 * time.Second}
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method == http.MethodDelete {
+		url := "http://127.0.0.1:9090/connections"
+		if id := r.URL.Query().Get("id"); id != "" {
+			url += "/" + id
+		}
+		req, _ := http.NewRequest(http.MethodDelete, url, nil)
+		resp, err := client.Do(req)
+		if err != nil {
+			json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error()})
+			return
+		}
+		resp.Body.Close()
+		json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+		return
+	}
+	resp, err := client.Get("http://127.0.0.1:9090/connections")
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": "内核未运行或 Clash API 未就绪", "connections": []interface{}{}})
+		return
+	}
+	defer resp.Body.Close()
+	var raw struct {
+		DownloadTotal int64             `json:"downloadTotal"`
+		UploadTotal   int64             `json:"uploadTotal"`
+		Connections   []clashConnection `json:"connections"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		json.NewEncoder(w).Encode(map[string]interface{}{"success": false, "error": err.Error(), "connections": []interface{}{}})
+		return
+	}
+	sort.Slice(raw.Connections, func(i, j int) bool {
+		return raw.Connections[i].Download+raw.Connections[i].Upload > raw.Connections[j].Download+raw.Connections[j].Upload
+	})
+	total := len(raw.Connections)
+	if total > 100 {
+		raw.Connections = raw.Connections[:100]
+	}
+	if raw.Connections == nil {
+		raw.Connections = []clashConnection{}
+	}
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true, "download_total": raw.DownloadTotal, "upload_total": raw.UploadTotal,
+		"total": total, "connections": raw.Connections,
+	})
 }
