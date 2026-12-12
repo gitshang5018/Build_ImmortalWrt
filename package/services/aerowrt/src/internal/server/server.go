@@ -263,6 +263,9 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.DeviceDirectIPs = data.Settings.DeviceDirectIPs
 	s.settings.DeviceProxyIPs = data.Settings.DeviceProxyIPs
 	s.settings.HostsEntries = data.Settings.HostsEntries
+	s.settings.RemoteRuleSets = data.Settings.RemoteRuleSets
+	s.settings.BtDirect = data.Settings.BtDirect
+	s.settings.QuicReject = data.Settings.QuicReject
 	s.settings.ConsolePasswordHash = data.Settings.ConsolePasswordHash
 	// 可选 DNS 功能开关: 布尔值直接覆盖, 默认 false 即保持旧行为
 	s.settings.DnsOptimisticCache = data.Settings.DnsOptimisticCache
@@ -1246,6 +1249,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.DeviceDirectIPs = req.DeviceDirectIPs
 	s.settings.DeviceProxyIPs = req.DeviceProxyIPs
 	s.settings.HostsEntries = req.HostsEntries
+	s.settings.RemoteRuleSets = req.RemoteRuleSets
+	s.settings.BtDirect = req.BtDirect
+	s.settings.QuicReject = req.QuicReject
 	// 可选 DNS 功能开关: 布尔值直接覆盖 (关闭即恢复旧行为)
 	s.settings.DnsOptimisticCache = req.DnsOptimisticCache
 	s.settings.FakeIP = req.FakeIP
@@ -1314,6 +1320,13 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 					s.supervisor.AddLog("WARN", fmt.Sprintf("Custom ad-block sources failed, retrying later: %v", err))
 				} else if changed {
 					s.supervisor.AddLog("SUCCESS", "Custom ad-block rule-sets downloaded")
+				}
+			}
+			if len(settingsCopy.RemoteRuleSets) > 0 && s.rulesDir != "" {
+				if changed, err := s.updater.EnsureCustomAdBlockRuleSets(s.rulesDir, core.RemoteRuleSetURLs(settingsCopy.RemoteRuleSets), ""); err != nil {
+					s.supervisor.AddLog("WARN", fmt.Sprintf("Remote rule-sets failed, retrying later: %v", err))
+				} else if changed {
+					s.supervisor.AddLog("SUCCESS", "Remote rule-sets downloaded")
 				}
 			}
 			if err := s.supervisor.ApplyConfigWithGroups(settingsCopy, nodesCopy, s.groups); err != nil {

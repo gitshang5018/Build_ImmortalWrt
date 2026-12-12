@@ -94,6 +94,9 @@ type SystemSettings struct {
 	DeviceDirectIPs     []string `json:"device_direct_ips,omitempty"` // 按设备直连: 源 IP/CIDR (如 NAS 10.10.10.102)
 	DeviceProxyIPs      []string `json:"device_proxy_ips,omitempty"`  // 按设备代理: 源 IP/CIDR (如电视盒子)
 	HostsEntries        []string `json:"hosts_entries,omitempty"`     // 本地 hosts: 每行 域名=IP (如 nas.lan=10.10.10.102)
+	RemoteRuleSets      []string `json:"remote_rule_sets,omitempty"`  // 远程规则集: 每行 .srs 地址, 可加 |direct 或 |proxy (默认 proxy), 本地下载后注册
+	BtDirect            bool     `json:"bt_direct,omitempty"`         // BT 协议直连 (sniff 识别 bittorrent)
+	QuicReject          bool     `json:"quic_reject,omitempty"`       // 拒绝 QUIC, 迫使浏览器回落 TCP (便于域名分流)
 	DnsOptimisticCache bool     `json:"dns_optimistic_cache"`  // sing-box 乐观 DNS 缓存 (1.14+): 命中缓存立即返回、后台刷新; 仅 smart/custom 模式生效, MosDNS 模式由 MosDNS 自身缓存接管
 	FakeIP              bool     `json:"fake_ip"`               // Fake-IP (仅 IPv4): 非国内域名返回 198.18.0.0/15 假 IP, 路由层按 IP 段走代理; 仅 smart/custom 模式, 与 MosDNS 真实 IP 分流互斥
 	AdBlock             bool     `json:"adblock"`               // 广告拦截: geosite-category-ads-all 规则集, DNS 层 + 路由层拦截; 全部 DNS 模式生效

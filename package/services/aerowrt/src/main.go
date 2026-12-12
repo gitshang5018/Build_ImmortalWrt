@@ -91,6 +91,15 @@ func main() {
 					err = customErr
 				}
 			}
+			if urls := core.RemoteRuleSetURLs(apiServer.GetSettings().RemoteRuleSets); len(urls) > 0 {
+				remoteChanged, remoteErr := apiServer.Updater().EnsureCustomAdBlockRuleSets(ruleDir, urls, "")
+				if remoteChanged {
+					changed = true
+				}
+				if remoteErr != nil && err == nil {
+					err = remoteErr
+				}
+			}
 			if err != nil {
 				supervisor.AddLog("WARN", fmt.Sprintf("Rule-set update incomplete: %v", err))
 			}

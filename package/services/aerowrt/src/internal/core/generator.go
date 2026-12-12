@@ -397,6 +397,13 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 			}
 		}
 	}
+	// 远程规则集 (用户 .srs): 本地下载后以 local 注册, 文件缺失静默跳过 (后台继续下载),
+	// 不用 sing-box remote 类型: 首次下载失败会让核心启动失败。
+	for _, rs := range ParseRemoteRuleSets(settings.RemoteRuleSets) {
+		if p := findRuleSet(rs.Tag); p != "" {
+			ruleSets = append(ruleSets, map[string]interface{}{"type": "local", "tag": rs.Tag, "format": "binary", "path": p})
+		}
+	}
 	// DNS 加固开关与广告拦截相互独立: 不开广告拦截也能单独启用。
 	if settings.BlockType65 {
 		rej.blockType65 = true
@@ -1049,6 +1056,19 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	if proxyIPs := cleanRuleList(settings.ProxyIPs); len(proxyIPs) > 0 {
 		rules = append(rules, map[string]interface{}{"ip_cidr": proxyIPs, "outbound": "proxy"})
 	}
+	// 远程规则集分流 (文件已下载才生效, 与注册条件一致)
+	for _, rs := range ParseRemoteRuleSets(settings.RemoteRuleSets) {
+		if findRuleSet(rs.Tag) != "" {
+			rules = append(rules, map[string]interface{}{"rule_set": []string{rs.Tag}, "outbound": rs.Outbound})
+		}
+	}
+	// 按协议分流 (sniff 识别): BT 直连省代理流量; 拒绝 QUIC 迫使回落 TCP
+	if settings.BtDirect {
+		rules = append(rules, map[string]interface{}{"protocol": []string{"bittorrent"}, "outbound": "direct"})
+	}
+	if settings.QuicReject {
+		rules = append(rules, map[string]interface{}{"protocol": []string{"quic"}, "action": "reject", "no_drop": true})
+	}
 
 	if len(rej.ruleSets) > 0 {
 		// 广告拦截 (内置 + 自定义来源规则集): 放在自定义规则之后 (用户显式规则优先)、分流规则之前;
@@ -1373,6 +1393,50 @@ func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]
 	return exp
 }
 
+
+// RemoteRuleSet 一条用户远程规则集: .srs 地址 + 出站 (direct/proxy)。
+type RemoteRuleSet struct {
+	URL      string
+	Tag      string
+	Outbound string
+}
+
+// ParseRemoteRuleSets 解析 "地址|direct" / "地址|proxy" / "地址"(默认 proxy) 行。
+func ParseRemoteRuleSets(lines []string) []RemoteRuleSet {
+	var out []RemoteRuleSet
+	seen := map[string]bool{}
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		url, outbound := line, "proxy"
+		if i := strings.LastIndex(line, "|"); i > 0 {
+			if v := strings.ToLower(strings.TrimSpace(line[i+1:])); v == "direct" || v == "proxy" {
+				url, outbound = strings.TrimSpace(line[:i]), v
+			}
+		}
+		if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+			continue
+		}
+		tag := updater.CustomAdBlockTag(url)
+		if seen[tag] {
+			continue
+		}
+		seen[tag] = true
+		out = append(out, RemoteRuleSet{URL: url, Tag: tag, Outbound: outbound})
+	}
+	return out
+}
+
+// RemoteRuleSetURLs 提取远程规则集的下载地址列表 (供下载维护)。
+func RemoteRuleSetURLs(lines []string) []string {
+	var urls []string
+	for _, rs := range ParseRemoteRuleSets(lines) {
+		urls = append(urls, rs.URL)
+	}
+	return urls
+}
 
 // normalizeSourceCIDRs 把裸 IP 补成 /32 或 /128, 已带掩码的原样保留。
 func normalizeSourceCIDRs(list []string) []string {

@@ -78,6 +78,9 @@ export interface SystemSettings {
   device_direct_ips?: string[];
   device_proxy_ips?: string[];
   hosts_entries?: string[];
+  remote_rule_sets?: string[];
+  bt_direct?: boolean;
+  quic_reject?: boolean;
   dns_optimistic_cache: boolean;
   fake_ip: boolean;
   adblock: boolean;

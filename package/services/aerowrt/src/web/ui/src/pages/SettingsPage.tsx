@@ -359,6 +359,20 @@ export function SettingsPage(): JSX.Element {
             </div>
             <div className="flex items-center justify-between gap-3">
               <div>
+                <p className="text-body-md text-ink">BT 协议直连</p>
+                <p className="text-body-sm text-secondary">识别 BitTorrent 流量并直连，不占代理带宽（加密 BT 可能识别不到）</p>
+              </div>
+              <Toggle checked={Boolean(form.bt_direct)} onChange={(v) => set('bt_direct', v)} label="BT 协议直连" />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">拒绝 QUIC（回落 TCP）</p>
+                <p className="text-body-sm text-secondary">拒绝 QUIC/HTTP3，迫使浏览器回落 TCP，域名分流更准；个别站点可能变慢</p>
+              </div>
+              <Toggle checked={Boolean(form.quic_reject)} onChange={(v) => set('quic_reject', v)} label="拒绝 QUIC" />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
                 <p className="text-body-md text-ink">DNS 转发（DNS 劫持）</p>
                 <p className="text-body-sm text-secondary">dnsmasq 把本地查询转发到 AeroWrt，强制所有本地 DNS 走 AeroWrt；MosDNS 模式下可选，与 MosDNS 共存；Smart/自定义模式（或 MosDNS 未运行）时自动强制开启，防止 dnsmasq 仍指向已关闭的 MosDNS 导致断网</p>
               </div>
@@ -502,6 +516,12 @@ export function SettingsPage(): JSX.Element {
               <LinesTextArea
                 rows={4} value={form.hosts_entries ?? []} onChange={(lines) => set('hosts_entries', lines)}
                 placeholder="nas.lan=10.10.10.102"
+              />
+            </Field>
+            <Field label="远程规则集 (.srs)" hint="每行一个 .srs 地址，可加 |direct 或 |proxy（默认 proxy），如流媒体/AI 分流集；本地下载后生效，7 天自动更新">
+              <LinesTextArea
+                rows={4} value={form.remote_rule_sets ?? []} onChange={(lines) => set('remote_rule_sets', lines)}
+                placeholder="https://example.com/geosite-netflix.srs|proxy"
               />
             </Field>
           </div>

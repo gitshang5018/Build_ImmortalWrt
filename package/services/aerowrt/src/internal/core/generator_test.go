@@ -182,3 +182,25 @@ func TestDeviceRoutingHostsAndHy2Hopping(t *testing.T) {
 		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
 	}
 }
+
+func TestProtocolRoutingAndRemoteRuleSetParse(t *testing.T) {
+	settings := model.SystemSettings{
+		ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart,
+		BtDirect: true, QuicReject: true,
+	}
+	nodes := []model.Node{{ID: "n1", Tag: "N", Protocol: model.ProtocolTrojan, Server: "hk.example.com", Port: 443, Password: "pw"}}
+	configJSON, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil { t.Fatal(err) }
+	for _, want := range []string{`"bittorrent"`, `"quic"`} {
+		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
+	}
+	sets := ParseRemoteRuleSets([]string{
+		"https://example.com/a.srs|direct",
+		"https://example.com/b.srs",
+		"not-a-url|proxy",
+		"https://example.com/a.srs|proxy",
+	})
+	if len(sets) != 2 || sets[0].Outbound != "direct" || sets[1].Outbound != "proxy" {
+		t.Fatalf("parse wrong: %+v", sets)
+	}
+}
