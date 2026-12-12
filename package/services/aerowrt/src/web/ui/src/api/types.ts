@@ -81,6 +81,15 @@ export interface SystemSettings {
   remote_rule_sets?: string[];
   bt_direct?: boolean;
   quic_reject?: boolean;
+  ts_enabled?: boolean;
+  ts_auth_key?: string;
+  ts_auth_key_set?: boolean;
+  ts_hostname?: string;
+  ts_control_url?: string;
+  ts_advertise_routes?: string[];
+  ts_advertise_exit_node?: boolean;
+  ts_accept_routes?: boolean;
+  ts_exit_node?: string;
   dns_optimistic_cache: boolean;
   fake_ip: boolean;
   adblock: boolean;

@@ -266,6 +266,14 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.RemoteRuleSets = data.Settings.RemoteRuleSets
 	s.settings.BtDirect = data.Settings.BtDirect
 	s.settings.QuicReject = data.Settings.QuicReject
+	s.settings.TsEnabled = data.Settings.TsEnabled
+	s.settings.TsAuthKey = data.Settings.TsAuthKey
+	s.settings.TsHostname = data.Settings.TsHostname
+	s.settings.TsControlURL = data.Settings.TsControlURL
+	s.settings.TsAdvertiseRoutes = data.Settings.TsAdvertiseRoutes
+	s.settings.TsAdvertiseExitNode = data.Settings.TsAdvertiseExitNode
+	s.settings.TsAcceptRoutes = data.Settings.TsAcceptRoutes
+	s.settings.TsExitNode = data.Settings.TsExitNode
 	s.settings.ConsolePasswordHash = data.Settings.ConsolePasswordHash
 	// 可选 DNS 功能开关: 布尔值直接覆盖, 默认 false 即保持旧行为
 	s.settings.DnsOptimisticCache = data.Settings.DnsOptimisticCache
@@ -1187,10 +1195,12 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		// 密码哈希绝不回显给前端: 只告诉前端是否已设密码
 		safe := s.settings
 		safe.ConsolePasswordHash = ""
+		safe.TsAuthKey = "" // auth key 不回显
 		out := map[string]interface{}{}
 		b, _ := json.Marshal(safe)
 		_ = json.Unmarshal(b, &out)
 		out["console_password_set"] = strings.TrimSpace(s.settings.ConsolePasswordHash) != ""
+		out["ts_auth_key_set"] = strings.TrimSpace(s.settings.TsAuthKey) != ""
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -1252,6 +1262,16 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.RemoteRuleSets = req.RemoteRuleSets
 	s.settings.BtDirect = req.BtDirect
 	s.settings.QuicReject = req.QuicReject
+	s.settings.TsEnabled = req.TsEnabled
+	if req.TsAuthKey != "" {
+		s.settings.TsAuthKey = req.TsAuthKey // 空=不修改 (前端不回显已存 key)
+	}
+	s.settings.TsHostname = req.TsHostname
+	s.settings.TsControlURL = req.TsControlURL
+	s.settings.TsAdvertiseRoutes = req.TsAdvertiseRoutes
+	s.settings.TsAdvertiseExitNode = req.TsAdvertiseExitNode
+	s.settings.TsAcceptRoutes = req.TsAcceptRoutes
+	s.settings.TsExitNode = req.TsExitNode
 	// 可选 DNS 功能开关: 布尔值直接覆盖 (关闭即恢复旧行为)
 	s.settings.DnsOptimisticCache = req.DnsOptimisticCache
 	s.settings.FakeIP = req.FakeIP

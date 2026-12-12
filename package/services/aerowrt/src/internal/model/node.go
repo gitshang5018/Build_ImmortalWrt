@@ -97,6 +97,14 @@ type SystemSettings struct {
 	RemoteRuleSets      []string `json:"remote_rule_sets,omitempty"`  // 远程规则集: 每行 .srs 地址, 可加 |direct 或 |proxy (默认 proxy), 本地下载后注册
 	BtDirect            bool     `json:"bt_direct,omitempty"`         // BT 协议直连 (sniff 识别 bittorrent)
 	QuicReject          bool     `json:"quic_reject,omitempty"`       // 拒绝 QUIC, 迫使浏览器回落 TCP (便于域名分流)
+	TsEnabled           bool     `json:"ts_enabled,omitempty"`        // Tailscale endpoint (sing-box 内置, 路由器自己做子网路由/出口节点)
+	TsAuthKey           string   `json:"ts_auth_key,omitempty"`       // Tailscale auth key (tskey-auth-...), 不回显前端
+	TsHostname          string   `json:"ts_hostname,omitempty"`       // Tailscale 节点名, 空=系统主机名
+	TsControlURL        string   `json:"ts_control_url,omitempty"`    // 自建 Headscale 地址, 空=官方
+	TsAdvertiseRoutes   []string `json:"ts_advertise_routes,omitempty"` // 通告子网, 如 10.10.10.0/24
+	TsAdvertiseExitNode bool     `json:"ts_advertise_exit_node,omitempty"`
+	TsAcceptRoutes      bool     `json:"ts_accept_routes,omitempty"`
+	TsExitNode          string   `json:"ts_exit_node,omitempty"`      // 使用的出口节点名/IP, 空=不用
 	DnsOptimisticCache bool     `json:"dns_optimistic_cache"`  // sing-box 乐观 DNS 缓存 (1.14+): 命中缓存立即返回、后台刷新; 仅 smart/custom 模式生效, MosDNS 模式由 MosDNS 自身缓存接管
 	FakeIP              bool     `json:"fake_ip"`               // Fake-IP (仅 IPv4): 非国内域名返回 198.18.0.0/15 假 IP, 路由层按 IP 段走代理; 仅 smart/custom 模式, 与 MosDNS 真实 IP 分流互斥
 	AdBlock             bool     `json:"adblock"`               // 广告拦截: geosite-category-ads-all 规则集, DNS 层 + 路由层拦截; 全部 DNS 模式生效

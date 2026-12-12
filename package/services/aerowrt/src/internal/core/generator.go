@@ -434,6 +434,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 			"timestamp": true,
 		},
 		"experimental": g.buildExperimental(settings),
+		"endpoints":    buildEndpoints(settings),
 		"dns":          g.buildDNS(settings, geositeCN != "", rej, settings.FakeIP),
 		"inbounds": append([]map[string]interface{}{
 			primaryInbound(settings),
@@ -453,6 +454,9 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		}, optionalInbounds(settings)...),
 		"outbounds": g.buildOutbounds(settings, nodes, effectiveGroups),
 		"route":     route,
+	}
+	if !settings.TsEnabled {
+		delete(cfg, "endpoints")
 	}
 
 	data, err := json.MarshalIndent(cfg, "", "  ")
@@ -1030,6 +1034,13 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 	if DNSForwardEnabled(settings) {
 		rules = append(rules, map[string]interface{}{"inbound": []string{dnsmasq.ForwardTag}, "action": "hijack-dns"})
 	}
+	if settings.TsEnabled {
+		// Tailscale 地址段走 endpoint (必须排在 ip_is_private 直连之前, 100.64/10 属私有段)
+		rules = append(rules, map[string]interface{}{
+			"ip_cidr":  []string{"100.64.0.0/10", "fd7a:115c:a1e0::/48"},
+			"outbound": "ts-ep",
+		})
+	}
 	rules = append(rules,
 		hijack,
 		map[string]interface{}{"inbound": []string{mosdnsInTag}, "outbound": finalOutbound(settings)},
@@ -1393,6 +1404,42 @@ func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]
 	return exp
 }
 
+
+// buildEndpoints 生成 Tailscale endpoint (sing-box 1.12+ 内置, 无需单独 tailscaled)。
+// 状态存 /etc/aerowrt/tailscale 跨重启保留; auth key 只在首次注册时用。
+func buildEndpoints(settings model.SystemSettings) []map[string]interface{} {
+	if !settings.TsEnabled {
+		return []map[string]interface{}{}
+	}
+	ep := map[string]interface{}{
+		"type":            "tailscale",
+		"tag":             "ts-ep",
+		"state_directory": "/etc/aerowrt/tailscale",
+	}
+	if settings.TsAuthKey != "" {
+		ep["auth_key"] = settings.TsAuthKey
+	}
+	if settings.TsHostname != "" {
+		ep["hostname"] = settings.TsHostname
+	}
+	if settings.TsControlURL != "" {
+		ep["control_url"] = settings.TsControlURL
+	}
+	if routes := cleanRuleList(settings.TsAdvertiseRoutes); len(routes) > 0 {
+		ep["advertise_routes"] = routes
+	}
+	if settings.TsAdvertiseExitNode {
+		ep["advertise_exit_node"] = true
+	}
+	if settings.TsAcceptRoutes {
+		ep["accept_routes"] = true
+	}
+	if settings.TsExitNode != "" {
+		ep["exit_node"] = settings.TsExitNode
+		ep["exit_node_allow_lan_access"] = true
+	}
+	return []map[string]interface{}{ep}
+}
 
 // RemoteRuleSet 一条用户远程规则集: .srs 地址 + 出站 (direct/proxy)。
 type RemoteRuleSet struct {

@@ -204,3 +204,20 @@ func TestProtocolRoutingAndRemoteRuleSetParse(t *testing.T) {
 		t.Fatalf("parse wrong: %+v", sets)
 	}
 }
+
+func TestTailscaleEndpoint(t *testing.T) {
+	settings := model.SystemSettings{
+		ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart,
+		TsEnabled: true, TsAuthKey: "tskey-auth-test", TsHostname: "router",
+		TsAdvertiseRoutes: []string{"10.10.10.0/24"}, TsAdvertiseExitNode: true,
+	}
+	nodes := []model.Node{{ID: "n1", Tag: "N", Protocol: model.ProtocolTrojan, Server: "hk.example.com", Port: 443, Password: "pw"}}
+	configJSON, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil { t.Fatal(err) }
+	for _, want := range []string{`"type": "tailscale"`, `"advertise_routes"`, `10.10.10.0/24`, `100.64.0.0/10`, `"outbound": "ts-ep"`} {
+		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
+	}
+	settings.TsEnabled = false
+	configJSON, _ = NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if strings.Contains(configJSON, `"endpoints"`) { t.Errorf("endpoints should be omitted when disabled") }
+}
