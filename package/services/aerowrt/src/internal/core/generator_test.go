@@ -245,3 +245,11 @@ func TestWireGuardAndAcme(t *testing.T) {
 		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
 	}
 }
+
+func TestHy2PortRangeColon(t *testing.T) {
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	nodes := []model.Node{{ID: "n1", Tag: "HY2", Protocol: model.ProtocolHysteria2, Server: "hk.example.com", Port: 443, Password: "pw", ServerPorts: "40000-50000"}}
+	configJSON, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil { t.Fatal(err) }
+	if !strings.Contains(configJSON, "40000:50000") { t.Errorf("port range not converted to colon form") }
+}

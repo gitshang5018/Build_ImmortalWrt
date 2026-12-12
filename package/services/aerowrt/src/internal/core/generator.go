@@ -701,6 +701,11 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 				ob["obfs"] = map[string]interface{}{"type": n.Obfs, "password": n.ObfsPassword}
 			}
 			if ports := splitList(n.ServerPorts); len(ports) > 0 {
+				// sing-box 端口范围用冒号 (40000:50000), 机场链接 mport 用连字符, 必须转换,
+				// 否则内核 FATAL bad port range 直接起不来 (2026-12-12 实机)
+				for i, pr := range ports {
+					ports[i] = strings.ReplaceAll(pr, "-", ":")
+				}
 				ob["server_ports"] = ports
 				if n.HopInterval != "" {
 					ob["hop_interval"] = n.HopInterval
