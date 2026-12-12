@@ -115,6 +115,7 @@ export interface SystemSettings {
   adg_port: number;
   dns_hijack: boolean;
   kernel_cn_bypass?: boolean;
+  hy2_hysteria_core?: boolean;
   inbound_mode?: string;
   tun_stack?: string;
   tun_mtu?: number;

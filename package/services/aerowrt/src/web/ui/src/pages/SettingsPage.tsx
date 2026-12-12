@@ -395,6 +395,13 @@ export function SettingsPage(): JSX.Element {
               </div>
               <Toggle checked={form.kernel_cn_bypass !== false} onChange={(v) => set('kernel_cn_bypass', v)} label="内核级 CN 绕过" />
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">HY2 节点走 hysteria 官方核心</p>
+                <p className="text-body-sm text-secondary">sing-box 内置 HY2 在部分线路上速度远不如 hysteria 官方核心；开启后 HY2 节点由 hysteria 进程承载（需系统已装 hysteria，如 PassWall 自带），未装时自动回退内置。默认开启</p>
+              </div>
+              <Toggle checked={form.hy2_hysteria_core !== false} onChange={(v) => set('hy2_hysteria_core', v)} label="HY2 走 hysteria 核心" />
+            </div>
           </div>
         </div>
       </Card>

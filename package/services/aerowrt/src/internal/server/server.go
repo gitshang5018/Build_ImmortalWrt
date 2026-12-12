@@ -290,6 +290,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.BlockDoT = data.Settings.BlockDoT
 	s.settings.DNSHijack = data.Settings.DNSHijack
 	s.settings.KernelCNBypass = data.Settings.KernelCNBypass
+	s.settings.Hy2HysteriaCore = data.Settings.Hy2HysteriaCore
 	if data.Settings.InboundMode == "tproxy" || data.Settings.InboundMode == "tun" {
 		s.settings.InboundMode = data.Settings.InboundMode
 	}
@@ -1297,6 +1298,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.BlockDoT = req.BlockDoT
 	s.settings.DNSHijack = req.DNSHijack
 	s.settings.KernelCNBypass = req.KernelCNBypass
+	s.settings.Hy2HysteriaCore = req.Hy2HysteriaCore
 	if req.InboundMode == "tproxy" || req.InboundMode == "tun" {
 		s.settings.InboundMode = req.InboundMode
 	}

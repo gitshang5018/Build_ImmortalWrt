@@ -697,6 +697,17 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			}
 
 		case model.ProtocolHysteria2:
+			if port, ok := Hy2SidecarPorts(settings, nodes)[n.ID]; ok {
+				// 走 hysteria 官方核心 sidecar: sing-box 以 socks 转发 (含 UDP)
+				ob = map[string]interface{}{
+					"tag":         n.Tag,
+					"type":        "socks",
+					"server":      "127.0.0.1",
+					"server_port": port,
+					"version":     "5",
+				}
+				break
+			}
 			ob["type"] = "hysteria2"
 			ob["password"] = n.Password
 			t := tlsBlock(n, sni)

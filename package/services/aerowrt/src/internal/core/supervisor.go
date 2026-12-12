@@ -52,6 +52,10 @@ type Supervisor struct {
 	// 入站模式 (settings.InboundMode, ApplyConfigWithGroups 写入): tun / tproxy
 	inboundMode string
 	tproxyWarned bool
+	// 最近一次 ApplyConfig 的设置/节点: Start 拉起 HY2 hysteria sidecar 时用
+	lastSettings model.SystemSettings
+	lastNodes    []model.Node
+	hy2Sidecars  []*hy2Sidecar
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -128,6 +132,8 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 	s.cnBypass = settings.KernelCNBypassEnabled() &&
 		(settings.RoutingMode == "bypass_cn" || settings.RoutingMode == "")
 	s.inboundMode = settings.InboundMode
+	s.lastSettings = settings
+	s.lastNodes = nodes
 	s.mu.Unlock()
 	if s.dnsHijack && !settings.DNSHijack {
 		s.AddLog("INFO", "DNS mode is not MosDNS: forwarding dnsmasq to AeroWrt (127.0.0.1:5354) automatically")
@@ -199,6 +205,8 @@ func (s *Supervisor) Start() error {
 	s.userStopped = false
 	s.stopProcessLocked()
 	time.Sleep(100 * time.Millisecond)
+	// HY2 sidecar 先于 sing-box 启动, socks 端口就绪后再拉核心
+	s.startHy2SidecarsLocked()
 
 	// 确保 /dev/net/tun 字符设备与 tun 模块就绪
 	if _, err := os.Stat("/dev/net/tun"); os.IsNotExist(err) {
@@ -330,6 +338,7 @@ func (s *Supervisor) streamLogs(r io.Reader, level string) {
 }
 
 func (s *Supervisor) stopProcessLocked() {
+	s.stopHy2SidecarsLocked()
 	s.cleanSourceRoutingRules()
 	if s.cancel != nil {
 		s.cancel()

@@ -135,6 +135,7 @@ type SystemSettings struct {
 	KernelCNBypass      *bool    `json:"kernel_cn_bypass,omitempty"` // 内核级 CN 绕过: 中国 IP 流量在 nft 层打标记走 main 表, 不进 TUN, 可被 NSS/ECM 硬件加速; nil=默认开 (仅 bypass_cn 模式生效), 显式 false 关闭
 	DNSHijack           bool     `json:"dns_hijack"`            // DNS 转发 (DNS 劫持): dnsmasq 把本地查询转发到 AeroWrt (127.0.0.1:5354), 强制所有本地 DNS 走 AeroWrt; 所有 DNS 模式均可用, MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存; 关闭时 dnsmasq 恢复正常上游
 	LocalServicePorts  string   `json:"local_service_ports"`   // 路由器本机服务端口 (逗号分隔, 如 8080,8443): 手动补充直连; 本机监听端口会自动枚举直连, 这里只需填服务尚未启动、当时未监听的端口
+	Hy2HysteriaCore     *bool    `json:"hy2_hysteria_core,omitempty"` // HY2 节点走 hysteria 官方核心: nil=默认开 (系统装有 hysteria 时), sing-box 内置 HY2 在部分线路上速度远不如官方核心; 显式 false 回退内置
 	ConsolePasswordHash string   `json:"console_password_hash,omitempty"` // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)
 }
 
@@ -144,6 +145,11 @@ type Subscription struct {
 	URL       string `json:"url"`
 	UpdatedAt string `json:"updated_at"`
 	NodeCount int    `json:"node_count"`
+}
+
+// Hy2HysteriaCoreEnabled HY2 是否走 hysteria 官方核心: 未设置 (nil) 默认开。
+func (s SystemSettings) Hy2HysteriaCoreEnabled() bool {
+	return s.Hy2HysteriaCore == nil || *s.Hy2HysteriaCore
 }
 
 // KernelCNBypassEnabled 内核级 CN 绕过是否启用: 未设置 (nil) 默认开。
