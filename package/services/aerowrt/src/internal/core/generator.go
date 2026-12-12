@@ -458,7 +458,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 	if eps, _ := cfg["endpoints"].([]map[string]interface{}); len(eps) == 0 {
 		delete(cfg, "endpoints")
 	}
-	if settings.AcmeEnabled && settings.AcmeDomain != "" {
+	if settings.AcmeActive() {
 		provider := map[string]interface{}{
 			"type":           "acme",
 			"tag":            "acme",
@@ -468,11 +468,9 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		if settings.AcmeEmail != "" {
 			provider["email"] = settings.AcmeEmail
 		}
-		if settings.AcmeDnsToken != "" {
-			provider["dns01_challenge"] = map[string]interface{}{
-				"provider":  "cloudflare",
-				"api_token": settings.AcmeDnsToken,
-			}
+		provider["dns01_challenge"] = map[string]interface{}{
+			"provider":  "cloudflare",
+			"api_token": settings.AcmeDnsToken,
 		}
 		cfg["certificate_providers"] = []map[string]interface{}{provider}
 	}
@@ -933,7 +931,7 @@ func dotPortEnabled(settings model.SystemSettings) bool {
 // 查询由路由层的 hijack-dns 接到 sing-box DNS (走当前 DNS 模式: MosDNS/smart/custom)。
 // 未开启或端口冲突时返回空, 不改变现有入站列表。
 func dotInbound(settings model.SystemSettings) []map[string]interface{} {
-	if settings.AcmeEnabled && settings.AcmeDomain != "" && settings.DotPort <= 0 {
+	if settings.AcmeActive() && settings.DotPort <= 0 {
 		return []map[string]interface{}{{
 			"type": "direct", "tag": dotInboundTag, "listen": "127.0.0.1", "listen_port": 8853, "network": "tcp",
 		}}
@@ -1000,7 +998,7 @@ func optionalInbounds(settings model.SystemSettings) []map[string]interface{} {
 // acmeDotInbound: ACME 开启时 DoT 853 由 sing-box 终止 TLS (证书自动申请/续期),
 // 解密后转发到本地明文 DNS 入口 (DotPort, 未设时 8853 并自动生成对应 dns-dot 入站)。
 func acmeDotInbound(settings model.SystemSettings) []map[string]interface{} {
-	if !settings.AcmeEnabled || settings.AcmeDomain == "" {
+	if !settings.AcmeActive() {
 		return nil
 	}
 	backend := settings.DotPort

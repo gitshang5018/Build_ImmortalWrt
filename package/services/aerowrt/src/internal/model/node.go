@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 type ProtocolType string
 
 const (
@@ -143,4 +145,14 @@ type Subscription struct {
 // KernelCNBypassEnabled 内核级 CN 绕过是否启用: 未设置 (nil) 默认开。
 func (s SystemSettings) KernelCNBypassEnabled() bool {
 	return s.KernelCNBypass == nil || *s.KernelCNBypass
+}
+
+// AcmeActive reports whether ACME may take over the DoT 853 listener.
+// DNS-01 (Cloudflare token) is required: without it sing-box would fall back
+// to HTTP-01 (port 80) / TLS-ALPN-01 (port 443), neither of which reaches
+// the 853 DoT inbound, so issuance would fail while the manual certificate
+// is already disabled. Until those challenge paths are wired up (443
+// forwarding), a missing token keeps the manual certificate in service.
+func (s SystemSettings) AcmeActive() bool {
+	return s.AcmeEnabled && strings.TrimSpace(s.AcmeDomain) != "" && strings.TrimSpace(s.AcmeDnsToken) != ""
 }

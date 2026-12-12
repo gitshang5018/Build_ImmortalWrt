@@ -451,7 +451,7 @@ export function SettingsPage(): JSX.Element {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-body-md text-ink">ACME 自动证书</p>
-              <p className="text-body-sm text-secondary">sing-box 自动申请/续期 Let's Encrypt 证书并在 853 终止 TLS，不用再从 Lucky 粘贴。填 Cloudflare Token 走 DNS-01（不用开 80 端口）；不填则走 TLS-ALPN 验证（需外网能连到路由器 853）。开启后下方手工证书不再使用。</p>
+              <p className="text-body-sm text-secondary">sing-box 自动申请/续期 Let's Encrypt 证书并在 853 终止 TLS，不用再从 Lucky 粘贴。目前只支持 Cloudflare Token 的 DNS-01 验证（Token 必填，不用开 80/443 端口）；没填 Token 时 ACME 不生效，下方手工证书继续服务。TLS-ALPN 验证走的是 443 端口、到不了 853，所以暂不支持。</p>
             </div>
             <Toggle checked={Boolean(form.acme_enabled)} onChange={(v) => set('acme_enabled', v)} label="ACME 自动证书" />
           </div>
@@ -463,7 +463,7 @@ export function SettingsPage(): JSX.Element {
               <Field label="邮箱" hint="ACME 账户邮箱">
                 <TextInput value={form.acme_email ?? ''} onChange={(e) => set('acme_email', e.target.value)} placeholder="you@example.com" />
               </Field>
-              <Field label="Cloudflare API Token" hint={form.acme_dns_token_set ? '已保存，留空不修改' : 'DNS-01 验证用，需该域名 DNS 编辑权限'}>
+              <Field label="Cloudflare API Token" hint={form.acme_dns_token_set ? '已保存，留空不修改' : '必填，DNS-01 验证用，需该域名 DNS 编辑权限'}>
                 <TextInput type="password" autoComplete="new-password" value={form.acme_dns_token ?? ''} onChange={(e) => set('acme_dns_token', e.target.value)} placeholder={form.acme_dns_token_set ? '已保存（留空不改）' : 'CF Token'} />
               </Field>
             </div>

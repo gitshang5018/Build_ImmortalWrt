@@ -95,7 +95,7 @@ func (s *Server) SetDotCertFiles(certFile, keyFile string) {
 // 不影响核心配置应用 (证书缺失是常见状态, 等用户上传证书)。
 func (s *Server) SyncDotServer() {
 	s.mu.Lock()
-	enabled := s.settings.DotTLS && !s.settings.AcmeEnabled // ACME 开启时 853 由 sing-box 终止, Go DoT 服务停用防抢端口
+	enabled := s.settings.DotTLS && !s.settings.AcmeActive() // ACME 真正生效 (域名+CF Token 齐全) 时 853 由 sing-box 终止, Go DoT 服务停用防抢端口; 缺 Token 时手工证书继续服务
 	backendPort := s.settings.DotPort
 	certFile, keyFile := s.dotCertFile, s.dotKeyFile
 	if s.dotServer == nil && certFile != "" && keyFile != "" {
