@@ -356,12 +356,19 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
   // 初始化：与旧版 DOMContentLoaded 顺序一致，并行拉取；常驻轮询：日志 3 秒、
   // 状态 5 秒、节点 30 秒；切回页面时立即刷新状态与节点（开着页面回来不再是旧数据）
   useEffect(() => {
-    void checkAuthStatus();
-    void loadStatus();
-    void loadNodes();
-    void loadSettings();
-    void loadGroups();
-    void loadLogs();
+    const loadAll = (): void => {
+      void checkAuthStatus();
+      void loadStatus();
+      void loadNodes();
+      void loadSubscriptions();
+      void loadSettings();
+      void loadGroups();
+      void loadLogs();
+    };
+    loadAll();
+    // 首屏偶发请求失败/竞态时自动补拉, 不用手动刷新页面
+    const retry1 = window.setTimeout(loadAll, 1000);
+    const retry2 = window.setTimeout(loadAll, 3000);
     if (logTimerRef.current === null) {
       logTimerRef.current = window.setInterval(() => {
         void loadLogs();
@@ -385,6 +392,8 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      window.clearTimeout(retry1);
+      window.clearTimeout(retry2);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [checkAuthStatus, loadStatus, loadNodes, loadSettings, loadGroups, loadLogs]);

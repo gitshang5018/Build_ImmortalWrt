@@ -24,12 +24,13 @@ export async function readJSON(res: Response): Promise<Record<string, any>> {
 }
 
 export async function apiFetch(path: string, init?: RequestInit): Promise<Record<string, any>> {
-  const res = await fetch(path, init);
+  const res = await fetch(path, { cache: 'no-store', ...init });
   return readJSON(res);
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+  // no-store: 否则浏览器可能拿缓存的旧 API 响应, 打开控制台要手动刷新才有内容
+  const res = await fetch(path, { cache: 'no-store' });
   const data = await readJSON(res);
   return data as T;
 }
