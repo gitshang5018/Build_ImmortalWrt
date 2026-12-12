@@ -40,6 +40,7 @@ type Node struct {
 	Fingerprint  string       `json:"fingerprint,omitempty"` // uTLS 指纹
 	Obfs         string       `json:"obfs,omitempty"`        // hysteria2 混淆类型 (salamander)
 	ObfsPassword string       `json:"obfs_password,omitempty"`
+	PinSHA256    string       `json:"pin_sha256,omitempty"`    // HY2 证书指纹锁定: 部分机场服务端强制 pin, hysteria 核心不带 pin 连不上 (2026-12-12 实机)
 	Congestion   string       `json:"congestion_control,omitempty"` // TUIC 拥塞控制 (cubic/new_reno/bbr)
 	UDPRelayMode string       `json:"udp_relay_mode,omitempty"`     // TUIC UDP 中继模式 (native/quic)
 	ZeroRTT      bool         `json:"zero_rtt,omitempty"`           // TUIC 0-RTT 握手

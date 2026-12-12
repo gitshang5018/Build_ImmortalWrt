@@ -31,6 +31,7 @@ export interface Node {
   fingerprint?: string;
   obfs?: string;
   obfs_password?: string;
+  pin_sha256?: string;
   congestion_control?: string;
   udp_relay_mode?: string;
   zero_rtt?: boolean;

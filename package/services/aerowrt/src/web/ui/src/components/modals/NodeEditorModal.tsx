@@ -34,6 +34,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [insecure, setInsecure] = useState(false);
   const [obfs, setObfs] = useState('');
   const [obfsPassword, setObfsPassword] = useState('');
+  const [pinSHA256, setPinSHA256] = useState('');
   const [congestion, setCongestion] = useState('');
   const [udpRelayMode, setUdpRelayMode] = useState('');
   const [zeroRtt, setZeroRtt] = useState(false);
@@ -75,6 +76,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setInsecure(node ? Boolean(node.insecure) : false);
     setObfs(node?.obfs ?? '');
     setObfsPassword(node?.obfs_password ?? '');
+    setPinSHA256(node?.pin_sha256 ?? '');
     setCongestion(node?.congestion_control ?? '');
     setUdpRelayMode(node?.udp_relay_mode ?? '');
     setZeroRtt(Boolean(node?.zero_rtt));
@@ -159,6 +161,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       local_address: isWg ? localAddress : node?.local_address ?? '',
       mtu: isWg ? mtu : node?.mtu ?? 0,
       obfs_password: isHy2 ? obfsPassword : node?.obfs_password ?? '',
+      pin_sha256: isHy2 ? pinSHA256 : node?.pin_sha256 ?? '',
       public_key: showReality ? publicKey : node?.public_key ?? '',
       short_id: showReality ? shortId : node?.short_id ?? '',
       chain_node: chainNode,
@@ -309,6 +312,9 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
             <Field label="混淆密码">
               <TextInput value={obfsPassword} onChange={(e) => setObfsPassword(e.target.value)} type="password" autoComplete="new-password" />
+            </Field>
+            <Field label="证书 Pin (pinSHA256)" hint="订阅链接带 pinSHA256 时必填，部分机场不带连不上">
+              <TextInput value={pinSHA256} onChange={(e) => setPinSHA256(e.target.value)} placeholder="64 位十六进制" />
             </Field>
             <Field label="端口跳跃范围" hint="如 20000-30000，留空不跳跃">
               <TextInput value={serverPorts} onChange={(e) => setServerPorts(e.target.value)} placeholder="20000-30000" />

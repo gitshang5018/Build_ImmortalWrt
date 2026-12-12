@@ -70,13 +70,19 @@ func hysteriaClientConfig(n model.Node, socksPort int) map[string]interface{} {
 	if sni == "" {
 		sni = n.Server
 	}
+	tlsCfg := map[string]interface{}{
+		"sni":      sni,
+		"insecure": true, // HY2 机场多自签证书, 与 sing-box 路径一致强制跳过
+	}
+	if n.PinSHA256 != "" {
+		// 部分机场服务端强制证书 pin: 不带 pinSHA256 时 hysteria 核心
+		// connect timeout 连不上, 带上立即通 (2026-12-12 实机)
+		tlsCfg["pinSHA256"] = n.PinSHA256
+	}
 	cfg := map[string]interface{}{
 		"server": server,
 		"auth":   n.Password,
-		"tls": map[string]interface{}{
-			"sni":      sni,
-			"insecure": true, // HY2 机场多自签证书, 与 sing-box 路径一致强制跳过
-		},
+		"tls":    tlsCfg,
 		"socks5": map[string]interface{}{
 			"listen": fmt.Sprintf("127.0.0.1:%d", socksPort),
 		},

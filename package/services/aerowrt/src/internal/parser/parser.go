@@ -144,6 +144,7 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		}
 		node.Obfs = q.Get("obfs")
 		node.ObfsPassword = firstNonEmpty(q.Get("obfs-password"), q.Get("obfs_password"))
+		node.PinSHA256 = firstNonEmpty(q.Get("pinSHA256"), q.Get("pinsha256"), q.Get("pin-sha256"))
 		node.ServerPorts = firstNonEmpty(q.Get("mport"), q.Get("ports"), q.Get("server_ports"))
 		node.HopInterval = firstNonEmpty(q.Get("hop-interval"), q.Get("hop_interval"))
 		// 带宽参数: up/down (Mbps), 填了才启用 Brutal, 不填 sing-box 用 BBR, 丢包线路上慢很多
