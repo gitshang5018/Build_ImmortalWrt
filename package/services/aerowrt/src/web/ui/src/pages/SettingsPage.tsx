@@ -188,6 +188,16 @@ export function SettingsPage(): JSX.Element {
                 <option value="tproxy">TProxy（低 CPU）</option>
               </SelectInput>
             </Field>
+            <Field label="TUN 协议栈" hint="仅 TUN 模式。mixed：TCP 内核栈+UDP gVisor；system：全内核栈，UDP 更快但个别环境兼容性差">
+              <SelectInput value={form.tun_stack || 'mixed'} onChange={(e) => set('tun_stack', e.target.value)}>
+                <option value="mixed">mixed（默认）</option>
+                <option value="system">system（低 CPU）</option>
+                <option value="gvisor">gvisor</option>
+              </SelectInput>
+            </Field>
+            <Field label="TUN MTU" hint="0 为 1400。原 9000 在 PPPoE 上内层大包分片，UDP/视频更慢">
+              <TextInput type="number" min={0} max={9000} value={form.tun_mtu ?? 0} onChange={(e) => set('tun_mtu', parseInt(e.target.value, 10) || 0)} />
+            </Field>
             <Field label="出站策略">
               <SelectInput value={form.strategy_mode} onChange={(e) => set('strategy_mode', e.target.value as StrategyMode)}>
                 {STRATEGY_MODE_OPTIONS.map((o) => (

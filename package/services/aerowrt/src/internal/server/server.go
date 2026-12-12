@@ -293,6 +293,8 @@ func (s *Server) LoadFromStorage() error {
 	if data.Settings.InboundMode == "tproxy" || data.Settings.InboundMode == "tun" {
 		s.settings.InboundMode = data.Settings.InboundMode
 	}
+	s.settings.TunStack = data.Settings.TunStack
+	s.settings.TunMTU = data.Settings.TunMTU
 	s.settings.DotPort = data.Settings.DotPort
 	s.settings.DotTLS = data.Settings.DotTLS
 	// ADG 上游端口: 直接覆盖, 0 为关闭
@@ -1298,6 +1300,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if req.InboundMode == "tproxy" || req.InboundMode == "tun" {
 		s.settings.InboundMode = req.InboundMode
 	}
+	s.settings.TunStack = req.TunStack
+	s.settings.TunMTU = req.TunMTU
 	// ADG 上游端口: 0 为关闭; 负数当 0 处理
 	if req.AdgPort < 0 {
 		req.AdgPort = 0

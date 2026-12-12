@@ -116,6 +116,8 @@ export interface SystemSettings {
   dns_hijack: boolean;
   kernel_cn_bypass?: boolean;
   inbound_mode?: string;
+  tun_stack?: string;
+  tun_mtu?: number;
   local_service_ports: string;
   console_password_set?: boolean;
 }

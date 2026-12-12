@@ -89,6 +89,8 @@ type SystemSettings struct {
 	ActiveGroup         string   `json:"active_group"`
 	RoutingMode         string   `json:"routing_mode"` // bypass_cn, global, direct
 	InboundMode         string   `json:"inbound_mode"` // tun (默认), tproxy (nft 劫持, CPU 更低)
+	TunStack            string   `json:"tun_stack,omitempty"` // mixed(默认) / system / gvisor
+	TunMTU              int      `json:"tun_mtu,omitempty"`   // TUN MTU, 0=1400 (原 9000 内层大包分片拖慢 UDP)
 	DNSMode             DNSMode  `json:"dns_mode"`
 	MosDNSPort          int      `json:"mosdns_port"`           // 默认 5335
 	HttpPort            int      `json:"http_port"`             // 默认 9099

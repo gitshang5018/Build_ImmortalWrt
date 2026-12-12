@@ -493,17 +493,25 @@ func primaryInbound(settings model.SystemSettings) map[string]interface{} {
 			"listen_port": TProxyPort,
 		}
 	}
+	mtu := settings.TunMTU
+	if mtu <= 0 {
+		mtu = 1400
+	}
+	stack := settings.TunStack
+	if stack != "system" && stack != "gvisor" {
+		stack = "mixed"
+	}
 	return map[string]interface{}{
 		"type":           "tun",
 			"tag":            "tun-in",
 			"interface_name": "tun0",
 			// 必须同时配 IPv6 地址, 否则 auto_route 只接管 IPv4, IPv6 流量绕过代理直连
 			"address":      []string{tunAddr, tunAddr6},
-			"mtu":          9000,
+			"mtu":          mtu,
 			"auto_route":   true,
 			"strict_route": false,
 			// mixed 栈: TCP 走 system 栈, UDP 走 gvisor; 路由器上 CPU 与内存占用最低
-			"stack": "mixed",
+			"stack": stack,
 			"route_exclude_address": []string{
 				"192.168.0.0/16",
 				"10.0.0.0/8",
