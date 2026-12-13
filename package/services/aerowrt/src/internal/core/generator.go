@@ -1374,11 +1374,6 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 		return cfg
 	}
 
-	var mosIPv4First []map[string]interface{}
-	if hasGeosite && !settings.ProxyIPv6 {
-		mosIPv4First = []map[string]interface{}{ipv4FirstDNSRule()}
-	}
-
 	switch mode {
 	case model.DNSModeMosDNS:
 		port := settings.MosDNSPort
@@ -1393,9 +1388,6 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			},
 			"final":    dnsMosTag,
 			"strategy": "prefer_ipv4",
-		}
-		if len(mosIPv4First) > 0 {
-			mosCfg["rules"] = mosIPv4First
 		}
 		return prependRejects(mosCfg)
 
@@ -1441,9 +1433,6 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			dnsCfg["rules"] = append(rules, fakeIPDNSRule())
 		} else {
 			rules := directDomainDNSRule(settings, first)
-			if hasGeosite && !settings.ProxyIPv6 {
-				rules = append(rules, ipv4FirstDNSRule())
-			}
 			if len(rules) > 0 {
 				dnsCfg["rules"] = rules
 			}
@@ -1483,7 +1472,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			if useFakeIP {
 				rules = append(rules, reservedDomainRule())
 			}
-			if !settings.ProxyIPv6 {
+			if useFakeIP && !settings.ProxyIPv6 {
 				rules = append(rules, ipv4FirstDNSRule())
 			}
 			if useFakeIP {
@@ -1708,8 +1697,11 @@ func reservedDomainRule() map[string]interface{} {
 // AdGuard Home 的上游检测、邮件 MX 等全部卡住超时。其余类型走 final (真实上游)。
 // 用 logical: 单条规则上的 invert 会把整条规则 (含 query_type) 一起取反。
 // ipv4FirstDNSRule: IPv4 优先 —— 非 CN 域名的 AAAA 查询直接回空应答 (NOERROR, 无记录),
-// 客户端只拿到 IPv4 / Fake-IP 走代理, 不再因 Happy Eyeballs 优先 IPv6 而走到不稳定的 IPv6 路径
-// (IPv6 直连超时、IPv6 不进 Fake-IP、域名嗅探失败等)。国内域名照常返回 IPv6。
+// 客户端只拿到 Fake-IP 走代理, 不再因 Happy Eyeballs 优先 IPv6 而走到不稳定的 IPv6 路径。
+// 只在 Fake-IP 开启时使用: 此时每个非 CN 域名 (包括只有 IPv6 的站点) 都会拿到一个假 IPv4,
+// 连接由代理端按域名解析, 纯 IPv6 站点照样能访问。没有 Fake-IP 时 sing-box 无法做到
+// "有 A 才丢 AAAA", 盲目回空会让纯 IPv6 站点打不开, 所以不加。MosDNS 模式由 mosdns 的
+// prefer_ipv4 处理 (有 A 记录才丢 AAAA)。国内域名照常返回 IPv6。
 func ipv4FirstDNSRule() map[string]interface{} {
 	return map[string]interface{}{
 		"type": "logical",

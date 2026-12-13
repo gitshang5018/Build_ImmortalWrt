@@ -43,9 +43,11 @@ plugins:
           socks5: "127.0.0.1:1080"
 
   # 未命中列表的域名: 先问国外, 结果不是国内 IP 就采用; 是国内 IP 则改问国内拿就近解析
+  # prefer_ipv4: 同时查 A, 有 IPv4 才丢弃 AAAA; 只有 IPv6 的域名照常返回 AAAA
   - tag: remote_then_check
     type: sequence
     args:
+      - exec: prefer_ipv4
       - exec: $forward_remote
       - matches: "resp_ip $cn_ip"
         exec: $forward_cn

@@ -384,7 +384,7 @@ export function SettingsPage(): JSX.Element {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-body-md text-ink">IPv4 优先访问</p>
-                <p className="text-body-sm text-secondary">境外域名不返回 IPv6 地址，设备统一走 IPv4 / Fake-IP 经代理访问，避免 IPv6 路径不稳导致加载中断；国内域名照常返回 IPv6。默认开启</p>
+                <p className="text-body-sm text-secondary">境外域名有 IPv4 时不返回 IPv6，避免 IPv6 路径不稳导致加载中断；只有 IPv6 的站点照常可访问，国内域名不受影响。需开启 Fake-IP（MosDNS 模式自动生效）。默认开启</p>
               </div>
               <Toggle checked={!form.proxy_ipv6} onChange={(v) => set('proxy_ipv6', !v)} label="IPv4 优先访问" />
             </div>

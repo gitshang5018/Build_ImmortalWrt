@@ -35,8 +35,12 @@ func TestIPv4FirstDNSRule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(cfg, `"action":"predefined"`) && !strings.Contains(cfg, `"action": "predefined"`) {
-			t.Fatalf("fakeip=%v: 默认应开启 IPv4 优先 (AAAA predefined)", fake)
+		has := strings.Contains(cfg, `"rcode":"NOERROR"`) || strings.Contains(cfg, `"rcode": "NOERROR"`)
+		if fake && !has {
+			t.Fatalf("Fake-IP 开启时应默认 IPv4 优先 (AAAA 空应答)")
+		}
+		if !fake && has {
+			t.Fatalf("无 Fake-IP 时不能盲目回空 AAAA, 否则纯 IPv6 站点打不开")
 		}
 		if fake {
 			var m map[string]interface{}
