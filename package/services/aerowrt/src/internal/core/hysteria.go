@@ -159,11 +159,17 @@ type hy2Sidecar struct {
 // startHy2SidecarsLocked 启动全部 HY2 sidecar (调用方持有 s.mu)。
 // 单个 sidecar 启动失败只记日志, sing-box 仍会启动 (该节点 socks 连接失败)。
 func (s *Supervisor) startHy2SidecarsLocked() {
+	fp := hy2SidecarFingerprint(s.lastSettings, s.lastNodes)
+	if fp != "" && fp == s.hy2RunningFP && len(s.hy2Sidecars) > 0 {
+		// 配置未变: 保留现有 sidecar (QUIC 连接不断, 意外退出的由 watchHy2Sidecar 负责拉起)
+		return
+	}
 	s.stopHy2SidecarsLocked()
 	ports := Hy2SidecarPorts(s.lastSettings, s.lastNodes)
 	if len(ports) == 0 {
 		return
 	}
+	s.hy2RunningFP = fp
 	bin := findHysteriaBinary()
 	dir := filepath.Join(filepath.Dir(s.configPath), "hysteria")
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -286,6 +292,7 @@ func (s *Supervisor) watchHy2Sidecar(sc *hy2Sidecar, cmd *exec.Cmd, bin string) 
 func (s *Supervisor) stopHy2SidecarsLocked() {
 	for _, sc := range s.hy2Sidecars {
 		sc.stopped = true
+		s.hy2RunningFP = ""
 		if sc.cmd != nil && sc.cmd.Process != nil {
 			_ = sc.cmd.Process.Signal(syscall.SIGTERM)
 		}

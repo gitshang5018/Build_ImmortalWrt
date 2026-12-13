@@ -59,6 +59,9 @@ type Supervisor struct {
 	// 上次成功启动时的配置指纹 (sing-box 配置 + HY2 sidecar 配置);
 	// 订阅定时更新/规则集更新后配置没变就不重启核心, 避免周期性断流
 	appliedFingerprint string
+	// 正在运行的 HY2 sidecar 配置指纹: sing-box 重启时 sidecar 配置没变就保留进程,
+	// 不再每次跟着杀掉重连 (日志里 "received signal, shutting down" 后紧跟 connection refused)
+	hy2RunningFP string
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -195,10 +198,6 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 		}
 		if err := s.Start(); err != nil {
 			s.AddLog("WARN", fmt.Sprintf("Could not start Sing-box core process: %v", err))
-		} else {
-			s.mu.Lock()
-			s.appliedFingerprint = fp
-			s.mu.Unlock()
 		}
 	}
 	return nil
@@ -275,6 +274,9 @@ func (s *Supervisor) Start() error {
 	s.cmd = cmd
 	s.isRunning = true
 	s.startedAt = time.Now()
+	if data, err := os.ReadFile(s.configPath); err == nil {
+		s.appliedFingerprint = string(data) + "\n" + hy2SidecarFingerprint(s.lastSettings, s.lastNodes)
+	}
 	if cmd.Process != nil {
 		s.addLogLocked("SUCCESS", fmt.Sprintf("Sing-box core process started (PID: %d)", cmd.Process.Pid))
 	}
@@ -384,8 +386,8 @@ func (s *Supervisor) streamLogs(r io.Reader, level string) {
 	}
 }
 
+// stopProcessLocked 停止 sing-box 核心 (不动 HY2 sidecar, 由 startHy2SidecarsLocked/Stop 决定)。
 func (s *Supervisor) stopProcessLocked() {
-	s.stopHy2SidecarsLocked()
 	s.cleanSourceRoutingRules()
 	if s.cancel != nil {
 		s.cancel()
@@ -418,6 +420,7 @@ func (s *Supervisor) Stop() {
 	s.userStopped = true
 	s.failCount = 0
 	s.stopProcessLocked()
+	s.stopHy2SidecarsLocked()
 	s.addLogLocked("INFO", "Sing-box stopped by user.")
 	// DNS 劫持随核心停止而解除: dnsmasq 恢复正常上游, 避免继续往已死的 5354 端口
 	// 转发导致全网断 DNS。

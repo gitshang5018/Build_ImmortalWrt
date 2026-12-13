@@ -4,9 +4,9 @@ import (
 	"aerowrt/internal/model"
 	"os"
 	"path/filepath"
-	"time"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHysteriaClientConfig(t *testing.T) {
@@ -91,5 +91,29 @@ func TestHy2SidecarWatchdogRestartsAsLazy(t *testing.T) {
 	data, err := os.ReadFile(sc.cfgPath)
 	if err != nil || !strings.Contains(string(data), `"lazy":true`) {
 		t.Fatalf("重启前应把配置改写为 lazy: %s (%v)", data, err)
+	}
+}
+
+func TestHy2SidecarsKeptWhenConfigUnchanged(t *testing.T) {
+	if _, err := os.Stat("/bin/sleep"); err != nil {
+		t.Skip("no /bin/sleep")
+	}
+	dir := t.TempDir()
+	s := NewSupervisor("/nonexistent", filepath.Join(dir, "config.json"))
+	s.lastSettings = model.SystemSettings{ActiveNodeID: "n1"}
+	s.lastNodes = []model.Node{{ID: "n1", Tag: "hy2", Protocol: model.ProtocolHysteria2, Server: "1.2.3.4", Port: 443}}
+	fp := hy2SidecarFingerprint(s.lastSettings, s.lastNodes)
+	if fp == "" {
+		t.Skip("node not routed via sidecar in this build")
+	}
+	keep := &hy2Sidecar{nodeID: "n1"}
+	s.mu.Lock()
+	s.hy2Sidecars = []*hy2Sidecar{keep}
+	s.hy2RunningFP = fp
+	s.startHy2SidecarsLocked()
+	got := s.hy2Sidecars
+	s.mu.Unlock()
+	if len(got) != 1 || got[0] != keep || keep.stopped {
+		t.Fatalf("配置未变时 sing-box 重启不应重建 sidecar")
 	}
 }
