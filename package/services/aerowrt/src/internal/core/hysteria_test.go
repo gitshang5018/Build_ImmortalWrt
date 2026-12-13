@@ -20,7 +20,7 @@ func TestHysteriaClientConfig(t *testing.T) {
 		Obfs:         "salamander",
 		ObfsPassword: "obfspw",
 	}
-	cfg := hysteriaClientConfig(n, 22001)
+	cfg := hysteriaClientConfig(n, 22001, false)
 	if cfg["server"] != "[2600:70ff::1]:30001,40000-50000" {
 		t.Fatalf("server = %v", cfg["server"])
 	}
@@ -37,5 +37,18 @@ func TestHysteriaClientConfig(t *testing.T) {
 	}
 	if !strings.Contains(cfg["tls"].(map[string]interface{})["sni"].(string), "mozilla") {
 		t.Fatalf("sni missing")
+	}
+}
+
+func TestHy2LazyAndActive(t *testing.T) {
+	n := model.Node{Protocol: model.ProtocolHysteria2, Server: "1.2.3.4", Port: 443, Password: "p"}
+	if hysteriaClientConfig(n, 22001, true)["lazy"] != true {
+		t.Fatal("lazy not set")
+	}
+	if id := hy2ActiveNodeID(model.SystemSettings{ActiveNodeID: "n1"}); id != "n1" {
+		t.Fatalf("active = %q", id)
+	}
+	if id := hy2ActiveNodeID(model.SystemSettings{ActiveNodeID: "n1", StrategyMode: "urltest"}); id != "" {
+		t.Fatalf("urltest active = %q", id)
 	}
 }

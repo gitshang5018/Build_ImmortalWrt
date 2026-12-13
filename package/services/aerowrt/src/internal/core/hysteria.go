@@ -58,7 +58,8 @@ func Hy2SidecarPorts(settings model.SystemSettings, nodes []model.Node) map[stri
 }
 
 // hysteriaClientConfig 生成 hysteria v2 客户端 JSON 配置。
-func hysteriaClientConfig(n model.Node, socksPort int) map[string]interface{} {
+// lazy=true 时不预先连接, 第一次有流量 (含 urltest 探测) 才建 QUIC 连接。
+func hysteriaClientConfig(n model.Node, socksPort int, lazy bool) map[string]interface{} {
 	// 节点域名预解析成真实 IP: 系统解析器在 Fake-IP 下会给假 IP (见 hy2resolve.go)
 	host := n.Server
 	if ip := hy2DialIP(resolveHy2Server(n.Server)); ip != "" {
@@ -91,7 +92,7 @@ func hysteriaClientConfig(n model.Node, socksPort int) map[string]interface{} {
 		"socks5": map[string]interface{}{
 			"listen": fmt.Sprintf("127.0.0.1:%d", socksPort),
 		},
-		"lazy": false,
+		"lazy": lazy,
 		"transport": map[string]interface{}{
 			"quic": map[string]interface{}{"maxIdleTimeout": "30s"},
 		},
@@ -105,6 +106,14 @@ func hysteriaClientConfig(n model.Node, socksPort int) map[string]interface{} {
 		}
 	}
 	return cfg
+}
+
+// hy2ActiveNodeID 返回手动选定的主节点 ID; 自动优选或使用策略组时返回空 (全部 lazy)。
+func hy2ActiveNodeID(settings model.SystemSettings) string {
+	if settings.StrategyMode == "urltest" || settings.ActiveNodeID == "auto" || settings.ActiveGroup != "" {
+		return ""
+	}
+	return settings.ActiveNodeID
 }
 
 type hy2Sidecar struct {
@@ -131,9 +140,13 @@ func (s *Supervisor) startHy2SidecarsLocked() {
 	for _, n := range s.lastNodes {
 		byID[n.ID] = n
 	}
+	activeID := hy2ActiveNodeID(s.lastSettings)
 	for id, port := range ports {
 		n := byID[id]
-		data, err := json.Marshal(hysteriaClientConfig(n, port))
+		// 只有当前手选的主节点常连; 其余节点 lazy, 用到才连 (原先每个 HY2 节点开机即
+		// 建一条 QUIC 长连接, 节点多时 CPU/内存/保活包都被后台连接吃掉)
+		active := id == activeID
+		data, err := json.Marshal(hysteriaClientConfig(n, port, !active))
 		if err != nil {
 			continue
 		}
@@ -145,6 +158,9 @@ func (s *Supervisor) startHy2SidecarsLocked() {
 		cmd := exec.Command(bin, "-c", cfgPath)
 		setChildAttrs(cmd)
 		memLimit, gogc := singboxMemProfile()
+		if !active {
+			memLimit, gogc = "32MiB", "30" // 备用节点进程只需很小的堆
+		}
 		cmd.Env = setEnv(os.Environ(), "GOMEMLIMIT="+memLimit, "GOGC="+gogc)
 		stdoutPipe, _ := cmd.StdoutPipe()
 		stderrPipe, _ := cmd.StderrPipe()
