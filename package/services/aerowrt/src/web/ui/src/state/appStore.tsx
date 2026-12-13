@@ -303,12 +303,13 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
     async (payload: Partial<SystemSettings>) => {
       const data = await apiPost('/api/settings', payload);
       if (data.success) {
-        await Promise.all([loadStatus(), loadLogs()]);
+        // 必须重新拉 settings: 否则全局 settings 仍是旧值, 切到别的页面再回来表单被旧值覆盖
+        await Promise.all([loadStatus(), loadSettings(), loadLogs()]);
         return true;
       }
       return false;
     },
-    [loadStatus, loadLogs],
+    [loadStatus, loadSettings, loadLogs],
   );
 
   const saveConsolePassword = useCallback(async (currentPassword: string, newPassword: string) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './state/appStore';
 import { TopBar } from './components/TopBar';
@@ -13,7 +13,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { LogsPage } from './pages/LogsPage';
 
 function Shell(): JSX.Element {
-  const { pingAllNodes } = useApp();
+  const { pingAllNodes, loadStatus, loadNodes, loadSubscriptions, loadGroups, loadSettings } = useApp();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [pinging, setPinging] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -23,6 +23,20 @@ function Shell(): JSX.Element {
   useEffect(() => {
     document.title = 'AeroWrt 控制中心';
   }, [location.pathname]);
+
+  // 切换页面时拉一次最新数据, 不用手动刷新浏览器 (首次挂载由 AppProvider 负责)
+  const firstRoute = useRef(true);
+  useEffect(() => {
+    if (firstRoute.current) {
+      firstRoute.current = false;
+      return;
+    }
+    void loadStatus();
+    void loadNodes();
+    void loadSubscriptions();
+    void loadGroups();
+    void loadSettings();
+  }, [location.pathname, loadStatus, loadNodes, loadSubscriptions, loadGroups, loadSettings]);
 
   // 移动端切页面后自动收起抽屉
   useEffect(() => {

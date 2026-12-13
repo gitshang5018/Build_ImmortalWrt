@@ -134,6 +134,8 @@ export interface StatusResponse {
   mosdns_port: number;
   dns_mode?: string;
   inbound_mode?: string;
+  tun_stack?: string;
+  mem_limit?: string;
   adg_port: number;
   test_url: string;
   urltest_interval_mins: number;

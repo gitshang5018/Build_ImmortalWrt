@@ -14,7 +14,12 @@ interface SidebarProps {
 }
 
 export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleCollapse }: SidebarProps): JSX.Element {
-  const { auth, coreVersion, logout } = useApp();
+  const { auth, coreVersion, logout, status } = useApp();
+  // 驱动模式/内存保护按后端实际状态显示 (原先写死 TUN / 20MB, 切 TProxy 后不变)
+  const inboundMode = status?.inbound_mode === 'tproxy' ? 'tproxy' : 'tun';
+  const tunStack = status?.tun_stack === 'system' || status?.tun_stack === 'gvisor' ? status.tun_stack : 'mixed';
+  const driverLabel = status ? (inboundMode === 'tproxy' ? 'TProxy (nft)' : `TUN (${tunStack})`) : '检测中…';
+  const memLabel = status?.mem_limit ? `GOMEMLIMIT ${status.mem_limit}` : '检测中…';
   const showLogout = Boolean(auth?.password_set && auth?.authenticated);
 
   return (
@@ -111,11 +116,11 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-secondary">内存保护：</dt>
-                  <dd className="text-ink">GOMEMLIMIT 20MB</dd>
+                  <dd className="text-ink">{memLabel}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-secondary">驱动模式：</dt>
-                  <dd className="text-ink">TUN (Auto-Route)</dd>
+                  <dd className="text-ink">{driverLabel}</dd>
                 </div>
               </dl>
               {showLogout ? (

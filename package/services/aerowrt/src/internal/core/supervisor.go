@@ -430,6 +430,12 @@ func (s *Supervisor) checkConfig(path string) error {
 }
 
 // singboxMemProfile 按 MemTotal 分档给 sing-box 设置 GOMEMLIMIT/GOGC
+// SingboxMemLimit 返回当前设备上 sing-box/hysteria 使用的 GOMEMLIMIT (供状态接口显示)。
+func SingboxMemLimit() string {
+	limit, _ := singboxMemProfile()
+	return limit
+}
+
 func singboxMemProfile() (string, string) {
 	totalKB := 0
 	if data, err := os.ReadFile("/proc/meminfo"); err == nil {

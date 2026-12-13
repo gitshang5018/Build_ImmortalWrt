@@ -603,6 +603,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"mosdns_port":           s.settings.MosDNSPort,
 		"dns_mode":              string(s.settings.DNSMode),
 		"inbound_mode":          s.settings.InboundMode,
+		"tun_stack":             s.settings.TunStack,
+		"mem_limit":             core.SingboxMemLimit(),
 		"adg_port":              s.settings.AdgPort,
 		"dot_port":              s.settings.DotPort,
 		"dot_tls":               s.settings.DotTLS,
