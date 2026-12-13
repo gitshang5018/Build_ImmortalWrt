@@ -421,7 +421,7 @@ func (g *Generator) GenerateSingboxConfig(settings model.SystemSettings, nodes [
 		// 否则节点连接和 dns-direct 查询会被路由回 tun0 形成自环, 表现为"开了就断网"
 		"auto_detect_interface": true,
 		"final":                 finalOutbound(settings),
-		"rules":                 g.buildRouteRules(settings, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", rej, settings.FakeIP),
+		"rules":                 g.buildRouteRules(settings, nodes, EffectiveDNSMode(settings), geositeCN != "", geoipCN != "", rej, settings.FakeIP),
 	}
 	if len(ruleSets) > 0 {
 		route["rule_set"] = ruleSets
@@ -1066,7 +1066,7 @@ const tunAddr = "172.19.0.1/30"
 // tunAddr6 为 TUN 网卡 IPv6 地址 (ULA), 作用同 tunAddr
 const tunAddr6 = "fdfe:dcba:9876::1/126"
 
-func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model.DNSMode, hasGeosite, hasGeoip bool, rej dnsRejects, fakeIP bool) []map[string]interface{} {
+func (g *Generator) buildRouteRules(settings model.SystemSettings, nodes []model.Node, dnsMode model.DNSMode, hasGeosite, hasGeoip bool, rej dnsRejects, fakeIP bool) []map[string]interface{} {
 	// 只按"源端口"放行路由器自身服务的回包 (LuCI/SSH/控制台被外网访问时)。
 	// 注意不能按目的端口放行 80/443: 那样所有网页流量都会直连, 代理形同虚设。
 	srcPorts := []int{22, 80, 443}
@@ -1106,9 +1106,13 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, dnsMode model
 		"action": "hijack-dns",
 	}
 	_ = dnsMode
-	rules := []map[string]interface{}{
-		{"action": "sniff"},
+	rules := []map[string]interface{}{}
+	// HY2 sidecar (hysteria 本机进程) 发往节点的流量必须直连: 放在 sniff 之前,
+	// 不嗅探、不被「拒绝 QUIC」误伤、不落入 fakeip/final 代理 (TUN 下会套娃或自环)
+	if cidrs := hy2SidecarDirectCIDRs(settings, nodes); len(cidrs) > 0 {
+		rules = append(rules, map[string]interface{}{"ip_cidr": cidrs, "outbound": "direct"})
 	}
+	rules = append(rules, map[string]interface{}{"action": "sniff"})
 	if adgPortEnabled(settings) {
 		// AdGuard Home 上游入口的查询明确走 hijack-dns (不依赖通用 DNS 劫持规则)。
 		rules = append(rules, map[string]interface{}{"inbound": []string{adgInboundTag}, "action": "hijack-dns"})

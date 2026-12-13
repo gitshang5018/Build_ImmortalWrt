@@ -59,7 +59,12 @@ func Hy2SidecarPorts(settings model.SystemSettings, nodes []model.Node) map[stri
 
 // hysteriaClientConfig 生成 hysteria v2 客户端 JSON 配置。
 func hysteriaClientConfig(n model.Node, socksPort int) map[string]interface{} {
-	server := net.JoinHostPort(n.Server, strconv.Itoa(n.Port))
+	// 节点域名预解析成真实 IP: 系统解析器在 Fake-IP 下会给假 IP (见 hy2resolve.go)
+	host := n.Server
+	if ip := hy2DialIP(resolveHy2Server(n.Server)); ip != "" {
+		host = ip
+	}
+	server := net.JoinHostPort(host, strconv.Itoa(n.Port))
 	if ports := splitList(n.ServerPorts); len(ports) > 0 {
 		// hysteria 端口跳跃写在 server 地址里: host:主端口,40000-50000
 		// (PassWall 生成格式; 只写跳跃范围会 connect timeout, 2026-12-12 实机)
