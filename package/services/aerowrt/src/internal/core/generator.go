@@ -503,38 +503,38 @@ func primaryInbound(settings model.SystemSettings) map[string]interface{} {
 	}
 	return map[string]interface{}{
 		"type":           "tun",
-			"tag":            "tun-in",
-			"interface_name": "tun0",
-			// 必须同时配 IPv6 地址, 否则 auto_route 只接管 IPv4, IPv6 流量绕过代理直连
-			"address":      []string{tunAddr, tunAddr6},
-			"mtu":          mtu,
-			"auto_route":   true,
-			"strict_route": false,
-			// mixed 栈: TCP 走 system 栈, UDP 走 gvisor; 路由器上 CPU 与内存占用最低
-			"stack": stack,
-			"route_exclude_address": []string{
-				"192.168.0.0/16",
-				"10.0.0.0/8",
-				"172.16.0.0/12",
-				"127.0.0.0/8",
-				"100.64.0.0/10",
-				"169.254.0.0/16",
-				"224.0.0.0/4",
-				"::1/128",
-				"fc00::/7",
-				"fe80::/10",
-				"ff00::/8",
-				// Bootstrap DNS 直连上游必须绕过 TUN: auto_detect_interface 在个别
-				// 路由器上取不到正确 WAN 口时, dns-direct 到 223.5.5.5 的查询会被
-				// 路由回 tun0 自环, 表现为 Smart 模式下 DNS 全 REFUSED (直连
-				// nslookup 223.5.5.5 能通, 经 sing-box 就 REFUSED)。把上游 IP
-				// 排除在 TUN 之外, 查询强制走物理口直出, 不依赖接口探测。
-				"223.5.5.5/32",
-				"223.6.6.6/32",
-				"1.1.1.1/32",
-				"8.8.8.8/32",
-			},
-		}
+		"tag":            "tun-in",
+		"interface_name": "tun0",
+		// 必须同时配 IPv6 地址, 否则 auto_route 只接管 IPv4, IPv6 流量绕过代理直连
+		"address":      []string{tunAddr, tunAddr6},
+		"mtu":          mtu,
+		"auto_route":   true,
+		"strict_route": false,
+		// mixed 栈: TCP 走 system 栈, UDP 走 gvisor; 路由器上 CPU 与内存占用最低
+		"stack": stack,
+		"route_exclude_address": []string{
+			"192.168.0.0/16",
+			"10.0.0.0/8",
+			"172.16.0.0/12",
+			"127.0.0.0/8",
+			"100.64.0.0/10",
+			"169.254.0.0/16",
+			"224.0.0.0/4",
+			"::1/128",
+			"fc00::/7",
+			"fe80::/10",
+			"ff00::/8",
+			// Bootstrap DNS 直连上游必须绕过 TUN: auto_detect_interface 在个别
+			// 路由器上取不到正确 WAN 口时, dns-direct 到 223.5.5.5 的查询会被
+			// 路由回 tun0 自环, 表现为 Smart 模式下 DNS 全 REFUSED (直连
+			// nslookup 223.5.5.5 能通, 经 sing-box 就 REFUSED)。把上游 IP
+			// 排除在 TUN 之外, 查询强制走物理口直出, 不依赖接口探测。
+			"223.5.5.5/32",
+			"223.6.6.6/32",
+			"1.1.1.1/32",
+			"8.8.8.8/32",
+		},
+	}
 }
 
 func tlsBlock(n model.Node, sni string) map[string]interface{} {
@@ -1374,13 +1374,18 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 		return cfg
 	}
 
+	var mosIPv4First []map[string]interface{}
+	if hasGeosite && !settings.ProxyIPv6 {
+		mosIPv4First = []map[string]interface{}{ipv4FirstDNSRule()}
+	}
+
 	switch mode {
 	case model.DNSModeMosDNS:
 		port := settings.MosDNSPort
 		if port <= 0 {
 			port = 5335
 		}
-		return prependRejects(map[string]interface{}{
+		mosCfg := map[string]interface{}{
 			"servers": []map[string]interface{}{
 				// auto_detect_interface 会把出站绑到 WAN 网卡, 绑定后 127.0.0.1 不可达, 必须显式绑 lo
 				{"type": "udp", "tag": dnsMosTag, "server": "127.0.0.1", "server_port": port, "bind_interface": "lo"},
@@ -1388,7 +1393,11 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 			},
 			"final":    dnsMosTag,
 			"strategy": "prefer_ipv4",
-		})
+		}
+		if len(mosIPv4First) > 0 {
+			mosCfg["rules"] = mosIPv4First
+		}
+		return prependRejects(mosCfg)
 
 	case model.DNSModeCustom:
 		servers := []map[string]interface{}{direct}
@@ -1422,13 +1431,22 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 		if useFakeIP && hasGeosite {
 			// Fake-IP 下国内域名仍走真实解析, 用用户自定义的第一个上游; 非 CN 域名走 fakeip
 			// 自定义直连域名排在 fakeip 之前真实解析 (见 directDomainDNSRule)
-			dnsCfg["rules"] = append(directDomainDNSRule(settings, first), []map[string]interface{}{
+			rules := append(directDomainDNSRule(settings, first), []map[string]interface{}{
 				{"rule_set": []string{"geosite-cn"}, "server": first},
 				reservedDomainRule(),
-				fakeIPDNSRule(),
 			}...)
-		} else if rules := directDomainDNSRule(settings, first); rules != nil {
-			dnsCfg["rules"] = rules
+			if !settings.ProxyIPv6 {
+				rules = append(rules, ipv4FirstDNSRule())
+			}
+			dnsCfg["rules"] = append(rules, fakeIPDNSRule())
+		} else {
+			rules := directDomainDNSRule(settings, first)
+			if hasGeosite && !settings.ProxyIPv6 {
+				rules = append(rules, ipv4FirstDNSRule())
+			}
+			if len(rules) > 0 {
+				dnsCfg["rules"] = rules
+			}
 		}
 		return applyOptimisticCache(prependRejects(dnsCfg))
 
@@ -1463,7 +1481,13 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 		if hasGeosite {
 			rules = append(rules, map[string]interface{}{"rule_set": []string{"geosite-cn"}, "server": dnsDirectTag})
 			if useFakeIP {
-				rules = append(rules, reservedDomainRule(), fakeIPDNSRule())
+				rules = append(rules, reservedDomainRule())
+			}
+			if !settings.ProxyIPv6 {
+				rules = append(rules, ipv4FirstDNSRule())
+			}
+			if useFakeIP {
+				rules = append(rules, fakeIPDNSRule())
 			}
 		}
 		if len(rules) > 0 {
@@ -1495,7 +1519,6 @@ func (g *Generator) buildExperimental(settings model.SystemSettings) map[string]
 	return exp
 }
 
-
 // buildEndpoints 生成 Tailscale endpoint (sing-box 1.12+ 内置, 无需单独 tailscaled)。
 // 状态存 /etc/aerowrt/tailscale 跨重启保留; auth key 只在首次注册时用。
 func buildEndpoints(settings model.SystemSettings, nodes []model.Node) []map[string]interface{} {
@@ -1511,10 +1534,10 @@ func buildEndpoints(settings model.SystemSettings, nodes []model.Node) []map[str
 			addr = "172.16.0.2/32"
 		}
 		peer := map[string]interface{}{
-			"address":     n.Server,
-			"port":        n.Port,
-			"public_key":  n.PeerPublicKey,
-			"allowed_ips": []string{"0.0.0.0/0", "::/0"},
+			"address":                       n.Server,
+			"port":                          n.Port,
+			"public_key":                    n.PeerPublicKey,
+			"allowed_ips":                   []string{"0.0.0.0/0", "::/0"},
 			"persistent_keepalive_interval": 25,
 		}
 		if n.PreSharedKey != "" {
@@ -1684,6 +1707,22 @@ func reservedDomainRule() map[string]interface{} {
 // ("only IP queries are supported by fakeip") 且不给客户端任何回应, 反向解析、
 // AdGuard Home 的上游检测、邮件 MX 等全部卡住超时。其余类型走 final (真实上游)。
 // 用 logical: 单条规则上的 invert 会把整条规则 (含 query_type) 一起取反。
+// ipv4FirstDNSRule: IPv4 优先 —— 非 CN 域名的 AAAA 查询直接回空应答 (NOERROR, 无记录),
+// 客户端只拿到 IPv4 / Fake-IP 走代理, 不再因 Happy Eyeballs 优先 IPv6 而走到不稳定的 IPv6 路径
+// (IPv6 直连超时、IPv6 不进 Fake-IP、域名嗅探失败等)。国内域名照常返回 IPv6。
+func ipv4FirstDNSRule() map[string]interface{} {
+	return map[string]interface{}{
+		"type": "logical",
+		"mode": "and",
+		"rules": []map[string]interface{}{
+			{"rule_set": []string{"geosite-cn"}, "invert": true},
+			{"query_type": []string{"AAAA"}},
+		},
+		"action": "predefined",
+		"rcode":  "NOERROR",
+	}
+}
+
 func fakeIPDNSRule() map[string]interface{} {
 	return map[string]interface{}{
 		"type": "logical",

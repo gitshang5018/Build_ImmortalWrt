@@ -89,6 +89,7 @@ export interface SystemSettings {
   remote_rule_sets?: string[];
   bt_direct?: boolean;
   quic_reject?: boolean;
+  proxy_ipv6?: boolean;
   ts_enabled?: boolean;
   ts_auth_key?: string;
   ts_auth_key_set?: boolean;

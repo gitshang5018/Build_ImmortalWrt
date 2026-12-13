@@ -266,6 +266,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.RemoteRuleSets = data.Settings.RemoteRuleSets
 	s.settings.BtDirect = data.Settings.BtDirect
 	s.settings.QuicReject = data.Settings.QuicReject
+	s.settings.ProxyIPv6 = data.Settings.ProxyIPv6
 	s.settings.TsEnabled = data.Settings.TsEnabled
 	s.settings.TsAuthKey = data.Settings.TsAuthKey
 	s.settings.TsHostname = data.Settings.TsHostname
@@ -1273,6 +1274,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.RemoteRuleSets = req.RemoteRuleSets
 	s.settings.BtDirect = req.BtDirect
 	s.settings.QuicReject = req.QuicReject
+	s.settings.ProxyIPv6 = req.ProxyIPv6
 	s.settings.TsEnabled = req.TsEnabled
 	if req.TsAuthKey != "" {
 		s.settings.TsAuthKey = req.TsAuthKey // 空=不修改 (前端不回显已存 key)
