@@ -56,6 +56,9 @@ type Supervisor struct {
 	lastSettings model.SystemSettings
 	lastNodes    []model.Node
 	hy2Sidecars  []*hy2Sidecar
+	// 上次成功启动时的配置指纹 (sing-box 配置 + HY2 sidecar 配置);
+	// 订阅定时更新/规则集更新后配置没变就不重启核心, 避免周期性断流
+	appliedFingerprint string
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -174,8 +177,28 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 
 	// 如果有可用节点，尝试启动或平滑重载 Sing-box 核心
 	if len(nodes) > 0 {
+		fp := configJSON + "\n" + hy2SidecarFingerprint(settings, nodes)
+		s.mu.Lock()
+		unchanged := s.isRunning && s.cmd != nil && fp == s.appliedFingerprint
+		hijack := s.dnsHijack
+		s.mu.Unlock()
+		if unchanged {
+			// 订阅定时更新、规则集更新等触发的重应用: 配置一字未变时不重启核心与 sidecar,
+			// 旧版每次都整套重启 (TUN 重建、全部连接断开), 表现为“隔一段时间断一下”
+			s.AddLog("INFO", "配置未变化, 核心保持运行 (不重启)")
+			if hijack {
+				_ = dnsmasq.EnsureForward()
+			} else {
+				_ = dnsmasq.RemoveForward()
+			}
+			return nil
+		}
 		if err := s.Start(); err != nil {
 			s.AddLog("WARN", fmt.Sprintf("Could not start Sing-box core process: %v", err))
+		} else {
+			s.mu.Lock()
+			s.appliedFingerprint = fp
+			s.mu.Unlock()
 		}
 	}
 	return nil
@@ -279,28 +302,9 @@ func (s *Supervisor) Start() error {
 		}
 		s.mu.Unlock()
 
-		// 核心守护自愈机制 (Watchdog): 若非主动停止或新进程替换, 按指数退避自动重新拉起 (2s, 4s ... 最长 5 分钟)
+		// 核心守护自愈机制 (Watchdog): 若非主动停止或新进程替换, 按指数退避自动重新拉起
 		if wasCurrent && !userStopped {
-			s.mu.Lock()
-			if time.Since(s.startedAt) > 2*time.Minute {
-				s.failCount = 0
-			}
-			s.failCount++
-			delay := 2 * time.Second << uint(min(s.failCount-1, 8))
-			if delay > 5*time.Minute {
-				delay = 5 * time.Minute
-			}
-			s.addLogLocked("INFO", fmt.Sprintf("Sing-box watchdog: restarting in %s (attempt %d)", delay, s.failCount))
-			s.mu.Unlock()
-			time.Sleep(delay)
-			s.mu.Lock()
-			if !s.isRunning && !s.userStopped && s.cmd == nil {
-				s.addLogLocked("INFO", "Sing-box watchdog: unexpected termination detected, auto-restarting core...")
-				s.mu.Unlock()
-				_ = s.Start()
-				return
-			}
-			s.mu.Unlock()
+			s.coreDiedUnexpectedly()
 		}
 	}(cmd)
 
@@ -325,6 +329,49 @@ func (s *Supervisor) Start() error {
 	}
 
 	return nil
+}
+
+// coreDiedUnexpectedly 处理 sing-box 意外退出 (崩溃 / 被 OOM 杀):
+//  1. 立即撤掉 TProxy 劫持与 dnsmasq→5354 转发, 让全网在重启间隙退回直连上网,
+//     而不是把流量和 DNS 继续送进已死的端口 (旧版要等退避结束才恢复, 最长 5 分钟全网断网);
+//  2. 按指数退避重启 (2s, 4s ... 最长 60s), Start 失败也继续重试, 不再一次失败就永久停摆。
+func (s *Supervisor) coreDiedUnexpectedly() {
+	s.mu.Lock()
+	s.cleanSourceRoutingRules()
+	hijack := s.dnsHijack
+	s.addLogLocked("WARN", "Sing-box 意外退出: 已临时撤销 TProxy/DNS 转发, 全网先走直连直到核心恢复")
+	s.mu.Unlock()
+	if hijack {
+		if err := dnsmasq.RemoveForward(); err != nil {
+			s.AddLog("WARN", fmt.Sprintf("撤销 dnsmasq DNS 转发失败: %v", err))
+		}
+	}
+	for {
+		s.mu.Lock()
+		if time.Since(s.startedAt) > 2*time.Minute {
+			s.failCount = 0
+		}
+		s.failCount++
+		delay := 2 * time.Second << uint(min(s.failCount-1, 5))
+		if delay > time.Minute {
+			delay = time.Minute
+		}
+		s.addLogLocked("INFO", fmt.Sprintf("Sing-box watchdog: restarting in %s (attempt %d)", delay, s.failCount))
+		s.mu.Unlock()
+		time.Sleep(delay)
+		s.mu.Lock()
+		if s.isRunning || s.userStopped || s.cmd != nil {
+			s.mu.Unlock()
+			return // 已被用户停止或已由别处重启
+		}
+		s.addLogLocked("INFO", "Sing-box watchdog: auto-restarting core...")
+		s.mu.Unlock()
+		if err := s.Start(); err == nil {
+			return
+		} else {
+			s.AddLog("WARN", fmt.Sprintf("Sing-box watchdog: 重启失败, 稍后重试: %v", err))
+		}
+	}
 }
 
 func (s *Supervisor) streamLogs(r io.Reader, level string) {

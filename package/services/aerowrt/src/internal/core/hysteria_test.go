@@ -2,6 +2,9 @@ package core
 
 import (
 	"aerowrt/internal/model"
+	"os"
+	"path/filepath"
+	"time"
 	"strings"
 	"testing"
 )
@@ -50,5 +53,43 @@ func TestHy2LazyAndActive(t *testing.T) {
 	}
 	if id := hy2ActiveNodeID(model.SystemSettings{ActiveNodeID: "n1", StrategyMode: "urltest"}); id != "" {
 		t.Fatalf("urltest active = %q", id)
+	}
+}
+
+func TestHy2SidecarWatchdogRestartsAsLazy(t *testing.T) {
+	if _, err := os.Stat("/bin/false"); err != nil {
+		t.Skip("no /bin/false")
+	}
+	dir := t.TempDir()
+	s := NewSupervisor("/nonexistent", filepath.Join(dir, "config.json"))
+	sc := &hy2Sidecar{nodeID: "n1", port: 18999, node: model.Node{ID: "n1", Tag: "hy2-test", Protocol: model.ProtocolHysteria2, Server: "1.2.3.4", Port: 443}, cfgPath: filepath.Join(dir, "n1.json")}
+	s.mu.Lock()
+	if err := s.launchHy2SidecarLocked(sc, "/bin/false"); err != nil {
+		s.mu.Unlock()
+		t.Fatal(err)
+	}
+	s.hy2Sidecars = append(s.hy2Sidecars, sc)
+	s.mu.Unlock()
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		s.mu.Lock()
+		lazy, fails := sc.lazy, sc.fails
+		s.mu.Unlock()
+		if lazy && fails >= 1 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	s.mu.Lock()
+	lazy, fails := sc.lazy, sc.fails
+	s.stopHy2SidecarsLocked()
+	s.mu.Unlock()
+	if !lazy || fails < 1 {
+		t.Fatalf("sidecar 退出后应被重启并切为 lazy: lazy=%v fails=%d", lazy, fails)
+	}
+	data, err := os.ReadFile(sc.cfgPath)
+	if err != nil || !strings.Contains(string(data), `"lazy":true`) {
+		t.Fatalf("重启前应把配置改写为 lazy: %s (%v)", data, err)
 	}
 }

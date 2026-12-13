@@ -108,6 +108,34 @@ func hysteriaClientConfig(n model.Node, socksPort int, lazy bool) map[string]int
 	return cfg
 }
 
+// hy2SidecarFingerprint 汇总全部 HY2 sidecar 的端口与配置 (含是否 lazy), 用于判断是否需要重启。
+func hy2SidecarFingerprint(settings model.SystemSettings, nodes []model.Node) string {
+	ports := Hy2SidecarPorts(settings, nodes)
+	if len(ports) == 0 {
+		return ""
+	}
+	activeID := hy2ActiveNodeID(settings)
+	ids := make([]string, 0, len(ports))
+	for id := range ports {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	var b strings.Builder
+	for _, id := range ids {
+		for _, n := range nodes {
+			if n.ID != id {
+				continue
+			}
+			data, _ := json.Marshal(hysteriaClientConfig(n, ports[id], id != activeID))
+			b.WriteString(id)
+			b.Write(data)
+			b.WriteByte('\n')
+			break
+		}
+	}
+	return b.String()
+}
+
 // hy2ActiveNodeID 返回手动选定的主节点 ID; 自动优选或使用策略组时返回空 (全部 lazy)。
 func hy2ActiveNodeID(settings model.SystemSettings) string {
 	if settings.StrategyMode == "urltest" || settings.ActiveNodeID == "auto" || settings.ActiveGroup != "" {
@@ -117,9 +145,15 @@ func hy2ActiveNodeID(settings model.SystemSettings) string {
 }
 
 type hy2Sidecar struct {
-	nodeID string
-	port   int
-	cmd    *exec.Cmd
+	nodeID    string
+	port      int
+	cmd       *exec.Cmd
+	node      model.Node
+	cfgPath   string
+	lazy      bool
+	stopped   bool
+	fails     int
+	startedAt time.Time
 }
 
 // startHy2SidecarsLocked 启动全部 HY2 sidecar (调用方持有 s.mu)。
@@ -155,28 +189,12 @@ func (s *Supervisor) startHy2SidecarsLocked() {
 			s.addLogLocked("WARN", fmt.Sprintf("hysteria sidecar %s: write config failed: %v", n.Tag, err))
 			continue
 		}
-		cmd := exec.Command(bin, "-c", cfgPath)
-		setChildAttrs(cmd)
-		memLimit, gogc := singboxMemProfile()
-		if !active {
-			memLimit, gogc = "32MiB", "30" // 备用节点进程只需很小的堆
-		}
-		cmd.Env = setEnv(os.Environ(), "GOMEMLIMIT="+memLimit, "GOGC="+gogc)
-		stdoutPipe, _ := cmd.StdoutPipe()
-		stderrPipe, _ := cmd.StderrPipe()
-		if err := cmd.Start(); err != nil {
+		sc := &hy2Sidecar{nodeID: id, port: port, node: n, cfgPath: cfgPath, lazy: !active}
+		if err := s.launchHy2SidecarLocked(sc, bin); err != nil {
 			s.addLogLocked("WARN", fmt.Sprintf("hysteria sidecar %s start failed: %v", n.Tag, err))
 			continue
 		}
-		sc := &hy2Sidecar{nodeID: id, port: port, cmd: cmd}
 		s.hy2Sidecars = append(s.hy2Sidecars, sc)
-		if stdoutPipe != nil {
-			go s.streamLogs(stdoutPipe, "HYSTERIA")
-		}
-		if stderrPipe != nil {
-			go s.streamLogs(stderrPipe, "HYSTERIA")
-		}
-		go func(c *exec.Cmd) { _ = c.Wait() }(cmd)
 		s.addLogLocked("INFO", fmt.Sprintf("HY2 node %s via hysteria core (socks 127.0.0.1:%d)", n.Tag, port))
 	}
 	// 等 socks 端口就绪, 避免 sing-box 刚启动时连接被拒
@@ -193,8 +211,81 @@ func (s *Supervisor) startHy2SidecarsLocked() {
 	}
 }
 
+// launchHy2SidecarLocked 启动单个 sidecar 进程并挂上退出监控 (调用方持有 s.mu)。
+func (s *Supervisor) launchHy2SidecarLocked(sc *hy2Sidecar, bin string) error {
+	cmd := exec.Command(bin, "-c", sc.cfgPath)
+	setChildAttrs(cmd)
+	memLimit, gogc := singboxMemProfile()
+	if sc.lazy {
+		memLimit, gogc = "32MiB", "30" // 备用节点进程只需很小的堆
+	}
+	cmd.Env = setEnv(os.Environ(), "GOMEMLIMIT="+memLimit, "GOGC="+gogc)
+	stdoutPipe, _ := cmd.StdoutPipe()
+	stderrPipe, _ := cmd.StderrPipe()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	sc.cmd = cmd
+	sc.startedAt = time.Now()
+	if stdoutPipe != nil {
+		go s.streamLogs(stdoutPipe, "HYSTERIA")
+	}
+	if stderrPipe != nil {
+		go s.streamLogs(stderrPipe, "HYSTERIA")
+	}
+	go s.watchHy2Sidecar(sc, cmd, bin)
+	return nil
+}
+
+// watchHy2Sidecar 在 sidecar 意外退出时重启它。
+// hysteria 非 lazy 模式启动时连不上服务器 (开机 WAN 未就绪、断网片刻、节点抖动) 会直接退出;
+// 旧版没有任何监控, 主节点 sidecar 一退出, sing-box 指向的 socks 端口就永久拒绝连接,
+// 表现为“代理突然全部失效”, 只能手动重启插件。重启时改用 lazy (按需连接, 连接失败不退出)。
+func (s *Supervisor) watchHy2Sidecar(sc *hy2Sidecar, cmd *exec.Cmd, bin string) {
+	err := cmd.Wait()
+	for {
+		s.mu.Lock()
+		if sc.stopped || sc.cmd != cmd {
+			s.mu.Unlock()
+			return
+		}
+		if time.Since(sc.startedAt) > 2*time.Minute {
+			sc.fails = 0
+		}
+		sc.fails++
+		delay := time.Second << uint(min(sc.fails-1, 5))
+		if delay > 30*time.Second {
+			delay = 30 * time.Second
+		}
+		s.addLogLocked("WARN", fmt.Sprintf("hysteria sidecar %s 退出 (%v), %s 后重启 (第 %d 次)", sc.node.Tag, err, delay, sc.fails))
+		s.mu.Unlock()
+		time.Sleep(delay)
+
+		s.mu.Lock()
+		if sc.stopped || sc.cmd != cmd {
+			s.mu.Unlock()
+			return
+		}
+		if !sc.lazy {
+			sc.lazy = true
+			if data, mErr := json.Marshal(hysteriaClientConfig(sc.node, sc.port, true)); mErr == nil {
+				_ = os.WriteFile(sc.cfgPath, data, 0600)
+			}
+		}
+		if lErr := s.launchHy2SidecarLocked(sc, bin); lErr == nil {
+			s.addLogLocked("INFO", fmt.Sprintf("hysteria sidecar %s 已重启 (lazy, socks 127.0.0.1:%d)", sc.node.Tag, sc.port))
+			s.mu.Unlock()
+			return
+		} else {
+			err = lErr
+		}
+		s.mu.Unlock()
+	}
+}
+
 func (s *Supervisor) stopHy2SidecarsLocked() {
 	for _, sc := range s.hy2Sidecars {
+		sc.stopped = true
 		if sc.cmd != nil && sc.cmd.Process != nil {
 			_ = sc.cmd.Process.Signal(syscall.SIGTERM)
 		}
