@@ -288,15 +288,37 @@ boot() {
         echo 1 > /sys/kernel/debug/ecm/ecm_classifier_default/accel_delay_pkts 2>/dev/null
     fi
 
-    # 核心网络守护进程 OOM 免死保护 (为 512MB 设备筑牢防线)
-    for proc_name in hostapd dnsmasq netifd; do
-        for pid in $(pidof "$proc_name" 2>/dev/null); do
-            echo -1000 > "/proc/$pid/oom_score_adj" 2>/dev/null
-        done
-    done
+    # 核心网络守护进程 OOM 保护: dnsmasq/hostapd 被 procd 重启后是新 PID, 开机设一次会失效,
+    # 故装 cron 每分钟重设; 用 -900 而非 -1000, 守护进程自身泄漏时内核仍可回收。
+    sed -i '/oom_guard/d' /etc/crontabs/root
+    echo "* * * * * /usr/sbin/oom_guard" >>/etc/crontabs/root
+    crontab /etc/crontabs/root
+    /usr/sbin/oom_guard
+
+    # 上次崩溃的内核日志 (ramoops/pstore) 落盘到 /etc/crashlog, 保留最近 5 份
+    if [ -d /sys/fs/pstore ] && [ -n "$(ls /sys/fs/pstore 2>/dev/null)" ]; then
+        local crash_dir="/etc/crashlog/$(date +%Y%m%d-%H%M%S)"
+        mkdir -p "$crash_dir" && cp /sys/fs/pstore/* "$crash_dir"/ 2>/dev/null && rm -f /sys/fs/pstore/*
+        ls -1d /etc/crashlog/*/ 2>/dev/null | sort -r | awk 'NR>5' | xargs -r rm -rf
+        logger -t custom_task "检测到上次崩溃日志, 已保存到 $crash_dir"
+    fi
 }
 EOF
     chmod +x "$sh_dir/custom_task"
+
+    local sbin_dir="$BUILD_DIR/package/base-files/files/usr/sbin"
+    mkdir -p "$sbin_dir"
+    cat <<'EOF' >"$sbin_dir/oom_guard"
+#!/bin/sh
+# 给核心网络守护进程设 OOM 保护 (custom_task 开机及 cron 每分钟调用)
+for p in hostapd wpa_supplicant dnsmasq netifd ubusd; do
+    for pid in $(pidof "$p" 2>/dev/null); do
+        [ "$(cat /proc/$pid/oom_score_adj 2>/dev/null)" = "-900" ] || echo -900 > "/proc/$pid/oom_score_adj" 2>/dev/null
+    done
+done
+exit 0
+EOF
+    chmod +x "$sbin_dir/oom_guard"
 }
 
 apply_passwall_tweaks() {
@@ -463,14 +485,14 @@ update_script_priority() {
     for qca_drv_path in "${qca_drv_paths[@]}"; do
         if [ -f "$qca_drv_path" ]; then
             found_nss_init=1
-            sed -i 's/START=.*/START=88/g' "$qca_drv_path"
+            # 保持上游启动顺序 (ecm=26, pbuf=27, nss-drv=28): 推迟到 88/89 会让 pbuf 在开机末尾
+            # 再 wifi up 一次 (踢客户端、DFS 再 CAC 60s), NSS 绑核/RPS 也随之推迟 (2026-12-13)
         fi
     done
 
     local pbuf_path="$BUILD_DIR/package/kernel/mac80211/files/qca-nss-pbuf.init"
     if [ -d "${pbuf_path%/*}" ] && [ -f "$pbuf_path" ]; then
         found_nss_init=1
-        sed -i 's/START=.*/START=89/g' "$pbuf_path"
     fi
     # 新 NSS 架构只有 nss-wifi.init (START=19, 需早于网络加载 ath11k), 不应改动其顺序
     if [ "$found_nss_init" = "0" ]; then
@@ -601,8 +623,13 @@ inject_gomem_procd_env() {
     # procd 直接托管的 Go 服务不继承 init 脚本 shell 的环境变量, 必须经 procd_set_param env 传入。
     # rc.common 已 source /etc/gomem.conf, 这里把变量写进各服务的 procd env (亚瑟 512MB 上 OOM 主要来源)。
     local f
-    local gomem_env='GOMEMLIMIT="$GOMEMLIMIT" GOGC="$GOGC"'
+    local gomem_env
     while IFS= read -r f; do
+        # 代理核心用 GOMEMLIMIT; mosdns/lucky/AdGuardHome 用较小的 GOMEMLIMIT_SMALL (991 按内存分档写入)
+        case "$f" in
+            *sing-box*|*xray*) gomem_env='GOMEMLIMIT="$GOMEMLIMIT" GOGC="$GOGC"' ;;
+            *) gomem_env='GOMEMLIMIT="${GOMEMLIMIT_SMALL:-$GOMEMLIMIT}" GOGC="$GOGC"' ;;
+        esac
         grep -q 'USE_PROCD=1' "$f" || continue
         grep -q 'GOMEMLIMIT' "$f" && continue
         if grep -qE '^[[:space:]]*procd_set_param env ' "$f"; then

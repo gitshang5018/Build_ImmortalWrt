@@ -79,16 +79,9 @@ grep -q "set wireless.default_radio0.bss_transition='1'" "$UCI_OUT" || { echo "F
 grep -q "set wireless.default_radio0.ieee80211w='0'" "$UCI_OUT" || { echo "FAIL: ieee80211w 应为 0 保证全设备兼容"; exit 1; }
 grep -q "set wireless.radio1.noscan='1'" "$UCI_OUT" || { echo "FAIL: 缺少 2.4G noscan"; exit 1; }
 
-# Wi-Fi 6 空口公平调度 (ATF).
-# 层级是关键: airtime_mode 属 wifi-device(radio) 段, 写在 wifi-iface 段 hostapd 不会读
-# (见 files-ucode/usr/share/ucode/wifi/hostapd.uc 的 device 级 generate()).
-grep -q "set wireless.radio0.airtime_mode=" "$UCI_OUT" || { echo "FAIL: 缺少 radio0 airtime_mode (ATF, 必须写在 wifi-device 段)"; exit 1; }
-grep -q "set wireless.radio1.airtime_mode=" "$UCI_OUT" || { echo "FAIL: 缺少 radio1 airtime_mode (ATF, 必须写在 wifi-device 段)"; exit 1; }
-! grep -q "set wireless.default_radio0.airtime_mode=" "$UCI_OUT" || { echo "FAIL: airtime_mode 写在 wifi-iface 段不会生效"; exit 1; }
-! grep -q "set wireless.default_radio1.airtime_mode=" "$UCI_OUT" || { echo "FAIL: airtime_mode 写在 wifi-iface 段不会生效"; exit 1; }
-# 配套的 BSS 权重属 wifi-iface 段, 由 ap.uc 读取
-grep -q "set wireless.default_radio0.airtime_bss_weight='1'" "$UCI_OUT" || { echo "FAIL: 缺少 airtime_bss_weight=1 (ATF BSS 权重, wifi-iface 段)"; exit 1; }
-grep -q "set wireless.default_radio1.airtime_bss_weight='1'" "$UCI_OUT" || { echo "FAIL: 缺少 2.4G airtime_bss_weight=1"; exit 1; }
+# Wi-Fi 6 不写 ATF (NSS 卸载下不生效)
+! grep -q "airtime_mode" "$UCI_OUT" || { echo "FAIL: NSS 卸载下不应写 airtime_mode"; exit 1; }
+! grep -q "airtime_bss_weight" "$UCI_OUT" || { echo "FAIL: NSS 卸载下不应写 airtime_bss_weight"; exit 1; }
 
 # Wi-Fi 6 (HE) 显式波束成形; TWT 保持默认关闭 (he_twt_required 会强制 STA 支持 TWT)
 grep -q "set wireless.radio0.he_su_beamformer='1'" "$UCI_OUT" || { echo "FAIL: 缺少 radio0 he_su_beamformer"; exit 1; }
@@ -99,10 +92,10 @@ grep -q "set wireless.radio0.he_mu_beamformer='1'" "$UCI_OUT" || { echo "FAIL: �
 ! grep -q "he_twt_required" "$UCI_OUT" || { echo "FAIL: 不应开启 he_twt_required, 会要求 STA 强制支持 TWT"; exit 1; }
 
 # 5G BSS Coloring 与空间复用 (必须包含 he_bss_color_enabled='1' 触发 hostapd.uc 写入, 包含 he_spr_non_srg_obss_pd_max_offset 激活 SR 控制字)
-grep -q "set wireless.radio0.he_bss_color='42'" "$UCI_OUT" || { echo "FAIL: 缺少 radio0 he_bss_color"; exit 1; }
+! grep -q "he_bss_color='" "$UCI_OUT" || { echo "FAIL: 不应写死 he_bss_color (多 AP 撞色)"; exit 1; }
 grep -q "set wireless.radio0.he_bss_color_enabled='1'" "$UCI_OUT" || { echo "FAIL: 缺少 radio0 he_bss_color_enabled (必要开关)"; exit 1; }
 grep -q "set wireless.radio0.he_spr_psr_enabled='1'" "$UCI_OUT" || { echo "FAIL: 缺少 radio0 he_spr_psr_enabled"; exit 1; }
-grep -q "set wireless.radio0.he_spr_non_srg_obss_pd_max_offset='20'" "$UCI_OUT" || { echo "FAIL: 缺少 radio0 he_spr_non_srg_obss_pd_max_offset"; exit 1; }
+! grep -q "he_spr_non_srg_obss_pd_max_offset" "$UCI_OUT" || { echo "FAIL: 不应写 OBSS-PD 偏移"; exit 1; }
 
 # 组播转单播真实键名: 必须是对齐 hostapd.sh / hostapd.uc 的 multicast_to_unicast_all
 grep -q "set wireless.default_radio0.multicast_to_unicast_all='1'" "$UCI_OUT" || { echo "FAIL: 缺少 multicast_to_unicast_all='1'"; exit 1; }

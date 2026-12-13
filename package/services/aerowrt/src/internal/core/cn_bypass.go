@@ -261,8 +261,11 @@ func (s *Supervisor) cleanCNBypass() {
 	s.AddLog("INFO", "内核级 CN 绕过已关闭 (国内流量恢复经 TUN 分流)")
 }
 
-// ensureHardwareOffload 检测到 NSS/ECM 时打开防火墙硬件加速 (只做一次)。
-// 非 NSS 设备上 flow_offloading_hw 无意义且可能报错, 直接跳过。
+// ensureHardwareOffload 在 NSS/ECM 设备上确保 fw4 flow offload 关闭 (只做一次)。
+// ECM 是 NSS 机型唯一的转发加速通道: nss-dp 不支持 nft 硬件 flowtable, fw4 会退回软件
+// flowtable, 在入口截走已建立连接, 与 ECM 抢连接 (加速不上 / CPU 升高 / conntrack 不同步),
+// 也会让已建立连接绕过 mangle prerouting 的 TProxy/CN 标记。旧版这里反而强行打开 (2026-12-13 改)。
+// MT7621 等 HNAT 机型的 flow_offloading_hw 由固件 991_custom_settings 负责, 这里不碰。
 func (s *Supervisor) ensureHardwareOffload() {
 	s.mu.Lock()
 	if s.hwOffloadChecked {
@@ -282,23 +285,21 @@ func (s *Supervisor) ensureHardwareOffload() {
 		}
 		return strings.TrimSpace(string(out))
 	}
-	if get("flow_offloading") == "1" && get("flow_offloading_hw") == "1" {
-		s.AddLog("INFO", "NSS 硬件加速已开启 (flow_offloading + flow_offloading_hw)")
+	if get("flow_offloading") != "1" && get("flow_offloading_hw") != "1" {
+		s.AddLog("INFO", "NSS/ECM 转发加速由 ECM 负责, fw4 flow offload 已关闭")
 		return
 	}
-	_ = exec.Command("uci", "set", "firewall.@defaults[0].flow_offloading=1").Run()
-	_ = exec.Command("uci", "set", "firewall.@defaults[0].flow_offloading_hw=1").Run()
+	_ = exec.Command("uci", "set", "firewall.@defaults[0].flow_offloading=0").Run()
+	_ = exec.Command("uci", "set", "firewall.@defaults[0].flow_offloading_hw=0").Run()
 	if err := exec.Command("uci", "commit", "firewall").Run(); err != nil {
-		s.AddLog("WARN", fmt.Sprintf("开启 NSS 硬件加速失败 (uci commit): %v", err))
+		s.AddLog("WARN", fmt.Sprintf("关闭 fw4 flow offload 失败 (uci commit): %v", err))
 		return
 	}
-	// reload 让 flowtable 生效; fw4 include 会恢复 CN 集合与标记规则,
-	// 维护循环也会再补一遍运行时规则
 	if out, err := exec.Command("/etc/init.d/firewall", "reload").CombinedOutput(); err != nil {
-		s.AddLog("WARN", fmt.Sprintf("防火墙 reload 失败, 硬件加速可能未生效: %v %s", err, strings.TrimSpace(string(out))))
+		s.AddLog("WARN", fmt.Sprintf("防火墙 reload 失败, flow offload 关闭可能未生效: %v %s", err, strings.TrimSpace(string(out))))
 		return
 	}
-	s.AddLog("SUCCESS", "NSS 硬件加速已开启 (flow_offloading + flow_offloading_hw, 防火墙已 reload)")
+	s.AddLog("SUCCESS", "已关闭 fw4 flow offload, 转发加速交给 NSS/ECM (防火墙已 reload)")
 	// reload 后运行时规则由 include 恢复; 若 include 未生效, 清哈希让下次维护重载
 	if !s.cnBypassRulesPresent() {
 		s.mu.Lock()

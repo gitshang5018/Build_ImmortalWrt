@@ -54,7 +54,11 @@ touch "$TMP_DIR/etc2/profile"
 MEMINFO_FILE="$TMP_DIR/proc2/meminfo" SYSCTL_CONF="$TMP_DIR/etc2/sysctl.conf" TARGET_ETC="$TMP_DIR/etc2" "$BASH" wrt_core/patches/991_custom_settings
 
 grep -q "net.netfilter.nf_conntrack_max = 65535" "$TMP_DIR/etc2/sysctl.conf" || { echo "FAIL: 中内存 512MB conntrack_max 不正确"; exit 1; }
-grep -q "GOMEMLIMIT=128MiB" "$TMP_DIR/etc2/environment" || { echo "FAIL: 中内存 512MB GOMEMLIMIT 不正确"; exit 1; }
+grep -q "GOMEMLIMIT=96MiB" "$TMP_DIR/etc2/environment" || { echo "FAIL: 中内存 512MB GOMEMLIMIT 不正确"; exit 1; }
+grep -q "GOMEMLIMIT_SMALL=48MiB" "$TMP_DIR/etc2/gomem.conf" || { echo "FAIL: 中内存缺少 GOMEMLIMIT_SMALL"; exit 1; }
+grep -q "vm.min_free_kbytes = 12288" "$TMP_DIR/etc2/sysctl.conf" || { echo "FAIL: 中内存 min_free_kbytes 不正确"; exit 1; }
+! grep -q "net.ipv4.tcp_mem" "$TMP_DIR/etc2/sysctl.conf" || { echo "FAIL: 不应再写 tcp_mem (单位是页, 交给内核自动)"; exit 1; }
+! grep -q "netdev_budget_usecs" "$TMP_DIR/etc2/sysctl.conf" || { echo "FAIL: 不应写 netdev_budget_usecs"; exit 1; }
 
 echo "=== 测试 2.5: 高端档设备 (768MB~1.25GB, 如 AX6600 1024MB) ==="
 mkdir -p "$TMP_DIR/proc2_5" "$TMP_DIR/etc2_5"

@@ -42,7 +42,6 @@ mem_total_kb=${mem_total_kb:-524288}
 if [ "$mem_total_kb" -lt 300000 ]; then
     # === 低内存档 (< 300MB, 如歌华链 128MB 等极小内存设备) ===
     conntrack_max=32768
-    tcp_mem="16384 32768 65536"
     tcp_rmem="4096 32768 1048576"
     tcp_wmem="4096 32768 1048576"
     somaxconn=1024
@@ -54,10 +53,11 @@ if [ "$mem_total_kb" -lt 300000 ]; then
     dnsmasq_min_ttl=120
     go_memlimit="48MiB"
     go_gc=30
+    min_free_kbytes=4096
+    go_memlimit_small="24MiB"
 elif [ "$mem_total_kb" -gt 1500000 ]; then
     # === 大内存档 (> 1.5GB, 如通用 X86_64 / 软路由 2GB~16GB+) ===
     conntrack_max=262144
-    tcp_mem="262144 524288 1048576"
     tcp_rmem="4096 131072 16777216"
     tcp_wmem="4096 131072 16777216"
     somaxconn=8192
@@ -69,10 +69,11 @@ elif [ "$mem_total_kb" -gt 1500000 ]; then
     dnsmasq_min_ttl=600
     go_memlimit="512MiB"
     go_gc=80
+    min_free_kbytes=32768
+    go_memlimit_small="128MiB"
 elif [ "$mem_total_kb" -ge 1280000 ]; then
     # === 真·大内存 (> 1.25GB, 亚瑟 1.5GB / 部分大 Flash 设备) ===
     conntrack_max=196608
-    tcp_mem="196608 393216 786432"
     tcp_rmem="4096 131072 12582912"
     tcp_wmem="4096 131072 12582912"
     somaxconn=8192
@@ -84,11 +85,12 @@ elif [ "$mem_total_kb" -ge 1280000 ]; then
     dnsmasq_min_ttl=600
     go_memlimit="384MiB"
     go_gc=75
+    min_free_kbytes=16384
+    go_memlimit_small="96MiB"
 elif [ "$mem_total_kb" -ge 768000 ]; then
     # === 高端档 (768MB ~ 1.25GB, 如 AX6600 1GB, 实际可用 ~850MB, 运行后剩余 ~400MB) ===
     # Go 堆取 160MiB, 避免 OOM kill Xray/MosDNS
     conntrack_max=131072
-    tcp_mem="131072 262144 524288"
     tcp_rmem="4096 131072 8388608"
     tcp_wmem="4096 87380 8388608"
     somaxconn=8192
@@ -100,10 +102,11 @@ elif [ "$mem_total_kb" -ge 768000 ]; then
     dnsmasq_min_ttl=450
     go_memlimit="160MiB"
     go_gc=60
+    min_free_kbytes=16384
+    go_memlimit_small="64MiB"
 else
     # === 中内存档 (300MB ~ 768MB, 如京东云 AX1800 Pro 512MB / 360V6) ===
     conntrack_max=65535
-    tcp_mem="65536 131072 262144"
     tcp_rmem="4096 87380 4194304"
     tcp_wmem="4096 65536 4194304"
     somaxconn=4096
@@ -113,8 +116,10 @@ else
     dirty_bg_ratio=5
     dnsmasq_cachesize=10000
     dnsmasq_min_ttl=300
-    go_memlimit="128MiB"
+    go_memlimit="96MiB"
     go_gc=50
+    min_free_kbytes=12288
+    go_memlimit_small="48MiB"
 fi
 
 # 是否为硬件转发卸载机型 (IPQ60xx NSS/ECM 或 MT7621 HNAT)
@@ -134,9 +139,13 @@ set_sysctl "net.netfilter.nf_conntrack_udp_timeout_stream" "180"
 set_sysctl "vm.vfs_cache_pressure" "$vfs_cache_pressure"
 set_sysctl "vm.dirty_ratio" "$dirty_ratio"
 set_sysctl "vm.dirty_background_ratio" "$dirty_bg_ratio"
+# 预留空闲内存: ath11k 收包补缓冲、NSS skb 在软中断里原子分配, 内核默认只留 2~3MB, 内存紧时易 page allocation failure 断流
+set_sysctl "vm.min_free_kbytes" "$min_free_kbytes"
 
 # 应用自适应 TCP 缓冲区
-set_sysctl "net.ipv4.tcp_mem" "$tcp_mem"
+# tcp_mem 单位是页 (4KB), 旧值按字节量级写成了 512MB~4GB, 压力回收永远不触发、先 OOM。
+# 交给内核按内存自动计算 (2026-12-13)
+sed -i '/^net\.ipv4\.tcp_mem[[:space:]]*=/d' "$SYSCTL_CONF" 2>/dev/null
 set_sysctl "net.ipv4.tcp_rmem" "$tcp_rmem"
 set_sysctl "net.ipv4.tcp_wmem" "$tcp_wmem"
 
@@ -149,7 +158,8 @@ set_sysctl "net.ipv4.tcp_tw_reuse" "1"
 set_sysctl "net.core.somaxconn" "$somaxconn"
 set_sysctl "net.core.netdev_max_backlog" "$netdev_backlog"
 set_sysctl "net.core.netdev_budget" "600"
-set_sysctl "net.core.netdev_budget_usecs" "4000"
+# 不设 netdev_budget_usecs: HZ=100 下默认 2 jiffy (20ms), 设 4000 反而只剩 1 jiffy, time_squeeze 更频繁
+sed -i '/^net\.core\.netdev_budget_usecs[[:space:]]*=/d' "$SYSCTL_CONF" 2>/dev/null
 
 # 增大 UDP 缓冲区 (Xray QUIC / MosDNS 高频短查询)
 set_sysctl "net.core.rmem_default" "262144"
@@ -213,6 +223,18 @@ if [ -f "$FIREWALL_CONFIG" ] && command -v uci >/dev/null 2>&1; then
     fi
 fi
 
+# zram 压缩算法: 内核支持 zstd 时使用 (zram.init 不支持的算法会自动跳过, 其它机型安全)
+if [ -f /etc/init.d/zram ] && command -v uci >/dev/null 2>&1; then
+    uci -q set system.@system[0].zram_comp_algo='zstd'
+    uci commit system
+fi
+
+# cron 每分钟跑 oom_guard: 日志级别调到 9, 避免每分钟一条 crond 日志刷屏
+if [ -f /etc/config/system ] && command -v uci >/dev/null 2>&1; then
+    uci -q set system.@system[0].cronloglevel='9'
+    uci commit system
+fi
+
 # Dnsmasq 缓存池自适应配置
 if [ -f /etc/config/dhcp ] && command -v uci >/dev/null 2>&1; then
     uci -q batch <<EOF
@@ -231,9 +253,13 @@ echo "GOMEMLIMIT=${go_memlimit}" >> "$env_file"
 echo "GOGC=${go_gc}" >> "$env_file"
 
 # 1b. 写入 /etc/gomem.conf, 由 /etc/rc.common 导出给 init 脚本拉起的服务
+# GOMEMLIMIT 是单进程软上限: 代理核心 (PassWall xray/sing-box) 用 GOMEMLIMIT,
+# mosdns/lucky/AdGuardHome 等小守护进程用 GOMEMLIMIT_SMALL (inject_gomem_procd_env 注入),
+# 避免多个进程各拿一份大额度、加起来超过整机内存。
 cat <<EOF > "$TARGET_ETC/gomem.conf"
 GOMEMLIMIT=${go_memlimit}
 GOGC=${go_gc}
+GOMEMLIMIT_SMALL=${go_memlimit_small}
 EOF
 
 # 2. 写入 /etc/profile.d/gomem.sh (Shell 交互终端)
@@ -283,9 +309,8 @@ if [ -d "$ECM_DEBUG_DIR" ]; then
     echo 1 > "$ECM_DEBUG_DIR/accel_delay_pkts" 2>/dev/null
 fi
 
-# 核心网络守护进程 OOM 免死保护 (为 512MB 设备筑牢防线，防止 hostapd/dnsmasq/netifd 被误杀致断网假死)
-for proc_name in hostapd dnsmasq netifd; do
-    for pid in $(pidof "$proc_name" 2>/dev/null); do
-        echo -1000 > "/proc/$pid/oom_score_adj" 2>/dev/null
-    done
-done
+# 核心网络守护进程 OOM 保护: 由 custom_task 每次开机及 cron 每分钟 /usr/sbin/oom_guard 维持
+# (-900 而非 -1000: 守护进程泄漏时内核仍可回收, 不至于杀光代理/DNS 或 panic)
+if [ -x /usr/sbin/oom_guard ]; then
+    /usr/sbin/oom_guard
+fi

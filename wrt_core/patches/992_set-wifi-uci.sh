@@ -89,15 +89,12 @@ set wireless.default_radio${radio}.disassoc_low_ack='0'
 set wireless.default_radio${radio}.multicast_to_unicast_all='1'
 EOF
 
-	# ATF (Airtime Fairness) 空口公平调度与 Wi-Fi 6 (HE/EHT) 专属射频调度:
-	# 避免多设备争抢时慢速终端拖慢整体 Wi-Fi 6 协商吞吐.
-	# 层级规范: airtime_mode/he_* 属 wifi-device(radio) 段 (由 hostapd.uc device 级读取),
-	# 配套的 airtime_bss_weight 属 wifi-iface 段 (由 ap.uc 读取).
+	# Wi-Fi 6 (HE/EHT) 显式波束成形 (he_* 属 wifi-device 段)。
+	# 不再写 airtime_mode/airtime_bss_weight: NSS 卸载 (frame_mode=2) 时数据帧不经过
+	# mac80211 TXQ, ATF 不生效, 只让 hostapd 多一个周期任务 (2026-12-13)。
 	# 对 Wi-Fi 5 / 4 (HT/VHT) 不强开, 避免基础版 hostapd 解析未知配置项报错.
 	if echo "$htmode" | grep -qE '^(HE|EHT)'; then
 		uci -q batch <<EOF
-set wireless.radio${radio}.airtime_mode='2'
-set wireless.default_radio${radio}.airtime_bss_weight='1'
 set wireless.radio${radio}.he_su_beamformer='1'
 set wireless.radio${radio}.he_su_beamformee='1'
 set wireless.radio${radio}.he_mu_beamformer='1'
@@ -115,13 +112,12 @@ set wireless.radio${radio}.noscan='1'
 EOF
         fi
     # 5G BSS Coloring 与空间复用：密集环境下降低邻居 AP 同频干扰 (OBSS_PD)
-    # 必须显式开启 he_bss_color_enabled='1'，并配置 he_spr_non_srg_obss_pd_max_offset 激活 SR 控制字
+    # 只开 he_bss_color_enabled, 颜色交给 hostapd 默认 (随机) —— 写死同一颜色会让刷同一固件的
+    # 多台 AP/邻居撞色; 不写 OBSS-PD 偏移 (默认 0), 偏移 20 在密集环境会增加碰撞 (2026-12-13)
     if [ "$is_2g" -eq 0 ] && echo "$htmode" | grep -q "^HE"; then
             uci -q batch <<EOF
-set wireless.radio${radio}.he_bss_color='42'
 set wireless.radio${radio}.he_bss_color_enabled='1'
 set wireless.radio${radio}.he_spr_psr_enabled='1'
-set wireless.radio${radio}.he_spr_non_srg_obss_pd_max_offset='20'
 EOF
     fi
 }

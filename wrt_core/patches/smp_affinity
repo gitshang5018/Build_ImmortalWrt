@@ -149,15 +149,9 @@ enable_affinity() {
     # 并已用 irq_set_affinity_and_hint() 把同一队列的三个 IRQ 绑在同一 CPU (队列号 % CPU 数)。
     # 旧的按不带号精确名绑核从未匹配 (只命中 edma_misc), 且拆开同队列 IRQ 反而有害, 故删除。
 
-    # 3. NSS 队列 nss_queue0 分配给 CPU 2-3
-    # 注: 新 nss-wifi-drv 以设备名注册 IRQ 并自行按数据队列绑核, 此名在新架构下不会匹配 (空操作),
-    # 仅为兼容旧 qca-nss-drv 保留。
-    set_affinity 'nss_queue0' 2-3 1
-
-    # 4. Copy Engine DMA 均匀分布
-    set_affinity 'bam_dma' 1 1
-    set_affinity 'bam_dma' 2 2
-    set_affinity 'bam_dma' 3 3
+    # 3. NSS 队列中断不在此绑核: 上游 qca-nss-drv.init 的 enable_rps 已把 core0 queue0-3
+    #    分别绑到 CPU0-3 (core1 反向), 这里再把 nss_queue0 绑 2-3 会覆盖成 CPU2 扎堆 (2026-12-13 删)。
+    # 4. bam_dma 属 QPIC/加密引擎 DMA, eMMC 机型收益可忽略, 一并删除。
 }
 
 configure_edma_offloads() {
