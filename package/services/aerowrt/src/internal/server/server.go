@@ -855,20 +855,11 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 
 	rawContent := req.Content
 	if req.URL != "" && rawContent == "" {
-		client := &http.Client{Timeout: 15 * time.Second}
-		httpReq, err := http.NewRequest("GET", req.URL, nil)
-		if err != nil {
-			http.Error(w, "Invalid URL: "+err.Error(), http.StatusBadRequest)
-			return
-		}
-		httpReq.Header.Set("User-Agent", "v2rayN/6.23 clash-meta aerowrt")
-		resp, err := client.Do(httpReq)
+		bodyBytes, err := fetchSubscription(req.URL)
 		if err != nil {
 			http.Error(w, "Download failed: "+err.Error(), http.StatusBadGateway)
 			return
 		}
-		defer resp.Body.Close()
-		bodyBytes, _ := io.ReadAll(resp.Body)
 		rawContent = string(bodyBytes)
 	}
 
@@ -1860,18 +1851,11 @@ func (s *Server) autoUpdateSubscriptions() {
 			continue
 		}
 
-		client := &http.Client{Timeout: 15 * time.Second}
-		httpReq, err := http.NewRequest("GET", sub.URL, nil)
+		bodyBytes, err := fetchSubscription(sub.URL)
 		if err != nil {
+			log.Printf("[WARN] Cron: Subscription [%s] auto-update download failed: %v", sub.Name, err)
 			continue
 		}
-		httpReq.Header.Set("User-Agent", "v2rayN/6.23 clash-meta aerowrt")
-		resp, err := client.Do(httpReq)
-		if err != nil {
-			continue
-		}
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
 
 		parsedNodes, err := parser.ParseSubscriptionContent(string(bodyBytes))
 		if err != nil || len(parsedNodes) == 0 {

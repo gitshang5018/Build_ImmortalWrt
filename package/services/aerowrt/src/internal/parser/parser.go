@@ -17,6 +17,16 @@ func ParseSubscriptionContent(content string) ([]model.Node, error) {
 		rawText = string(decoded)
 	}
 
+	// Clash/Mihomo YAML 订阅 (proxies: 列表, 含 network: xhttp 节点)
+	if clashNodes, ok := parseClashYAML(rawText); ok && len(clashNodes) > 0 {
+		for i := range clashNodes {
+			if clashNodes[i].ID == "" {
+				clashNodes[i].ID = fmt.Sprintf("node-%d", i+1)
+			}
+		}
+		return clashNodes, nil
+	}
+
 	var nodes []model.Node
 	lines := strings.Split(strings.ReplaceAll(rawText, "\r", ""), "\n")
 	for i, line := range lines {
