@@ -66,6 +66,11 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		SNI:         firstNonEmpty(q.Get("sni"), q.Get("peer")),
 		Host:        q.Get("host"),
 		Flow:        q.Get("flow"),
+		Mode:        q.Get("mode"),
+		Encryption:  q.Get("encryption"),
+		SpiderX:     q.Get("spx"),
+		PublicKey:   q.Get("pbk"),
+		ShortID:     q.Get("sid"),
 		Fingerprint: q.Get("fp"),
 		Insecure:    linkInsecure(q),
 		ALPN:        splitList(q.Get("alpn")),
@@ -77,6 +82,9 @@ func ParseNodeLink(link string) (*model.Node, error) {
 	}
 	if network == "tcp" || network == "raw" {
 		network = ""
+	}
+	if network == "splithttp" {
+		network = "xhttp" // splithttp 是 xhttp 旧名, xray 现行网络名为 xhttp; mode/path/host/alpn 等参数原样保留
 	}
 	node.Network = network
 	node.Path = q.Get("path")
@@ -90,8 +98,6 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		if u.User != nil {
 			node.UUID = u.User.Username()
 		}
-		node.PublicKey = q.Get("pbk")
-		node.ShortID = q.Get("sid")
 		return node, nil
 	case "trojan":
 		node.Protocol = model.ProtocolTrojan
@@ -246,6 +252,8 @@ func parseVMessLink(link string) (*model.Node, error) {
 		ALPN          string      `json:"alpn"`
 		FP            string      `json:"fp"`
 		Scy           string      `json:"scy"`
+		Mode          string      `json:"mode"`
+		Encryption    string      `json:"encryption"`
 		Insecure      interface{} `json:"insecure"`
 		AllowInsecure interface{} `json:"allowInsecure"`
 	}
@@ -277,8 +285,11 @@ func parseVMessLink(link string) (*model.Node, error) {
 		sni = data.Host
 	}
 	network := data.Net
-	if network == "tcp" {
+	if network == "tcp" || network == "raw" {
 		network = ""
+	}
+	if network == "splithttp" {
+		network = "xhttp"
 	}
 	return &model.Node{
 		Tag:         tag,
@@ -296,7 +307,9 @@ func parseVMessLink(link string) (*model.Node, error) {
 		// scy 是 VMess 加密方式 (如 aes-128-gcm): 之前直接丢弃、生成器硬编码 auto,
 		// 部分只认指定加密的服务端会握手失败; insecure/allowInsecure 同理, 之前也丢了,
 		// SNI 与证书对不上的节点 (如 CDN 前置) 会因 x509 校验失败而不通
-		Cipher:   data.Scy,
+		Cipher:     data.Scy,
+		Mode:       data.Mode,
+		Encryption: data.Encryption,
 		Insecure: tlsTruthy(data.Insecure) || tlsTruthy(data.AllowInsecure),
 	}, nil
 }

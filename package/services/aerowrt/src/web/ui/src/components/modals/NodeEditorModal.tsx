@@ -27,6 +27,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [path, setPath] = useState('');
   const [host, setHost] = useState('');
   const [flow, setFlow] = useState('');
+  const [mode, setMode] = useState('');
   const [security, setSecurity] = useState('');
   const [sni, setSni] = useState('');
   const [alpn, setAlpn] = useState('');
@@ -68,6 +69,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setPath(node?.path ?? '');
     setHost(node?.host ?? '');
     setFlow(node?.flow ?? '');
+    setMode(node?.mode ?? '');
     setSecurity(node?.security ?? '');
     setSni(node?.sni ?? '');
     setAlpn((node?.alpn ?? []).join(','));
@@ -139,6 +141,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       path,
       host,
       flow: proto === 'vless' ? flow : node?.flow ?? '',
+      mode: network === 'xhttp' ? mode : node?.mode ?? '',
       security,
       sni,
       alpn: alpn
@@ -233,6 +236,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
                 <option value="grpc">grpc</option>
                 <option value="httpupgrade">httpupgrade</option>
                 <option value="http">http</option>
+                <option value="xhttp">xhttp（走 xray 核心）</option>
               </SelectInput>
             </Field>
             <Field label="路径 (Path) / gRPC 服务名">
@@ -243,6 +247,17 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
         {!isFixedTls && !isSS ? (
           <Field label="伪装 Host (ws/h2/httpupgrade)" hint="留空则使用 SNI">
             <TextInput value={host} onChange={(e) => setHost(e.target.value)} placeholder="留空则使用 SNI" />
+          </Field>
+        ) : null}
+        {network === 'xhttp' ? (
+          <Field label="xhttp 模式 (Mode)" hint="原样透传，CDN 节点常用 auto，改动可能导致连不上">
+            <SelectInput value={mode} onChange={(e) => setMode(e.target.value)}>
+              <option value="">默认 (auto)</option>
+              <option value="auto">auto</option>
+              <option value="stream-one">stream-one</option>
+              <option value="stream-up">stream-up</option>
+              <option value="packet-up">packet-up</option>
+            </SelectInput>
           </Field>
         ) : null}
         {proto === 'vless' ? (

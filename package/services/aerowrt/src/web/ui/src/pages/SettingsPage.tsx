@@ -409,6 +409,13 @@ export function SettingsPage(): JSX.Element {
               </div>
               <Toggle checked={form.hy2_hysteria_core !== false} onChange={(v) => set('hy2_hysteria_core', v)} label="HY2 走 hysteria 核心" />
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">VLESS 等节点走 xray 核心</p>
+                <p className="text-body-sm text-secondary">开启后 VLESS/VMess/Trojan 节点由 xray 进程承载（需系统已装 xray-core）；xhttp 节点 sing-box 不支持，无论开关都强制走 xray，未装 xray 时 xhttp 节点不可用。默认关闭</p>
+              </div>
+              <Toggle checked={Boolean(form.xray_core)} onChange={(v) => set('xray_core', v)} label="VLESS 等节点走 xray 核心" />
+            </div>
           </div>
         </div>
       </Card>

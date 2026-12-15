@@ -292,6 +292,7 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.DNSHijack = data.Settings.DNSHijack
 	s.settings.KernelCNBypass = data.Settings.KernelCNBypass
 	s.settings.Hy2HysteriaCore = data.Settings.Hy2HysteriaCore
+	s.settings.XrayCore = data.Settings.XrayCore
 	if data.Settings.InboundMode == "tproxy" || data.Settings.InboundMode == "tun" {
 		s.settings.InboundMode = data.Settings.InboundMode
 	}
@@ -1303,6 +1304,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.DNSHijack = req.DNSHijack
 	s.settings.KernelCNBypass = req.KernelCNBypass
 	s.settings.Hy2HysteriaCore = req.Hy2HysteriaCore
+	s.settings.XrayCore = req.XrayCore
 	if req.InboundMode == "tproxy" || req.InboundMode == "tun" {
 		s.settings.InboundMode = req.InboundMode
 	}
@@ -1931,6 +1933,9 @@ func normalizeEditedNode(n *model.Node) {
 	if n.Network == "tcp" || n.Network == "raw" {
 		n.Network = ""
 	}
+	if n.Network == "splithttp" {
+		n.Network = "xhttp"
+	}
 	if n.Security == "none" {
 		n.Security = ""
 	}
@@ -1941,7 +1946,7 @@ func normalizeEditedNode(n *model.Node) {
 		n.Insecure = true
 	}
 	if n.Security != "reality" {
-		n.PublicKey, n.ShortID = "", ""
+		n.PublicKey, n.ShortID, n.SpiderX = "", "", ""
 	}
 	if n.Protocol != model.ProtocolHysteria2 {
 		n.Obfs, n.ObfsPassword = "", ""

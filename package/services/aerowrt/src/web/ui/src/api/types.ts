@@ -25,6 +25,9 @@ export interface Node {
   public_key?: string;
   short_id?: string;
   flow?: string;
+  mode?: string;
+  encryption?: string;
+  spider_x?: string;
   host?: string;
   insecure?: boolean;
   alpn?: string[];
@@ -118,6 +121,7 @@ export interface SystemSettings {
   dns_hijack: boolean;
   kernel_cn_bypass?: boolean;
   hy2_hysteria_core?: boolean;
+  xray_core?: boolean;
   inbound_mode?: string;
   tun_stack?: string;
   tun_mtu?: number;

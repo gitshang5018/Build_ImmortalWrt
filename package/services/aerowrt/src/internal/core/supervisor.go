@@ -56,12 +56,14 @@ type Supervisor struct {
 	lastSettings model.SystemSettings
 	lastNodes    []model.Node
 	hy2Sidecars  []*hy2Sidecar
+	xraySidecars []*xraySidecar
 	// 上次成功启动时的配置指纹 (sing-box 配置 + HY2 sidecar 配置);
 	// 订阅定时更新/规则集更新后配置没变就不重启核心, 避免周期性断流
 	appliedFingerprint string
 	// 正在运行的 HY2 sidecar 配置指纹: sing-box 重启时 sidecar 配置没变就保留进程,
 	// 不再每次跟着杀掉重连 (日志里 "received signal, shutting down" 后紧跟 connection refused)
 	hy2RunningFP string
+	xrayRunningFP string
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -180,7 +182,7 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 
 	// 如果有可用节点，尝试启动或平滑重载 Sing-box 核心
 	if len(nodes) > 0 {
-		fp := configJSON + "\n" + hy2SidecarFingerprint(settings, nodes)
+		fp := configJSON + "\n" + hy2SidecarFingerprint(settings, nodes) + "\n" + xraySidecarFingerprint(settings, nodes)
 		s.mu.Lock()
 		unchanged := s.isRunning && s.cmd != nil && fp == s.appliedFingerprint
 		hijack := s.dnsHijack
@@ -229,6 +231,7 @@ func (s *Supervisor) Start() error {
 	time.Sleep(100 * time.Millisecond)
 	// HY2 sidecar 先于 sing-box 启动, socks 端口就绪后再拉核心
 	s.startHy2SidecarsLocked()
+	s.startXraySidecarsLocked()
 
 	// 确保 /dev/net/tun 字符设备与 tun 模块就绪
 	if _, err := os.Stat("/dev/net/tun"); os.IsNotExist(err) {
@@ -275,7 +278,7 @@ func (s *Supervisor) Start() error {
 	s.isRunning = true
 	s.startedAt = time.Now()
 	if data, err := os.ReadFile(s.configPath); err == nil {
-		s.appliedFingerprint = string(data) + "\n" + hy2SidecarFingerprint(s.lastSettings, s.lastNodes)
+		s.appliedFingerprint = string(data) + "\n" + hy2SidecarFingerprint(s.lastSettings, s.lastNodes) + "\n" + xraySidecarFingerprint(s.lastSettings, s.lastNodes)
 	}
 	if cmd.Process != nil {
 		s.addLogLocked("SUCCESS", fmt.Sprintf("Sing-box core process started (PID: %d)", cmd.Process.Pid))
@@ -421,6 +424,7 @@ func (s *Supervisor) Stop() {
 	s.failCount = 0
 	s.stopProcessLocked()
 	s.stopHy2SidecarsLocked()
+	s.stopXraySidecarsLocked()
 	s.addLogLocked("INFO", "Sing-box stopped by user.")
 	// DNS 劫持随核心停止而解除: dnsmasq 恢复正常上游, 避免继续往已死的 5354 端口
 	// 转发导致全网断 DNS。

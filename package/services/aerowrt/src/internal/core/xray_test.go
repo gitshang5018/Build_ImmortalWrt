@@ -1,0 +1,161 @@
+package core
+
+import (
+	"aerowrt/internal/model"
+	"errors"
+	"net"
+	"strings"
+	"testing"
+)
+
+func stubXrayBinary(t *testing.T, path string) {
+	t.Helper()
+	old := findXrayBinary
+	findXrayBinary = func() string { return path }
+	t.Cleanup(func() { findXrayBinary = old })
+	// 节点服务器用 IP 字面量时不触发 DNS; 域名节点 stub 解析避免真实查询
+	oldLookup := hy2LookupIP
+	hy2LookupIP = func(host string) ([]net.IP, error) { return nil, errors.New("no resolve in test") }
+	t.Cleanup(func() { hy2LookupIP = oldLookup })
+}
+
+func outboundOf(t *testing.T, cfg map[string]interface{}) map[string]interface{} {
+	t.Helper()
+	obs := cfg["outbounds"].([]map[string]interface{})
+	return obs[0]
+}
+
+func TestXrayConfigXHTTPWithTLS(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	n := model.Node{
+		ID: "n1", Tag: "xhttp-cdn", Protocol: model.ProtocolVLESS,
+		Server: "203.0.113.10", Port: 443, UUID: "11111111-2222-3333-4444-555555555555",
+		Network: "xhttp", Mode: "auto", Path: "/cdn-path", Host: "cdn.example.com",
+		Security: "tls", SNI: "cdn.example.com", ALPN: []string{"h2", "http/1.1"},
+		Fingerprint: "chrome", Encryption: "none",
+	}
+	cfg := xrayClientConfig(n, 22101)
+	in := cfg["inbounds"].([]map[string]interface{})[0]
+	if in["port"] != 22101 || in["protocol"] != "socks" {
+		t.Fatalf("inbound = %v", in)
+	}
+	ob := outboundOf(t, cfg)
+	if ob["protocol"] != "vless" {
+		t.Fatalf("protocol = %v", ob["protocol"])
+	}
+	stream := ob["streamSettings"].(map[string]interface{})
+	if stream["network"] != "xhttp" || stream["security"] != "tls" {
+		t.Fatalf("stream = %v", stream)
+	}
+	xh := stream["xhttpSettings"].(map[string]interface{})
+	if xh["mode"] != "auto" || xh["path"] != "/cdn-path" || xh["host"] != "cdn.example.com" {
+		t.Fatalf("xhttpSettings 参数必须原样透传: %v", xh)
+	}
+	tlsCfg := stream["tlsSettings"].(map[string]interface{})
+	alpn := tlsCfg["alpn"].([]string)
+	if len(alpn) != 2 || alpn[0] != "h2" || alpn[1] != "http/1.1" {
+		t.Fatalf("ALPN 必须原样透传 h2,http/1.1: %v", alpn)
+	}
+	if tlsCfg["serverName"] != "cdn.example.com" {
+		t.Fatalf("serverName = %v", tlsCfg["serverName"])
+	}
+}
+
+func TestXrayConfigRealityVision(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	n := model.Node{
+		ID: "n1", Protocol: model.ProtocolVLESS, Server: "198.51.100.20", Port: 443,
+		UUID: "11111111-2222-3333-4444-555555555555", Flow: "xtls-rprx-vision",
+		Security: "reality", SNI: "www.example.com", PublicKey: "pubkey", ShortID: "abcd",
+		SpiderX: "/", Fingerprint: "chrome",
+	}
+	ob := outboundOf(t, xrayClientConfig(n, 22101))
+	stream := ob["streamSettings"].(map[string]interface{})
+	if stream["network"] != "tcp" || stream["security"] != "reality" {
+		t.Fatalf("stream = %v", stream)
+	}
+	reality := stream["realitySettings"].(map[string]interface{})
+	if reality["publicKey"] != "pubkey" || reality["shortId"] != "abcd" || reality["spiderX"] != "/" {
+		t.Fatalf("realitySettings = %v", reality)
+	}
+	settings := ob["settings"].(map[string]interface{})
+	user := settings["vnext"].([]map[string]interface{})[0]["users"].([]map[string]interface{})[0]
+	if user["flow"] != "xtls-rprx-vision" || user["encryption"] != "none" {
+		t.Fatalf("user = %v", user)
+	}
+}
+
+func TestXrayConfigWS(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	n := model.Node{
+		ID: "n1", Protocol: model.ProtocolVMess, Server: "192.0.2.30", Port: 443,
+		UUID: "11111111-2222-3333-4444-555555555555", Cipher: "aes-128-gcm",
+		Network: "ws", Path: "/ws", Host: "ws.example.com", Security: "tls", SNI: "ws.example.com",
+	}
+	ob := outboundOf(t, xrayClientConfig(n, 22102))
+	if ob["protocol"] != "vmess" {
+		t.Fatalf("protocol = %v", ob["protocol"])
+	}
+	stream := ob["streamSettings"].(map[string]interface{})
+	ws := stream["wsSettings"].(map[string]interface{})
+	if ws["path"] != "/ws" || ws["headers"].(map[string]string)["Host"] != "ws.example.com" {
+		t.Fatalf("wsSettings = %v", ws)
+	}
+}
+
+func TestXraySidecarPortsLogic(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	nodes := []model.Node{
+		{ID: "b-xhttp", Protocol: model.ProtocolVLESS, Server: "203.0.113.1", Port: 443, Network: "xhttp"},
+		{ID: "a-vless", Protocol: model.ProtocolVLESS, Server: "203.0.113.2", Port: 443},
+		{ID: "c-chain", Protocol: model.ProtocolVLESS, Server: "203.0.113.3", Port: 443, Network: "xhttp", ChainNode: "a-vless"},
+		{ID: "d-hy2", Protocol: model.ProtocolHysteria2, Server: "203.0.113.4", Port: 443},
+	}
+	// 开关关: 只有 xhttp 强制走 xray, 链式与 HY2 排除
+	ports := XraySidecarPorts(model.SystemSettings{}, nodes)
+	if len(ports) != 1 || ports["b-xhttp"] != 22101 {
+		t.Fatalf("switch off ports = %v", ports)
+	}
+	// 开关开: 普通 VLESS 也走, 按 ID 排序分配 22101+
+	ports = XraySidecarPorts(model.SystemSettings{XrayCore: true}, nodes)
+	if len(ports) != 2 || ports["a-vless"] != 22101 || ports["b-xhttp"] != 22102 {
+		t.Fatalf("switch on ports = %v", ports)
+	}
+	// 无 xray 二进制: 返回 nil (生成器对 xhttp 生成 block)
+	stubXrayBinary(t, "")
+	if ports := XraySidecarPorts(model.SystemSettings{XrayCore: true}, nodes); ports != nil {
+		t.Fatalf("no binary ports = %v", ports)
+	}
+}
+
+func TestGeneratorXHTTPBlockedWithoutXray(t *testing.T) {
+	stubXrayBinary(t, "")
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	nodes := []model.Node{
+		{ID: "n1", Tag: "xhttp-node", Protocol: model.ProtocolVLESS, Server: "203.0.113.10", Port: 443,
+			UUID: "11111111-2222-3333-4444-555555555555", Network: "xhttp", Mode: "auto", Security: "tls"},
+	}
+	cfg, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cfg, `"type": "block"`) {
+		t.Fatalf("xhttp 无 xray 时应生成 block 出站: %s", cfg)
+	}
+}
+
+func TestGeneratorXHTTPViaXraySocks(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	nodes := []model.Node{
+		{ID: "n1", Tag: "xhttp-node", Protocol: model.ProtocolVLESS, Server: "203.0.113.10", Port: 443,
+			UUID: "11111111-2222-3333-4444-555555555555", Network: "xhttp", Mode: "auto", Security: "tls"},
+	}
+	cfg, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cfg, `"server_port": 22101`) {
+		t.Fatalf("xhttp 应经 socks 22101 转发到 xray sidecar: %s", cfg)
+	}
+}

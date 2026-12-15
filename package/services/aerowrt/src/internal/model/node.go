@@ -34,6 +34,9 @@ type Node struct {
 	PublicKey     string       `json:"public_key,omitempty"`
 	ShortID       string       `json:"short_id,omitempty"`
 	Flow          string       `json:"flow,omitempty"`        // VLESS 流控, 如 xtls-rprx-vision
+	Mode          string       `json:"mode,omitempty"`        // xhttp 模式 (auto/stream-one/stream-up/packet-up), 原样透传不改
+	Encryption    string       `json:"encryption,omitempty"`  // VLESS encryption (none 或 mlkem768...), 原样透传
+	SpiderX       string       `json:"spider_x,omitempty"`    // Reality spiderX (链接 spx 参数)
 	Host          string       `json:"host,omitempty"`        // ws/http 传输的 Host 头
 	Insecure      bool         `json:"insecure,omitempty"`    // 跳过证书校验 (allowInsecure)
 	ALPN          []string     `json:"alpn,omitempty"`        // TLS ALPN
@@ -138,6 +141,7 @@ type SystemSettings struct {
 	DNSHijack            bool     `json:"dns_hijack"`                       // DNS 转发 (DNS 劫持): dnsmasq 把本地查询转发到 AeroWrt (127.0.0.1:5354), 强制所有本地 DNS 走 AeroWrt; 所有 DNS 模式均可用, MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存; 关闭时 dnsmasq 恢复正常上游
 	LocalServicePorts    string   `json:"local_service_ports"`              // 路由器本机服务端口 (逗号分隔, 如 8080,8443): 手动补充直连; 本机监听端口会自动枚举直连, 这里只需填服务尚未启动、当时未监听的端口
 	Hy2HysteriaCore      *bool    `json:"hy2_hysteria_core,omitempty"`      // HY2 节点走 hysteria 官方核心: nil=默认开 (系统装有 hysteria 时), sing-box 内置 HY2 在部分线路上速度远不如官方核心; 显式 false 回退内置
+	XrayCore             bool     `json:"xray_core,omitempty"`               // VLESS/VMess/Trojan 节点走 xray 核心 sidecar: 默认关; xhttp 节点 sing-box 不支持, 无论开关都强制走 xray (需系统装有 xray)
 	ConsolePasswordHash  string   `json:"console_password_hash,omitempty"`  // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)
 }
 
@@ -167,4 +171,9 @@ func (s SystemSettings) KernelCNBypassEnabled() bool {
 // forwarding), a missing token keeps the manual certificate in service.
 func (s SystemSettings) AcmeActive() bool {
 	return s.AcmeEnabled && strings.TrimSpace(s.AcmeDomain) != "" && strings.TrimSpace(s.AcmeDnsToken) != ""
+}
+
+// IsXHTTP 节点是否为 xhttp 传输 (sing-box 不支持, 必须由 xray 核心承载)。
+func (n Node) IsXHTTP() bool {
+	return n.Network == "xhttp" || n.Network == "splithttp"
 }

@@ -39,7 +39,7 @@ define Package/aerowrt
   SUBMENU:=Web Servers/Proxies
   TITLE:=AeroWrt Modern Transparent Proxy Suite for OpenWrt
   URL:=https://github.com/gitshang5018/Build_ImmortalWrt
-  DEPENDS:=$(GO_ARCH_DEPENDS) +sing-box +kmod-tun +ca-bundle +mosdns
+  DEPENDS:=$(GO_ARCH_DEPENDS) +sing-box +kmod-tun +ca-bundle +mosdns +xray-core
 endef
 
 define Package/aerowrt/description

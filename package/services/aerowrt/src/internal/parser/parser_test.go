@@ -89,3 +89,34 @@ func TestParseTUICAndAnyTLS(t *testing.T) {
 		t.Fatalf("anytls parse wrong: %+v", n)
 	}
 }
+
+func TestParseXHTTPLinkPreservesParams(t *testing.T) {
+	link := "vless://11111111-2222-3333-4444-555555555555@cdn.example.com:443?encryption=none&security=tls&sni=cdn.example.com&fp=chrome&alpn=h2,http/1.1&type=xhttp&host=cdn.example.com&path=%2Fcdn-path&mode=auto#xhttp-node"
+	n, err := ParseNodeLink(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Network != "xhttp" || n.Mode != "auto" || n.Path != "/cdn-path" || n.Host != "cdn.example.com" {
+		t.Fatalf("xhttp 参数丢失: %+v", n)
+	}
+	if len(n.ALPN) != 2 || n.ALPN[0] != "h2" || n.ALPN[1] != "http/1.1" {
+		t.Fatalf("ALPN 必须原样保留: %v", n.ALPN)
+	}
+	if n.Security != "tls" || n.SNI != "cdn.example.com" || n.Fingerprint != "chrome" || n.Encryption != "none" {
+		t.Fatalf("tls 参数丢失: %+v", n)
+	}
+}
+
+func TestParseSplithttpAndReality(t *testing.T) {
+	link := "vless://11111111-2222-3333-4444-555555555555@203.0.113.10:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.example.com&fp=chrome&pbk=pubkey&sid=abcd&spx=%2F&type=splithttp&mode=stream-one#reality-xhttp"
+	n, err := ParseNodeLink(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Network != "xhttp" || n.Mode != "stream-one" {
+		t.Fatalf("splithttp 应归一为 xhttp 且保留 mode: %+v", n)
+	}
+	if n.PublicKey != "pubkey" || n.ShortID != "abcd" || n.SpiderX != "/" || n.Flow != "xtls-rprx-vision" {
+		t.Fatalf("reality 参数丢失: %+v", n)
+	}
+}
