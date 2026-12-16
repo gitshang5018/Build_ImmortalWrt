@@ -1166,13 +1166,13 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, nodes []model
 	if ips := normalizeSourceCIDRs(settings.DeviceProxyIPs); len(ips) > 0 {
 		rules = append(rules, map[string]interface{}{"source_ip_cidr": ips, "outbound": "proxy"})
 	}
-	if directDomains := cleanRuleList(settings.DirectDomains); len(directDomains) > 0 {
+	if directDomains := normalizeDomainList(settings.DirectDomains); len(directDomains) > 0 {
 		rules = append(rules, map[string]interface{}{"domain_suffix": directDomains, "outbound": "direct"})
 	}
 	if directIPs := cleanRuleList(settings.DirectIPs); len(directIPs) > 0 {
 		rules = append(rules, map[string]interface{}{"ip_cidr": directIPs, "outbound": "direct"})
 	}
-	if proxyDomains := cleanRuleList(settings.ProxyDomains); len(proxyDomains) > 0 {
+	if proxyDomains := normalizeDomainList(settings.ProxyDomains); len(proxyDomains) > 0 {
 		rules = append(rules, map[string]interface{}{"domain_suffix": proxyDomains, "outbound": "proxy"})
 	}
 	if proxyIPs := cleanRuleList(settings.ProxyIPs); len(proxyIPs) > 0 {
@@ -1693,11 +1693,44 @@ func parseHostsEntries(list []string) (map[string][]string, []string) {
 // 否则客户端拿到 198.18 假 IP, 路由层 domain_suffix 虽命中 direct,
 // direct 出站却去拨假 IP, 表现为"加了直连域名反而连不上"。
 func directDomainDNSRule(settings model.SystemSettings, serverTag string) []map[string]interface{} {
-	domains := cleanRuleList(settings.DirectDomains)
+	domains := normalizeDomainList(settings.DirectDomains)
 	if len(domains) == 0 {
 		return nil
 	}
-	return []map[string]interface{}{{"domain_suffix": domains, "server": serverTag}}
+	// disable_cache: 域名加入直连前可能已被 Fake-IP 分配并缓存 (乐观缓存/cache_file),
+	// 不禁用缓存时旧假 IP 应答会绕过本规则继续命中, 表现为"加了直连还是 198.18"。
+	return []map[string]interface{}{{"domain_suffix": domains, "server": serverTag, "disable_cache": true}}
+}
+
+// normalizeDomainList 规范化用户填写的域名后缀列表: 去 scheme/路径/端口/通配符/
+// 前导点/尾点并转小写, 去重。用户常粘贴 https://cf.example.com/ 或 *.example.com,
+// 原样写进 domain_suffix 永远匹配不上, 直连/Fake-IP 排除静默失效。
+func normalizeDomainList(items []string) []string {
+	seen := map[string]bool{}
+	result := []string{}
+	for _, it := range cleanRuleList(items) {
+		d := strings.ToLower(strings.TrimSpace(it))
+		if i := strings.Index(d, "://"); i >= 0 {
+			d = d[i+3:]
+		}
+		if i := strings.IndexAny(d, "/?#"); i >= 0 {
+			d = d[:i]
+		}
+		if i := strings.LastIndex(d, "@"); i >= 0 {
+			d = d[i+1:]
+		}
+		if host, _, err := net.SplitHostPort(d); err == nil {
+			d = host
+		}
+		d = strings.TrimPrefix(d, "*.")
+		d = strings.Trim(d, ".")
+		if d == "" || seen[d] {
+			continue
+		}
+		seen[d] = true
+		result = append(result, d)
+	}
+	return result
 }
 
 // reservedDomainRule: RFC 6761/6762/8375 保留域名直接回 NXDOMAIN, 不进 fakeip。
