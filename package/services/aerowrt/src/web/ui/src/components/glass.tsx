@@ -247,10 +247,10 @@ export function NodeCard({
         {statusBadge}
         {chainName ? (
           <span
-            className="max-w-[140px] truncate rounded-full bg-[#A855F7]/15 px-2 py-0.5 text-label-md text-[#7E22CE] dark:text-[#D8B4FE]"
-            title={`链式前置：${chainName}`}
+            className="max-w-full truncate rounded-full bg-[#A855F7]/15 px-2 py-0.5 text-label-md text-[#7E22CE] dark:text-[#D8B4FE]"
+            title={`链式组合：${chainName} → ${node.tag}`}
           >
-            链式 · {chainName}
+            {chainName} → {node.tag}
           </span>
         ) : null}
       </div>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Node } from '../api/types';
 import { NODE_STATUS_LABELS } from '../data/labels';
 import { useApp } from '../state/appStore';
-import { Badge, NodeCard, SegmentedControl } from '../components/glass';
+import { Badge, NodeCard, ProtocolBadge, SegmentedControl } from '../components/glass';
 import { Button, Card, EmptyState, Icon, TextInput } from '../components/ui';
 import { ChainModal } from '../components/modals/ChainModal';
 import { ImportModal } from '../components/modals/ImportModal';
@@ -30,6 +30,7 @@ export function NodesPage(): JSX.Element {
     const tabs: { value: string; label: string }[] = [
       { value: 'all', label: `全部 ${nodes.length}` },
       { value: 'manual', label: `手动 ${nodes.filter((n) => !n.sub_id).length}` },
+      { value: 'chain', label: `链式组合 ${nodes.filter((n) => n.chain_node).length}` },
     ];
     for (const sub of subscriptions) {
       const count = nodes.filter((n) => n.sub_id === sub.id).length;
@@ -46,6 +47,8 @@ export function NodesPage(): JSX.Element {
         ? nodes
         : sourceTab === 'manual'
           ? nodes.filter((n) => !n.sub_id)
+          : sourceTab === 'chain'
+            ? nodes.filter((n) => n.chain_node)
           : sourceTab === 'orphan'
             ? nodes.filter((n) => n.sub_id && !subscriptions.some((sub) => sub.id === n.sub_id))
             : nodes.filter((n) => n.sub_id === sourceTab);
@@ -200,10 +203,46 @@ export function NodesPage(): JSX.Element {
         </div>
       ) : null}
 
+      {sourceTab === 'chain' && nodes.some((n) => n.chain_node) ? (
+        <Card>
+          <div className="flex flex-col gap-2">
+            <h2 className="text-label-lg font-medium text-ink">链式组合（前置节点 → 落地节点）</h2>
+            {nodes
+              .filter((n) => n.chain_node)
+              .map((n) => {
+                const parent = nodes.find((p) => p.id === n.chain_node);
+                return (
+                  <div
+                    key={n.id}
+                    className="glass-card flex flex-wrap items-center gap-2 px-3 py-2"
+                  >
+                    {parent ? (
+                      <>
+                        <ProtocolBadge protocol={parent.protocol} />
+                        <span className="max-w-[180px] truncate text-body-md text-ink" title={parent.tag}>{parent.tag}</span>
+                      </>
+                    ) : (
+                      <Badge tone="error">前置节点已删除</Badge>
+                    )}
+                    <span aria-hidden="true" className="text-secondary">→</span>
+                    <ProtocolBadge protocol={n.protocol} />
+                    <span className="max-w-[180px] truncate text-body-md font-medium text-ink" title={n.tag}>{n.tag}</span>
+                    {n.id === activeNodeId ? <Badge tone="success">活跃中</Badge> : null}
+                    <span className="ml-auto flex gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => openChain(n)}>编辑前置</Button>
+                      <Button variant="ghost" size="sm" onClick={() => openEdit(n)}>编辑节点</Button>
+                    </span>
+                  </div>
+                );
+              })}
+          </div>
+        </Card>
+      ) : null}
+
       {filtered.length === 0 ? (
         <Card>
           <EmptyState
-            message={nodes.length === 0 ? '暂无节点，请先导入订阅或手动添加节点' : '没有匹配的节点'}
+            message={nodes.length === 0 ? '暂无节点，请先导入订阅或手动添加节点' : sourceTab === 'chain' ? '暂无链式组合，在节点卡上点「链式」给落地节点挂前置' : '没有匹配的节点'}
             actionLabel={nodes.length === 0 ? '导入订阅 / 节点' : undefined}
             onAction={nodes.length === 0 ? () => setImportOpen(true) : undefined}
           />
