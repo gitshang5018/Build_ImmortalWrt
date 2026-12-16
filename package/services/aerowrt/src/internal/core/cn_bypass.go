@@ -107,7 +107,7 @@ func (s *Supervisor) EnsureCNBypass() {
 	s.ensureCNBypass()
 }
 
-// ensureCNBypass 按开关状态建立或清除内核级 CN 绕过。幂等, 可反复调用。
+// ensureCNBypass 建立内核级 CN 绕过 (常开, 仅 bypass_cn 模式); 非 bypass_cn 时清除。幂等, 可反复调用。
 func (s *Supervisor) ensureCNBypass() {
 	if runtime.GOOS != "linux" {
 		return
@@ -239,7 +239,7 @@ func (s *Supervisor) deleteCNBypassRules() {
 }
 
 // cleanCNBypass 清除内核级 CN 绕过 (运行时规则/集合 + fw4 include 文件)。
-// 开关关闭或路由模式不是 bypass_cn 时调用; 核心停止时不清除 (标记走 main 表
+// 路由模式不是 bypass_cn 时调用; 核心停止时不清除 (标记走 main 表
 // 在无 TUN 时与正常路由一致, 无害, 且免去每次重启重载 5400 段集合)。
 func (s *Supervisor) cleanCNBypass() {
 	s.mu.RLock()

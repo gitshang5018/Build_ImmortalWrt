@@ -290,7 +290,9 @@ func (s *Server) LoadFromStorage() error {
 	s.settings.BlockDoH = data.Settings.BlockDoH
 	s.settings.BlockDoT = data.Settings.BlockDoT
 	s.settings.DNSHijack = data.Settings.DNSHijack
-	s.settings.KernelCNBypass = data.Settings.KernelCNBypass
+	// 内核级 CN 绕过写死常开: 存量 store 的旧值忽略并迁移为 true
+	cnBypassOn := true
+	s.settings.KernelCNBypass = &cnBypassOn
 	s.settings.Hy2HysteriaCore = data.Settings.Hy2HysteriaCore
 	s.settings.XrayCore = data.Settings.XrayCore
 	if data.Settings.InboundMode == "tproxy" || data.Settings.InboundMode == "tun" {
@@ -1293,7 +1295,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.settings.BlockDoH = req.BlockDoH
 	s.settings.BlockDoT = req.BlockDoT
 	s.settings.DNSHijack = req.DNSHijack
-	s.settings.KernelCNBypass = req.KernelCNBypass
+	// 内核级 CN 绕过写死常开: 请求里的旧字段忽略, 恒存 true
+	cnBypassOn := true
+	s.settings.KernelCNBypass = &cnBypassOn
 	s.settings.Hy2HysteriaCore = req.Hy2HysteriaCore
 	s.settings.XrayCore = req.XrayCore
 	if req.InboundMode == "tproxy" || req.InboundMode == "tun" {

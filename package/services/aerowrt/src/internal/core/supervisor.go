@@ -42,7 +42,7 @@ type Supervisor struct {
 	dnsHijack bool
 	// DNAT 绕行告警只报一次 (成功后重置), 避免每次重应用都刷 WARN
 	dnatBypassWarned bool
-	// 内核级 CN 绕过开关 (settings.KernelCNBypassEnabled && bypass_cn, ApplyConfigWithGroups 写入)
+	// 内核级 CN 绕过常开 (仅 bypass_cn 模式生效, ApplyConfigWithGroups 写入)
 	cnBypass bool
 	// 已加载的 cn-ip.txt 内容哈希, 相同则不重复加载集合
 	cnBypassHash string

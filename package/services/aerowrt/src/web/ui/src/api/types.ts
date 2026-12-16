@@ -121,6 +121,7 @@ export interface SystemSettings {
   dot_tls: boolean;
   adg_port: number;
   dns_hijack: boolean;
+  // 已废弃: 内核级 CN 绕过写死常开, 仅兼容存量 store, 前端不再展示/修改
   kernel_cn_bypass?: boolean;
   hy2_hysteria_core?: boolean;
   xray_core?: boolean;

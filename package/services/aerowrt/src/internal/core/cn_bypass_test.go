@@ -39,13 +39,14 @@ func TestCNBypassNftText(t *testing.T) {
 	}
 }
 
-func TestKernelCNBypassDefault(t *testing.T) {
+func TestKernelCNBypassAlwaysOn(t *testing.T) {
 	if !(model.SystemSettings{}).KernelCNBypassEnabled() {
-		t.Fatal("nil must default to enabled")
+		t.Fatal("nil must be enabled")
 	}
+	// 写死常开: 存量 store 的显式 false 也忽略
 	off := false
-	if (model.SystemSettings{KernelCNBypass: &off}).KernelCNBypassEnabled() {
-		t.Fatal("explicit false must disable")
+	if !(model.SystemSettings{KernelCNBypass: &off}).KernelCNBypassEnabled() {
+		t.Fatal("explicit false must be ignored (always on)")
 	}
 	on := true
 	if !(model.SystemSettings{KernelCNBypass: &on}).KernelCNBypassEnabled() {

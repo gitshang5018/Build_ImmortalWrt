@@ -1,6 +1,7 @@
 import type { RoutingMode, StrategyMode, SystemSettings } from '../../api/types';
 import { AUTO_UPDATE_OPTIONS, ROUTING_MODE_OPTIONS, STRATEGY_MODE_OPTIONS, URLTEST_INTERVAL_OPTIONS } from '../../data/labels';
 import { Card, Field, SectionHeader, SelectInput, TextInput } from '../../components/ui';
+import { Badge } from '../../components/glass';
 import { SettingsLoading, SettingsSaveBar, ToggleBox, ToggleRow, useSettingsForm } from './shared';
 
 // 本页拥有的字段 (保存时只覆盖这些, 其余取服务器最新值, 见 shared.tsx)
@@ -13,12 +14,11 @@ const OWNED_KEYS: readonly (keyof SystemSettings)[] = [
   'test_url',
   'urltest_interval_mins',
   'auto_update_sub_hours',
-  'kernel_cn_bypass',
   'hy2_hysteria_core',
   'xray_core',
 ];
 
-// 分流设置: 分流模式、入站模式、TUN 协议栈/MTU、出站策略、内核级 CN 绕过、HY2/xray 核心开关
+// 分流设置: 分流模式、入站模式、TUN 协议栈/MTU、出站策略、HY2/xray 核心开关 (内核级 CN 绕过常开, 仅状态展示)
 // (测速地址/自动测速间隔/订阅自动更新与出站策略相关, 一并放在本页)
 export function RoutingSettingsPage(): JSX.Element {
   const { form, set, saving, saveMsg, saveOk, handleSave } = useSettingsForm(OWNED_KEYS);
@@ -70,13 +70,15 @@ export function RoutingSettingsPage(): JSX.Element {
           </div>
 
           <ToggleBox>
-            <ToggleRow
-              title="内核级 CN 绕过（NSS 硬件加速）"
-              description="中国 IP 流量在内核层直接走主路由、不进 TUN，国内直连可被 NSS/ECM 硬件加速，大幅降低 CPU 占用；仅 bypass_cn 分流模式生效，默认开启。代理流量不受影响；自定义「代理 IP」若落在国内段内将不再走代理"
-              checked={form.kernel_cn_bypass !== false}
-              onChange={(v) => set('kernel_cn_bypass', v)}
-              label="内核级 CN 绕过"
-            />
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-body-md text-ink">内核级 CN 绕过（NSS 硬件加速）</p>
+                <p className="text-body-sm text-secondary">
+                  中国 IP 流量在内核层直接走主路由、不进 TUN，国内直连可被 NSS/ECM 硬件加速，大幅降低 CPU 占用；仅 bypass_cn 分流模式生效。代理流量不受影响；自定义「代理 IP」若落在国内段内将不再走代理
+                </p>
+              </div>
+              <Badge tone="success">常开</Badge>
+            </div>
             <ToggleRow
               title="HY2 节点走 hysteria 官方核心"
               description="sing-box 内置 HY2 在部分线路上速度远不如 hysteria 官方核心；开启后 HY2 节点由 hysteria 进程承载（需系统已装 hysteria，如 PassWall 自带），未装时自动回退内置。默认开启"
