@@ -268,7 +268,7 @@ export function StatusPill({ tone, children, pulse = false }: StatusPillProps): 
   );
 }
 
-// ---- 延迟徽章（等宽字体色码：<100ms 绿、100–300ms 琥珀、>300ms/超时 红） ----
+// ---- 延迟徽章（等宽字体色码：<300ms 绿、300–800ms 黄、>800ms/超时 红） ----
 export interface DelayBadgeProps {
   readonly delayMs: number;
 }
@@ -284,7 +284,7 @@ export function DelayBadge({ delayMs }: DelayBadgeProps): JSX.Element {
   if (delayMs === 0) {
     return <StatusPill tone="neutral">未测速</StatusPill>;
   }
-  const tone: PillTone = delayMs < 100 ? 'success' : delayMs <= 300 ? 'warning' : 'error';
+  const tone: PillTone = delayMs < 300 ? 'success' : delayMs <= 800 ? 'warning' : 'error';
   return (
     <span className="font-mono">
       <StatusPill tone={tone}>{`${delayMs}ms`}</StatusPill>

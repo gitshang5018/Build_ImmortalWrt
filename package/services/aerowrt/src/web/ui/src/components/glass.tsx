@@ -99,7 +99,7 @@ export function ProtocolBadge({ protocol }: { readonly protocol: string }): JSX.
 }
 
 /**
- * 延迟徽标（等宽字体色码）：<100ms 绿、100–300ms 琥珀、>300ms 红、
+ * 延迟徽标（等宽字体色码）：<300ms 绿、300–800ms 黄、>800ms 红、
  * -1 超时/失败红、0 未测速中性。
  */
 export function LatencyBadge({ delayMs }: { readonly delayMs: number }): JSX.Element {
@@ -111,7 +111,7 @@ export function LatencyBadge({ delayMs }: { readonly delayMs: number }): JSX.Ele
     );
   }
   if (delayMs === 0) return <Badge tone="neutral" mono>未测速</Badge>;
-  const tone: BadgeTone = delayMs < 100 ? 'success' : delayMs <= 300 ? 'warning' : 'error';
+  const tone: BadgeTone = delayMs < 300 ? 'success' : delayMs <= 800 ? 'warning' : 'error';
   return (
     <Badge tone={tone} mono>
       {`${delayMs}ms`}
