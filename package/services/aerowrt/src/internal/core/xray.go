@@ -10,14 +10,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
 
-// VLESS/VMess/Trojan 节点走 xray 核心 (sidecar), 模式与 HY2 hysteria sidecar 一致:
-// sing-box 不支持 xhttp 传输, xhttp 节点必须由 xray 承载; 其他 VLESS 等节点
-// 在设置开关开启时也可走 xray (Reality/Vision、xhttp 是 xray 原生主场)。
+// VLESS/VMess/Trojan/HY2 节点走 xray 核心 (sidecar):
+// sing-box 不支持 xhttp 传输, xhttp 节点必须由 xray 承载; HY2 节点强制走
+// xray (26.x 原生 hysteria outbound, 2026-12-16 路由器实测 9-12 Mbps,
+// 取代原 hysteria 官方核心 sidecar, 只留 sing-box + xray 两核);
+// 其他 VLESS 等节点在设置开关开启时也可走 xray (Reality/Vision 原生主场)。
 // sing-box 以 socks 出站转发到 xray 本地端口 (含 UDP)。
 // 节点参数 (mode/path/host/ALPN/flow 等) 原样透传: 实机验证 ALPN h2,http/1.1 +
 // mode auto 是某 CDN xhttp 节点唯一能通的组合, 改动任一参数即断。
@@ -38,6 +41,12 @@ func xrayEligible(settings model.SystemSettings, n model.Node) bool {
 	if n.ChainNode != "" {
 		return false // 链式节点走 sing-box detour, 不进 sidecar
 	}
+	if n.Protocol == model.ProtocolHysteria2 {
+		// HY2 强制走 xray; 带 obfs (salamander) 的节点 xray 配置格式
+		// (finalmask) 未实机验证, 回退 sing-box 内置并在启动时打日志,
+		// 不静默生成可能连不上的配置
+		return n.Obfs == ""
+	}
 	switch n.Protocol {
 	case model.ProtocolVLESS, model.ProtocolVMess, model.ProtocolTrojan:
 	default:
@@ -47,16 +56,16 @@ func xrayEligible(settings model.SystemSettings, n model.Node) bool {
 }
 
 // XraySidecarPorts 返回 nodeID -> 本地 socks 端口; 不走 sidecar 时返回 nil。
-// xhttp 节点强制走 xray (与开关无关); 无 xray 二进制时返回 nil 并记日志,
-// 生成器会对 xhttp 节点生成 block 出站, 不会静默生成 sing-box 跑不了的配置。
+// xhttp 与 HY2 节点强制走 xray (与开关无关); 无 xray 二进制时返回 nil 并记日志,
+// 生成器会对 xhttp 节点生成 block 出站、HY2 回退 sing-box 内置, 不静默失败。
 func XraySidecarPorts(settings model.SystemSettings, nodes []model.Node) map[string]int {
 	var ids []string
-	hasXHTTP := false
+	hasForced := false
 	for _, n := range validNodes(nodes, false) {
 		if xrayEligible(settings, n) {
 			ids = append(ids, n.ID)
-			if n.IsXHTTP() {
-				hasXHTTP = true
+			if n.IsXHTTP() || n.Protocol == model.ProtocolHysteria2 {
+				hasForced = true
 			}
 		}
 	}
@@ -64,8 +73,8 @@ func XraySidecarPorts(settings model.SystemSettings, nodes []model.Node) map[str
 		return nil
 	}
 	if findXrayBinary() == "" {
-		if hasXHTTP {
-			log.Printf("[WARN] 存在 xhttp 节点但系统未安装 xray 核心 (/usr/bin/xray), xhttp 节点将不可用; 请安装 xray-core")
+		if hasForced {
+			log.Printf("[WARN] 存在 xhttp/HY2 节点但系统未安装 xray 核心 (/usr/bin/xray), xhttp 节点不可用、HY2 回退 sing-box 内置; 请安装 xray-core")
 		}
 		return nil
 	}
@@ -79,7 +88,7 @@ func XraySidecarPorts(settings model.SystemSettings, nodes []model.Node) map[str
 
 // xrayClientConfig 生成 xray 客户端 JSON 配置: socks 入站 + 单节点出站。
 func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
-	// 与 hysteria sidecar 相同: 预解析真实 IP 避免 Fake-IP 与 TUN 自环 (见 hy2resolve.go),
+	// 预解析真实 IP 避免 Fake-IP 与 TUN 自环 (见 hy2resolve.go),
 	// SNI/Host 头保持原域名, 其余参数原样透传。
 	address := n.Server
 	if ip := hy2DialIP(resolveHy2Server(n.Server)); ip != "" {
@@ -92,6 +101,10 @@ func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
 	host := n.Host
 	if host == "" {
 		host = sni
+	}
+
+	if n.Protocol == model.ProtocolHysteria2 {
+		return xrayHysteriaConfig(n, address, sni, socksPort)
 	}
 
 	network := n.Network
@@ -247,6 +260,73 @@ func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
 	}
 }
 
+// xrayHysteriaConfig 生成 HY2 节点的 xray 客户端配置。
+// 格式 (xray 26.x, 2026-12-16 路由器实测连通): protocol hysteria +
+// settings{version:2,address,port} + streamSettings{network:hysteria,
+// security:tls, tlsSettings{serverName,pinnedPeerCertSha256},
+// hysteriaSettings{version:2,auth}}。
+// pin: 部分机场服务端强制证书 pin, pinnedPeerCertSha256 用去掉冒号的 hex
+// (pin 本身即替代证书链校验); 无 pin 时不写 allowInsecure (新版 xray 已
+// 移除该字段, 写了会报错), 按正常证书校验走, insecure 节点在启动日志提示。
+// 带宽: up/down 填了才映射 Brutal (congestion:brutal + up/down "Nmbps");
+// 端口跳跃: hysteriaSettings.udphop{port,interval} (旧字段名, 新版仍接受)。
+func xrayHysteriaConfig(n model.Node, address, sni string, socksPort int) map[string]interface{} {
+	tlsCfg := map[string]interface{}{"serverName": sni}
+	if pin := strings.ReplaceAll(strings.TrimSpace(n.PinSHA256), ":", ""); pin != "" {
+		tlsCfg["pinnedPeerCertSha256"] = pin
+	}
+	if len(n.ALPN) > 0 {
+		tlsCfg["alpn"] = n.ALPN
+	}
+	hyCfg := map[string]interface{}{"version": 2, "auth": n.Password}
+	if n.UpMbps > 0 || n.DownMbps > 0 {
+		hyCfg["congestion"] = "brutal"
+		if n.UpMbps > 0 {
+			hyCfg["up"] = fmt.Sprintf("%dmbps", n.UpMbps)
+		}
+		if n.DownMbps > 0 {
+			hyCfg["down"] = fmt.Sprintf("%dmbps", n.DownMbps)
+		}
+	}
+	if ports := splitList(n.ServerPorts); len(ports) > 0 {
+		hop := map[string]interface{}{"port": strings.ReplaceAll(ports[0], ":", "-")}
+		if n.HopInterval != "" {
+			secs := strings.TrimSuffix(strings.TrimSpace(n.HopInterval), "s")
+			if v, err := strconv.Atoi(secs); err == nil && v > 0 {
+				hop["interval"] = v
+			}
+		}
+		hyCfg["udphop"] = hop
+	}
+	outbound := map[string]interface{}{
+		"tag":      "proxy",
+		"protocol": "hysteria",
+		"settings": map[string]interface{}{
+			"version": 2, "address": address, "port": n.Port,
+		},
+		"streamSettings": map[string]interface{}{
+			"network":          "hysteria",
+			"security":         "tls",
+			"tlsSettings":      tlsCfg,
+			"hysteriaSettings": hyCfg,
+		},
+	}
+	return map[string]interface{}{
+		"log": map[string]interface{}{"loglevel": "warning"},
+		"inbounds": []map[string]interface{}{{
+			"tag":      "socks-in",
+			"listen":   "127.0.0.1",
+			"port":     socksPort,
+			"protocol": "socks",
+			"settings": map[string]interface{}{"udp": true},
+		}},
+		"outbounds": []map[string]interface{}{
+			outbound,
+			{"tag": "direct", "protocol": "freedom"},
+		},
+	}
+}
+
 // xraySidecarFingerprint 汇总全部 xray sidecar 的端口与配置, 用于判断是否需要重启。
 func xraySidecarFingerprint(settings model.SystemSettings, nodes []model.Node) string {
 	ports := XraySidecarPorts(settings, nodes)
@@ -275,7 +355,7 @@ func xraySidecarFingerprint(settings model.SystemSettings, nodes []model.Node) s
 }
 
 // xraySidecarDirectCIDRs 返回走 xray sidecar 的节点服务器 IP, 供路由首条直连
-// (与 hy2SidecarDirectCIDRs 相同原因: 本机进程流量不能进 TUN 套娃/自环)。
+// (本机进程流量不能进 TUN 套娃/自环)。
 func xraySidecarDirectCIDRs(settings model.SystemSettings, nodes []model.Node) []string {
 	ports := XraySidecarPorts(settings, nodes)
 	if len(ports) == 0 {
@@ -321,12 +401,28 @@ func (s *Supervisor) startXraySidecarsLocked() {
 		return
 	}
 	s.stopXraySidecarsLocked()
+	// HY2 特殊情况明确提示, 不静默失败
+	for _, n := range s.lastNodes {
+		if n.Protocol != model.ProtocolHysteria2 || n.ChainNode != "" {
+			continue
+		}
+		if n.Obfs != "" {
+			s.addLogLocked("WARN", fmt.Sprintf("HY2 节点 %s 带 obfs (%s), xray 格式未实机验证, 回退 sing-box 内置 HY2", n.Tag, n.Obfs))
+		} else if n.Insecure && n.PinSHA256 == "" {
+			s.addLogLocked("WARN", fmt.Sprintf("HY2 节点 %s 为 insecure 且无证书 pin: 新版 xray 已移除 allowInsecure, 将按正常证书校验连接, 自签证书节点可能连不上 (建议补 pinSHA256)", n.Tag))
+		}
+	}
 	ports := XraySidecarPorts(s.lastSettings, s.lastNodes)
 	if len(ports) == 0 {
-		// xhttp 节点存在但无 xray 核心时给出明确状态, 不静默
+		// xhttp/HY2 节点存在但无 xray 核心时给出明确状态, 不静默
 		for _, n := range s.lastNodes {
-			if n.IsXHTTP() && n.ChainNode == "" {
+			if n.ChainNode != "" {
+				continue
+			}
+			if n.IsXHTTP() {
 				s.addLogLocked("WARN", fmt.Sprintf("xhttp 节点 %s 需要 xray 核心, 但系统未安装 xray (/usr/bin/xray), 该节点不可用", n.Tag))
+			} else if n.Protocol == model.ProtocolHysteria2 && n.Obfs == "" {
+				s.addLogLocked("WARN", fmt.Sprintf("HY2 节点 %s 未装 xray 核心, 回退 sing-box 内置 HY2 (速度可能较慢)", n.Tag))
 			}
 		}
 		return
@@ -396,7 +492,7 @@ func (s *Supervisor) launchXraySidecarLocked(sc *xraySidecar, bin string) error 
 	return nil
 }
 
-// watchXraySidecar 在 sidecar 意外退出时按指数退避重启 (与 hysteria sidecar 一致)。
+// watchXraySidecar 在 sidecar 意外退出时按指数退避重启。
 func (s *Supervisor) watchXraySidecar(sc *xraySidecar, cmd *exec.Cmd, bin string) {
 	err := cmd.Wait()
 	for {

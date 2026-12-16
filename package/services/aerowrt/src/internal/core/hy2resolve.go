@@ -1,18 +1,16 @@
 package core
 
 import (
-	"aerowrt/internal/model"
 	"context"
 	"net"
-	"sort"
 	"sync"
 	"time"
 )
 
-// HY2 sidecar 的节点地址在 AeroWrt 侧预先解析成真实 IP, 并让 sing-box 对这些 IP 直连。
+// sidecar (xray) 的节点地址在 AeroWrt 侧预先解析成真实 IP, 并让 sing-box 对这些 IP 直连。
 //
 // 问题 (2026-12-13 分析, YouTube 几乎无速度, PassWall 正常):
-//   1. hysteria 是路由器本机进程, 用系统解析器 (dnsmasq -> sing-box) 解析节点域名。
+//   1. sidecar 是路由器本机进程, 用系统解析器 (dnsmasq -> sing-box) 解析节点域名。
 //      非 CN 域名在 Fake-IP 开启时拿到 198.18.x.x 假 IP, hysteria 连的是假 IP。
 //   2. TUN auto_route 会接管本机流量: hysteria 发往节点的 QUIC 包进 tun0, 被
 //      sing-box 当成普通流量按 fakeip/final 规则送去 proxy 出站 —— 选中别的节点时
@@ -95,31 +93,4 @@ func hy2DialIP(ips []net.IP) string {
 		return ips[0].String()
 	}
 	return ""
-}
-
-// hy2SidecarDirectCIDRs 返回所有走 sidecar 的 HY2 节点服务器 IP (/32 或 /128), 供路由直连。
-func hy2SidecarDirectCIDRs(settings model.SystemSettings, nodes []model.Node) []string {
-	ports := Hy2SidecarPorts(settings, nodes)
-	if len(ports) == 0 {
-		return nil
-	}
-	seen := map[string]bool{}
-	var out []string
-	for _, n := range nodes {
-		if _, ok := ports[n.ID]; !ok {
-			continue
-		}
-		for _, ip := range resolveHy2Server(n.Server) {
-			cidr := ip.String() + "/32"
-			if ip.To4() == nil {
-				cidr = ip.String() + "/128"
-			}
-			if !seen[cidr] {
-				seen[cidr] = true
-				out = append(out, cidr)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
 }

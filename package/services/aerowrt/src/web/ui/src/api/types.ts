@@ -123,6 +123,7 @@ export interface SystemSettings {
   dns_hijack: boolean;
   // 已废弃: 内核级 CN 绕过写死常开, 仅兼容存量 store, 前端不再展示/修改
   kernel_cn_bypass?: boolean;
+  // 已废弃: HY2 改走 xray sidecar, 仅兼容存量 store, 前端不再展示/修改
   hy2_hysteria_core?: boolean;
   xray_core?: boolean;
   inbound_mode?: string;

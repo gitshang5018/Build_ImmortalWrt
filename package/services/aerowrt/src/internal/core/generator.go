@@ -716,17 +716,8 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			}
 
 		case model.ProtocolHysteria2:
-			if port, ok := Hy2SidecarPorts(settings, nodes)[n.ID]; ok {
-				// 走 hysteria 官方核心 sidecar: sing-box 以 socks 转发 (含 UDP)
-				ob = map[string]interface{}{
-					"tag":         n.Tag,
-					"type":        "socks",
-					"server":      "127.0.0.1",
-					"server_port": port,
-					"version":     "5",
-				}
-				break
-			}
+			// 正常 HY2 已在上方经 xray sidecar socks 转发; 走到这里的是
+			// 带 obfs / 链式 / 未装 xray 的回退 sing-box 内置 HY2
 			ob["type"] = "hysteria2"
 			ob["password"] = n.Password
 			t := tlsBlock(n, sni)
@@ -1141,7 +1132,7 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, nodes []model
 	rules := []map[string]interface{}{}
 	// HY2 sidecar (hysteria 本机进程) 发往节点的流量必须直连: 放在 sniff 之前,
 	// 不嗅探、不被「拒绝 QUIC」误伤、不落入 fakeip/final 代理 (TUN 下会套娃或自环)
-	sidecarCIDRs := append(hy2SidecarDirectCIDRs(settings, nodes), xraySidecarDirectCIDRs(settings, nodes)...)
+	sidecarCIDRs := xraySidecarDirectCIDRs(settings, nodes)
 	if len(sidecarCIDRs) > 0 {
 		rules = append(rules, map[string]interface{}{"ip_cidr": sidecarCIDRs, "outbound": "direct"})
 	}

@@ -14,11 +14,10 @@ const OWNED_KEYS: readonly (keyof SystemSettings)[] = [
   'test_url',
   'urltest_interval_mins',
   'auto_update_sub_hours',
-  'hy2_hysteria_core',
   'xray_core',
 ];
 
-// 分流设置: 分流模式、入站模式、TUN 协议栈/MTU、出站策略、HY2/xray 核心开关 (内核级 CN 绕过常开, 仅状态展示)
+// 分流设置: 分流模式、入站模式、TUN 协议栈/MTU、出站策略、xray 核心开关 (内核级 CN 绕过常开, 仅状态展示; HY2/xhttp 强制走 xray)
 // (测速地址/自动测速间隔/订阅自动更新与出站策略相关, 一并放在本页)
 export function RoutingSettingsPage(): JSX.Element {
   const { form, set, saving, saveMsg, saveOk, handleSave } = useSettingsForm(OWNED_KEYS);
@@ -80,15 +79,8 @@ export function RoutingSettingsPage(): JSX.Element {
               <Badge tone="success">常开</Badge>
             </div>
             <ToggleRow
-              title="HY2 节点走 hysteria 官方核心"
-              description="sing-box 内置 HY2 在部分线路上速度远不如 hysteria 官方核心；开启后 HY2 节点由 hysteria 进程承载（需系统已装 hysteria，如 PassWall 自带），未装时自动回退内置。默认开启"
-              checked={form.hy2_hysteria_core !== false}
-              onChange={(v) => set('hy2_hysteria_core', v)}
-              label="HY2 走 hysteria 核心"
-            />
-            <ToggleRow
               title="VLESS 等节点走 xray 核心"
-              description="开启后 VLESS/VMess/Trojan 节点由 xray 进程承载（需系统已装 xray-core）；xhttp 节点 sing-box 不支持，无论开关都强制走 xray，未装 xray 时 xhttp 节点不可用。默认关闭"
+              description="开启后 VLESS/VMess/Trojan 节点由 xray 进程承载（需系统已装 xray-core）；xhttp 与 HY2 节点无论开关都强制走 xray，未装 xray 时 xhttp 不可用、HY2 回退 sing-box 内置。默认关闭"
               checked={Boolean(form.xray_core)}
               onChange={(v) => set('xray_core', v)}
               label="VLESS 等节点走 xray 核心"

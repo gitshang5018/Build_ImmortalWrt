@@ -46,7 +46,7 @@ type Node struct {
 	Fingerprint   string       `json:"fingerprint,omitempty"` // uTLS 指纹
 	Obfs          string       `json:"obfs,omitempty"`        // hysteria2 混淆类型 (salamander)
 	ObfsPassword  string       `json:"obfs_password,omitempty"`
-	PinSHA256     string       `json:"pin_sha256,omitempty"`         // HY2 证书指纹锁定: 部分机场服务端强制 pin, hysteria 核心不带 pin 连不上 (2026-12-12 实机)
+	PinSHA256     string       `json:"pin_sha256,omitempty"`         // HY2 证书指纹锁定: 部分机场服务端强制 pin, 不带 pin 连不上 (2026-12-12 实机); xray 映射 pinnedPeerCertSha256
 	Congestion    string       `json:"congestion_control,omitempty"` // TUIC 拥塞控制 (cubic/new_reno/bbr)
 	UDPRelayMode  string       `json:"udp_relay_mode,omitempty"`     // TUIC UDP 中继模式 (native/quic)
 	ZeroRTT       bool         `json:"zero_rtt,omitempty"`           // TUIC 0-RTT 握手
@@ -143,7 +143,7 @@ type SystemSettings struct {
 	KernelCNBypass       *bool    `json:"kernel_cn_bypass,omitempty"`       // 已废弃: 内核级 CN 绕过写死常开 (仅 bypass_cn 模式生效), 此字段仅为兼容存量 store 保留, 值被忽略
 	DNSHijack            bool     `json:"dns_hijack"`                       // DNS 转发 (DNS 劫持): dnsmasq 把本地查询转发到 AeroWrt (127.0.0.1:5354), 强制所有本地 DNS 走 AeroWrt; 所有 DNS 模式均可用, MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存; 关闭时 dnsmasq 恢复正常上游
 	LocalServicePorts    string   `json:"local_service_ports"`              // 路由器本机服务端口 (逗号分隔, 如 8080,8443): 手动补充直连; 本机监听端口会自动枚举直连, 这里只需填服务尚未启动、当时未监听的端口
-	Hy2HysteriaCore      *bool    `json:"hy2_hysteria_core,omitempty"`      // HY2 节点走 hysteria 官方核心: nil=默认开 (系统装有 hysteria 时), sing-box 内置 HY2 在部分线路上速度远不如官方核心; 显式 false 回退内置
+	Hy2HysteriaCore      *bool    `json:"hy2_hysteria_core,omitempty"`      // 已废弃: HY2 改走 xray sidecar, 此字段仅兼容存量 store, 值被忽略
 	XrayCore             bool     `json:"xray_core,omitempty"`               // VLESS/VMess/Trojan 节点走 xray 核心 sidecar: 默认关; xhttp 节点 sing-box 不支持, 无论开关都强制走 xray (需系统装有 xray)
 	ConsolePasswordHash  string   `json:"console_password_hash,omitempty"`  // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)
 }
@@ -154,11 +154,6 @@ type Subscription struct {
 	URL       string `json:"url"`
 	UpdatedAt string `json:"updated_at"`
 	NodeCount int    `json:"node_count"`
-}
-
-// Hy2HysteriaCoreEnabled HY2 是否走 hysteria 官方核心: 未设置 (nil) 默认开。
-func (s SystemSettings) Hy2HysteriaCoreEnabled() bool {
-	return s.Hy2HysteriaCore == nil || *s.Hy2HysteriaCore
 }
 
 // KernelCNBypassEnabled 内核级 CN 绕过写死常开, 不再提供开关;

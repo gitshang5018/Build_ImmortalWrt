@@ -111,15 +111,20 @@ func TestXraySidecarPortsLogic(t *testing.T) {
 		{ID: "c-chain", Protocol: model.ProtocolVLESS, Server: "203.0.113.3", Port: 443, Network: "xhttp", ChainNode: "a-vless"},
 		{ID: "d-hy2", Protocol: model.ProtocolHysteria2, Server: "203.0.113.4", Port: 443},
 	}
-	// 开关关: 只有 xhttp 强制走 xray, 链式与 HY2 排除
+	// 开关关: xhttp 与 HY2 强制走 xray, 链式排除
 	ports := XraySidecarPorts(model.SystemSettings{}, nodes)
-	if len(ports) != 1 || ports["b-xhttp"] != 22101 {
+	if len(ports) != 2 || ports["b-xhttp"] != 22101 || ports["d-hy2"] != 22102 {
 		t.Fatalf("switch off ports = %v", ports)
 	}
 	// 开关开: 普通 VLESS 也走, 按 ID 排序分配 22101+
 	ports = XraySidecarPorts(model.SystemSettings{XrayCore: true}, nodes)
-	if len(ports) != 2 || ports["a-vless"] != 22101 || ports["b-xhttp"] != 22102 {
+	if len(ports) != 3 || ports["a-vless"] != 22101 || ports["b-xhttp"] != 22102 || ports["d-hy2"] != 22103 {
 		t.Fatalf("switch on ports = %v", ports)
+	}
+	// 带 obfs 的 HY2 回退 sing-box 内置, 不进 sidecar
+	obfsNodes := []model.Node{{ID: "e-obfs", Protocol: model.ProtocolHysteria2, Server: "203.0.113.5", Port: 443, Obfs: "salamander", ObfsPassword: "x"}}
+	if ports := XraySidecarPorts(model.SystemSettings{}, obfsNodes); ports != nil {
+		t.Fatalf("obfs hy2 ports = %v, want nil (fallback sing-box)", ports)
 	}
 	// 无 xray 二进制: 返回 nil (生成器对 xhttp 生成 block)
 	stubXrayBinary(t, "")
@@ -157,5 +162,82 @@ func TestGeneratorXHTTPViaXraySocks(t *testing.T) {
 	}
 	if !strings.Contains(cfg, `"server_port": 22101`) {
 		t.Fatalf("xhttp 应经 socks 22101 转发到 xray sidecar: %s", cfg)
+	}
+}
+
+func TestXrayConfigHysteria2PinHopBandwidth(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	n := model.Node{
+		ID: "n1", Tag: "hy2", Protocol: model.ProtocolHysteria2,
+		Server: "203.0.113.40", Port: 30001, Password: "auth-pass",
+		SNI: "addons.example.com", Insecure: true,
+		PinSHA256: "AA:BB:CC:DD", ServerPorts: "40000-50000", HopInterval: "30s",
+		UpMbps: 100, DownMbps: 100,
+	}
+	ob := outboundOf(t, xrayClientConfig(n, 22101))
+	if ob["protocol"] != "hysteria" {
+		t.Fatalf("protocol = %v", ob["protocol"])
+	}
+	settings := ob["settings"].(map[string]interface{})
+	if settings["version"] != 2 || settings["address"] != "203.0.113.40" || settings["port"] != 30001 {
+		t.Fatalf("settings = %v", settings)
+	}
+	stream := ob["streamSettings"].(map[string]interface{})
+	if stream["network"] != "hysteria" || stream["security"] != "tls" {
+		t.Fatalf("stream = %v", stream)
+	}
+	tlsCfg := stream["tlsSettings"].(map[string]interface{})
+	if tlsCfg["serverName"] != "addons.example.com" || tlsCfg["pinnedPeerCertSha256"] != "AABBCCDD" {
+		t.Fatalf("tlsSettings pin 必须去冒号: %v", tlsCfg)
+	}
+	if _, ok := tlsCfg["allowInsecure"]; ok {
+		t.Fatalf("新版 xray 已移除 allowInsecure, 不应生成: %v", tlsCfg)
+	}
+	hy := stream["hysteriaSettings"].(map[string]interface{})
+	if hy["version"] != 2 || hy["auth"] != "auth-pass" || hy["congestion"] != "brutal" || hy["up"] != "100mbps" || hy["down"] != "100mbps" {
+		t.Fatalf("hysteriaSettings = %v", hy)
+	}
+	hop := hy["udphop"].(map[string]interface{})
+	if hop["port"] != "40000-50000" || hop["interval"] != 30 {
+		t.Fatalf("udphop = %v", hop)
+	}
+}
+
+func TestXrayConfigHysteria2InsecureNoPin(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	n := model.Node{
+		ID: "n1", Protocol: model.ProtocolHysteria2,
+		Server: "203.0.113.41", Port: 443, Password: "p", Insecure: true,
+	}
+	ob := outboundOf(t, xrayClientConfig(n, 22101))
+	stream := ob["streamSettings"].(map[string]interface{})
+	tlsCfg := stream["tlsSettings"].(map[string]interface{})
+	if _, ok := tlsCfg["allowInsecure"]; ok {
+		t.Fatalf("insecure 无 pin 也不应生成 allowInsecure: %v", tlsCfg)
+	}
+	if _, ok := tlsCfg["pinnedPeerCertSha256"]; ok {
+		t.Fatalf("无 pin 不应生成 pinnedPeerCertSha256: %v", tlsCfg)
+	}
+	hy := stream["hysteriaSettings"].(map[string]interface{})
+	if _, ok := hy["congestion"]; ok {
+		t.Fatalf("未填带宽不应启用 brutal: %v", hy)
+	}
+	if _, ok := hy["udphop"]; ok {
+		t.Fatalf("未填跳跃不应生成 udphop: %v", hy)
+	}
+}
+
+func TestGeneratorHysteria2ViaXraySocks(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	nodes := []model.Node{
+		{ID: "n1", Tag: "hy2-node", Protocol: model.ProtocolHysteria2, Server: "203.0.113.42", Port: 443, Password: "p"},
+	}
+	cfg, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cfg, `"server_port": 22101`) {
+		t.Fatalf("HY2 应经 socks 22101 转发到 xray sidecar: %s", cfg)
 	}
 }
