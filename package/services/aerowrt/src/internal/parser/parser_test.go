@@ -120,3 +120,32 @@ func TestParseSplithttpAndReality(t *testing.T) {
 		t.Fatalf("reality 参数丢失: %+v", n)
 	}
 }
+
+func TestParseSocksLink(t *testing.T) {
+	// 认证
+	n, err := ParseNodeLink("socks5://alice:secret@hk.example.com:1080#HK-SOCKS")
+	if err != nil || n.Protocol != model.ProtocolSocks || n.Username != "alice" || n.Password != "secret" || n.Server != "hk.example.com" || n.Port != 1080 || n.Tag != "HK-SOCKS" {
+		t.Fatalf("socks auth parse: %+v err=%v", n, err)
+	}
+	// 无认证 + 默认端口
+	n, err = ParseNodeLink("socks://jp.example.com#JP")
+	if err != nil || n.Username != "" || n.Password != "" || n.Port != 1080 {
+		t.Fatalf("socks no-auth parse: %+v err=%v", n, err)
+	}
+	// base64 userinfo
+	b64 := base64.StdEncoding.EncodeToString([]byte("bob:hunter2"))
+	n, err = ParseNodeLink("socks://" + b64 + "@sg.example.com:2080#SG")
+	if err != nil || n.Username != "bob" || n.Password != "hunter2" || n.Port != 2080 {
+		t.Fatalf("socks base64 parse: %+v err=%v", n, err)
+	}
+	// IPv6
+	n, err = ParseNodeLink("socks5://u:p@[2001:db8::1]:1080#V6")
+	if err != nil || n.Server != "2001:db8::1" || n.Port != 1080 {
+		t.Fatalf("socks ipv6 parse: %+v err=%v", n, err)
+	}
+	// udp=false
+	n, err = ParseNodeLink("socks://u:p@hk.example.com:1080?udp=false#NOUDP")
+	if err != nil || !n.DisableUDP {
+		t.Fatalf("socks udp=false parse: %+v err=%v", n, err)
+	}
+}

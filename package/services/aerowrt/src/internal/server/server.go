@@ -1936,6 +1936,14 @@ func normalizeEditedNode(n *model.Node) {
 		n.Obfs, n.ObfsPassword = "", ""
 		n.ServerPorts, n.HopInterval, n.UpMbps, n.DownMbps = "", "", 0, 0
 	}
+	if n.Protocol == model.ProtocolSocks {
+		n.Network, n.Security, n.SNI, n.Host, n.Path, n.Fingerprint = "", "", "", "", "", ""
+		n.ALPN = nil
+		n.Insecure = false
+	} else {
+		n.Username = ""
+		n.DisableUDP = false
+	}
 	if n.Protocol == model.ProtocolTUIC || n.Protocol == model.ProtocolAnyTLS {
 		n.Network = ""
 		n.Security = "tls"

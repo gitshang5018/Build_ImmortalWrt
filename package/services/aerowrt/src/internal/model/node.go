@@ -13,6 +13,7 @@ const (
 	ProtocolTUIC      ProtocolType = "tuic"
 	ProtocolAnyTLS    ProtocolType = "anytls"
 	ProtocolWireGuard ProtocolType = "wireguard"
+	ProtocolSocks     ProtocolType = "socks"
 )
 
 type Node struct {
@@ -22,6 +23,8 @@ type Node struct {
 	Server        string       `json:"server"`
 	Port          int          `json:"port"`
 	UUID          string       `json:"uuid,omitempty"`
+	Username      string       `json:"username,omitempty"` // SOCKS 用户名 (密码复用 Password)
+	DisableUDP    bool         `json:"disable_udp,omitempty"` // SOCKS 关闭 UDP (Clash udp: false), 生成器映射 network: tcp
 	Password      string       `json:"password,omitempty"`
 	Method        string       `json:"method,omitempty"`
 	Cipher        string       `json:"cipher,omitempty"`      // VMess 加密方式 (scy), 如 aes-128-gcm; 为空时 sing-box 用 auto

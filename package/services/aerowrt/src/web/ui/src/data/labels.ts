@@ -99,6 +99,7 @@ export const PROTOCOL_LABELS: Readonly<Record<string, string>> = {
   tuic: 'TUIC',
   anytls: 'AnyTLS',
   wireguard: 'WG',
+  socks: 'SOCKS5',
 };
 
 export const NODE_METHOD_OPTIONS: readonly string[] = [

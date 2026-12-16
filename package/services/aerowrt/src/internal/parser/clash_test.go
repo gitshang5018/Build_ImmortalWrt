@@ -1,6 +1,10 @@
 package parser
 
-import "testing"
+import (
+	"testing"
+
+	"aerowrt/internal/model"
+)
 
 func TestParseClashYAMLXhttp(t *testing.T) {
 	content := `
@@ -63,5 +67,19 @@ func TestParseXhttpLinkEncodedParams(t *testing.T) {
 	}
 	if n.Network != "xhttp" || n.Mode != "auto" || n.Path != "/cdn?ed=2048" || len(n.ALPN) != 2 {
 		t.Fatalf("xhttp 编码参数丢失: %+v", n)
+	}
+}
+
+func TestParseClashYAMLSocks5(t *testing.T) {
+	content := "proxies:\n  - name: HK-SOCKS\n    type: socks5\n    server: hk.example.com\n    port: 1080\n    username: alice\n    password: secret\n    udp: true\n  - name: JP-SOCKS\n    type: socks5\n    server: jp.example.com\n    port: 2080\n    udp: false\n"
+	nodes, err := ParseSubscriptionContent(content)
+	if err != nil || len(nodes) != 2 {
+		t.Fatalf("clash socks5 parse: %d nodes err=%v", len(nodes), err)
+	}
+	if nodes[0].Protocol != model.ProtocolSocks || nodes[0].Username != "alice" || nodes[0].Password != "secret" || nodes[0].DisableUDP {
+		t.Errorf("clash socks5 auth node: %+v", nodes[0])
+	}
+	if nodes[1].Protocol != model.ProtocolSocks || !nodes[1].DisableUDP || nodes[1].Port != 2080 {
+		t.Errorf("clash socks5 no-udp node: %+v", nodes[1])
 	}
 }

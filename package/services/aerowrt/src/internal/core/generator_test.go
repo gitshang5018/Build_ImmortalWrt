@@ -253,3 +253,20 @@ func TestHy2PortRangeColon(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if !strings.Contains(configJSON, "40000:50000") { t.Errorf("port range not converted to colon form") }
 }
+
+func TestGenerateSocksOutbound(t *testing.T) {
+	settings := model.SystemSettings{ActiveNodeID: "n-socks", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	nodes := []model.Node{
+		{ID: "n-socks", Tag: "HK-SOCKS", Protocol: model.ProtocolSocks, Server: "hk.example.com", Port: 1080, Username: "alice", Password: "secret"},
+		{ID: "n-socks2", Tag: "JP-SOCKS", Protocol: model.ProtocolSocks, Server: "jp.example.com", Port: 2080, DisableUDP: true},
+	}
+	cfg, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
+	if err != nil {
+		t.Fatalf("GenerateSingboxConfig error: %v", err)
+	}
+	for _, want := range []string{`"type": "socks"`, `"version": "5"`, `"username": "alice"`, `"password": "secret"`, `"network": "tcp"`} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("expected %s in socks outbound: %s", want, cfg)
+		}
+	}
+}

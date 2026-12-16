@@ -1,6 +1,6 @@
 // 与 Go 后端 internal/model 对齐的类型定义（字段名与 JSON 保持一致）
 
-export type ProtocolType = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls' | 'wireguard';
+export type ProtocolType = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'anytls' | 'wireguard' | 'socks';
 export type GroupType = 'urltest' | 'failover' | 'loadbalance' | 'selector';
 export type DnsMode = 'mosdns' | 'smart' | 'custom';
 export type RoutingMode = 'bypass_cn' | 'global' | 'direct';
@@ -13,6 +13,8 @@ export interface Node {
   server: string;
   port: number;
   uuid?: string;
+  username?: string;
+  disable_udp?: boolean;
   password?: string;
   method?: string;
   cipher?: string;

@@ -225,6 +225,36 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		node.Network = ""
 		node.Security = "tls"
 		return node, nil
+	case "socks", "socks5", "socks5h":
+		// socks://user:pass@host:port#名称; 兼容 base64(user:pass)@host:port 与无认证
+		node.Protocol = model.ProtocolSocks
+		if u.Port() == "" {
+			node.Port = 1080
+		}
+		if u.User != nil {
+			if pwd, ok := u.User.Password(); ok {
+				node.Username = u.User.Username()
+				node.Password = pwd
+			} else if dec, ok := decodeBase64(u.User.Username()); ok && strings.Contains(string(dec), ":") {
+				parts := strings.SplitN(string(dec), ":", 2)
+				node.Username = parts[0]
+				node.Password = parts[1]
+			} else {
+				node.Username = u.User.Username()
+			}
+		}
+		node.Network = ""
+		node.Security = ""
+		node.SNI = ""
+		node.Host = ""
+		node.Path = ""
+		node.ALPN = nil
+		node.Fingerprint = ""
+		node.Insecure = false
+		if q.Get("udp") == "false" || q.Get("udp") == "0" {
+			node.DisableUDP = true
+		}
+		return node, nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", u.Scheme)
 	}

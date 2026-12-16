@@ -787,6 +787,19 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			ob["password"] = n.Password
 			ob["tls"] = tlsBlock(n, sni)
 
+		case model.ProtocolSocks:
+			ob["type"] = "socks"
+			ob["version"] = "5"
+			if n.Username != "" {
+				ob["username"] = n.Username
+			}
+			if n.Password != "" {
+				ob["password"] = n.Password
+			}
+			if n.DisableUDP {
+				ob["network"] = "tcp"
+			}
+
 		case model.ProtocolSS:
 			ob["type"] = "shadowsocks"
 			ob["password"] = n.Password

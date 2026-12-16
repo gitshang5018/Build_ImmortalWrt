@@ -21,6 +21,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [server, setServer] = useState('');
   const [port, setPort] = useState(443);
   const [uuid, setUuid] = useState('');
+  const [username, setUsername] = useState('');
+  const [socksUdp, setSocksUdp] = useState(true);
   const [password, setPassword] = useState('');
   const [method, setMethod] = useState('aes-128-gcm');
   const [network, setNetwork] = useState('');
@@ -63,6 +65,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setServer(node?.server ?? '');
     setPort(node?.port ?? 443);
     setUuid(node?.uuid ?? '');
+    setUsername(node?.username ?? '');
+    setSocksUdp(!node?.disable_udp);
     setPassword(node?.password ?? '');
     setMethod(node?.method ?? 'aes-128-gcm');
     setNetwork(node?.network ?? '');
@@ -108,9 +112,10 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const isTuic = proto === 'tuic';
   const isAnyTls = proto === 'anytls';
   const isWg = proto === 'wireguard';
-  const isFixedTls = isHy2 || isTuic || isAnyTls || isWg;
+  const isSocks = proto === 'socks';
+  const isFixedTls = isHy2 || isTuic || isAnyTls || isWg || isSocks;
   const isUuidProto = proto === 'vless' || proto === 'vmess' || isTuic;
-  const showReality = security === 'reality' && !isFixedTls && !isSS;
+  const showReality = security === 'reality' && !isFixedTls && !isSS && !isSocks;
   const title = isEdit ? `编辑节点 ${node?.tag ?? ''}` : '手动添加代理节点';
 
   const handleSave = async (): Promise<void> => {
@@ -135,6 +140,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       server: server.trim(),
       port,
       uuid: isUuidProto ? uuid : node?.uuid ?? '',
+      username: isSocks ? username : node?.username ?? '',
+      disable_udp: isSocks ? !socksUdp : Boolean(node?.disable_udp),
       password: !isUuidProto || isTuic ? password : node?.password ?? '',
       method: isSS ? method : node?.method ?? '',
       network,
@@ -216,6 +223,17 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             <TextInput value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="new-password" />
           </Field>
         ) : null}
+        {isSocks ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="用户名 (Username)" hint="无认证留空">
+              <TextInput value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
+            </Field>
+            <label className="flex cursor-pointer items-center gap-2 self-end pb-2 text-body-md text-ink">
+              <input type="checkbox" checked={socksUdp} onChange={(e) => setSocksUdp(e.target.checked)} className="h-4 w-4" />
+              启用 UDP 中继
+            </label>
+          </div>
+        ) : null}
         {isSS ? (
           <Field label="加密算法 (Method)">
             <SelectInput value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -268,7 +286,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </SelectInput>
           </Field>
         ) : null}
-        {!isSS && !isWg ? (
+        {!isSS && !isWg && !isSocks ? (
           <div className="grid grid-cols-2 gap-4">
             {!isFixedTls ? (
               <Field label="安全类型 (Security / TLS)">
@@ -288,7 +306,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
           </div>
         ) : null}
-        {!isSS && !isWg ? (
+        {!isSS && !isWg && !isSocks ? (
           <div className="grid grid-cols-2 gap-4">
             <Field label="ALPN (逗号分隔)">
               <TextInput value={alpn} onChange={(e) => setAlpn(e.target.value)} placeholder="h2,http/1.1" />
@@ -306,7 +324,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             ) : null}
           </div>
         ) : null}
-        {!isSS && !isWg ? (
+        {!isSS && !isWg && !isSocks ? (
           <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
             <input
               type="checkbox"

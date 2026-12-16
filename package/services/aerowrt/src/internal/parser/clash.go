@@ -236,6 +236,14 @@ func clashProxyToNode(p *clashProxy) (*model.Node, bool) {
 		node.Protocol = model.ProtocolAnyTLS
 		node.Network = ""
 		node.Security = "tls"
+	case "socks5", "socks":
+		node.Protocol = model.ProtocolSocks
+		node.Network = ""
+		node.Security = ""
+		node.Username = f["username"]
+		if f["udp"] == "false" || f["udp"] == "0" {
+			node.DisableUDP = true
+		}
 	default:
 		return nil, false
 	}
