@@ -15,6 +15,7 @@ import { DirectBlockSettingsPage } from './pages/settings/DirectBlockSettingsPag
 import { TailscaleSettingsPage } from './pages/settings/TailscaleSettingsPage';
 import { DotSettingsPage } from './pages/settings/DotSettingsPage';
 import { PasswordSettingsPage } from './pages/settings/PasswordSettingsPage';
+import { ConnectionsPage } from './pages/ConnectionsPage';
 import { LogsPage } from './pages/LogsPage';
 
 function Shell(): JSX.Element {
@@ -78,6 +79,7 @@ function Shell(): JSX.Element {
               <Route path="/settings/tailscale" element={<TailscaleSettingsPage />} />
               <Route path="/settings/dot" element={<DotSettingsPage />} />
               <Route path="/settings/password" element={<PasswordSettingsPage />} />
+              <Route path="/connections" element={<ConnectionsPage />} />
               <Route path="/logs" element={<LogsPage />} />
               <Route path="*" element={<DashboardPage />} />
             </Routes>

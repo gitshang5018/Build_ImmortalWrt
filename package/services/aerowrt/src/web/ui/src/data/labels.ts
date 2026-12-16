@@ -18,6 +18,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/settings/dot', label: 'DoT 服务', icon: 'key' },
   { to: '/settings/password', label: '登录密码', icon: 'lock' },
   { to: '/groups', label: '出站分组', icon: 'puzzle' },
+  { to: '/connections', label: '连接与流量', icon: 'activity' },
   { to: '/logs', label: '实时日志', icon: 'logs' },
 ];
 

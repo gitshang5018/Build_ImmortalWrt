@@ -73,6 +73,7 @@ const ICON_PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
     </>
   ),
+  activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
   plus: <path d="M12 5v14M5 12h14" />,
   bolt: <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />,
   refresh: (
