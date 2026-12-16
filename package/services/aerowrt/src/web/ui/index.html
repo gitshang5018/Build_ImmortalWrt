@@ -7,7 +7,7 @@
   <script>
     // 首屏主题（与 React 的 useTheme 同一套键，避免闪烁）：默认深色优先
     try {
-      var m = localStorage.getItem('aerowrt-theme') || localStorage.getItem('v2rayn-theme') || 'system';
+      var m = localStorage.getItem('aerowrt-theme') || localStorage.getItem('v2rayn-theme') || 'dark';
       var dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) || (m !== 'light' && m !== 'dark' && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.classList.toggle('dark', dark);
     } catch (e) { /* 默认深色 */ }

@@ -123,7 +123,7 @@ export function ToggleRow(props: {
 
 // 开关区外框 (原设置页的 bordered box)
 export function ToggleBox(props: { children: ReactNode }): JSX.Element {
-  return <div className="flex flex-col gap-3 rounded-inner border border-hairline bg-surface p-4">{props.children}</div>;
+  return <div className="glass-sub flex flex-col gap-3 rounded-inner p-4">{props.children}</div>;
 }
 
 // 每页底部的保存行: 保存按钮 + 结果提示 (只保存本页字段, 见 useSettingsForm)

@@ -1,8 +1,10 @@
 /** @type {import('tailwindcss').Config} */
-// Tokens 来自 Stitch 设计系统（resources/style-guide.json），以 CSS 变量承载，
+// Tokens 来自暗夜毛玻璃设计系统（.stitch/DESIGN.md），以 CSS 变量承载，
 // :root 为浅色、.dark 为深色，Tailwind dark: 变体由 html 上的 .dark class 驱动。
 function cssVar(name) {
-  return `rgb(var(--${name}) / <alpha-value>)`;
+  // 每层 token 自带基础不透明度（--<name>-a），Tailwind 的 /<alpha> 再乘上去：
+  // bg-card = rgba(15,20,30,0.55) 玻璃填充，bg-card/50 = 再减半。
+  return `rgb(var(--${name}) / calc(<alpha-value> * var(--${name}-a, 1)))`;
 }
 export default {
   darkMode: 'class',
@@ -31,6 +33,7 @@ export default {
         'error-solid': cssVar('error-solid'),
         'on-error-solid': cssVar('on-error-solid'),
         'neutral-bg': cssVar('neutral-bg'),
+        'glow-indigo': '#6366F1',
         'on-neutral': cssVar('on-neutral'),
       },
       borderRadius: {
@@ -55,6 +58,9 @@ export default {
         'label-sm': ['11px', { lineHeight: '14px', fontWeight: '500' }],
         'mono-md': ['13px', { lineHeight: '18px' }],
         'mono-sm': ['12px', { lineHeight: '16px' }],
+      },
+      boxShadow: {
+        glow: '0 0 0 1px rgb(var(--accent) / 0.4), 0 10px 28px -12px rgb(var(--accent) / 0.55)',
       },
       spacing: {
         sidebar: '232px',

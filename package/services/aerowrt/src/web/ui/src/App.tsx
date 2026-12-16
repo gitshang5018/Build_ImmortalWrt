@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './state/appStore';
 import { TopBar } from './components/TopBar';
+import { AmbientBackground } from './components/glass';
+import { ConnectionsDrawer } from './components/ConnectionsDrawer';
 import { Sidebar } from './components/Sidebar';
 import { UpgradeModal } from './components/modals/UpgradeModal';
 import { LoginPage } from './pages/LoginPage';
@@ -55,9 +57,9 @@ function Shell(): JSX.Element {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink">
-      <TopBar onPingAll={handlePingAll} pinging={pinging} onOpenSidebar={() => setSidebarOpen(true)} />
-      <div className="flex min-h-0 flex-1">
+    <div className="relative flex h-screen flex-col overflow-hidden text-ink">
+      <AmbientBackground />
+      <div className="relative z-10 flex min-h-0 flex-1 gap-3 p-3 sm:gap-4 sm:p-4">
         <Sidebar
           onOpenUpgrade={() => setUpgradeOpen(true)}
           open={sidebarOpen}
@@ -65,8 +67,10 @@ function Shell(): JSX.Element {
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
         />
-        <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="mx-auto w-full max-w-[1200px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
+          <TopBar onPingAll={handlePingAll} pinging={pinging} onOpenSidebar={() => setSidebarOpen(true)} />
+          <main className="glass-panel min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="mx-auto w-full max-w-[1240px]">
             <Routes>
               <Route path="/" element={<DashboardPage />} />
               <Route path="/nodes" element={<NodesPage />} />
@@ -82,9 +86,11 @@ function Shell(): JSX.Element {
               <Route path="/connections" element={<ConnectionsPage />} />
               <Route path="/logs" element={<LogsPage />} />
               <Route path="*" element={<DashboardPage />} />
-            </Routes>
-          </div>
-        </main>
+              </Routes>
+            </div>
+          </main>
+          <ConnectionsDrawer />
+        </div>
       </div>
       <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
     </div>

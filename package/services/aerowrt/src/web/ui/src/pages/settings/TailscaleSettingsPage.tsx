@@ -55,11 +55,11 @@ export function TailscaleSettingsPage(): JSX.Element {
               </div>
               <div className="flex flex-wrap gap-6">
                 <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
-                  <input type="checkbox" checked={Boolean(form.ts_advertise_exit_node)} onChange={(e) => set('ts_advertise_exit_node', e.target.checked)} className="h-4 w-4 accent-[#0284C7]" />
+                  <input type="checkbox" checked={Boolean(form.ts_advertise_exit_node)} onChange={(e) => set('ts_advertise_exit_node', e.target.checked)} className="h-4 w-4" />
                   通告为出口节点
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
-                  <input type="checkbox" checked={Boolean(form.ts_accept_routes)} onChange={(e) => set('ts_accept_routes', e.target.checked)} className="h-4 w-4 accent-[#0284C7]" />
+                  <input type="checkbox" checked={Boolean(form.ts_accept_routes)} onChange={(e) => set('ts_accept_routes', e.target.checked)} className="h-4 w-4" />
                   接受其他节点的子网路由
                 </label>
               </div>

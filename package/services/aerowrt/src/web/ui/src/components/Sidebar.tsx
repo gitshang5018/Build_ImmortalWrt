@@ -27,14 +27,14 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
       {/* 移动端遮罩：点空白处收起抽屉 */}
       {open ? <div className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={onClose} aria-hidden="true" /> : null}
       <aside
-        className={`flex shrink-0 flex-col border-r border-hairline bg-card transition-all duration-200 ${
+        className={`glass-panel flex shrink-0 flex-col overflow-hidden transition-all duration-200 ${
           collapsed ? 'md:w-[68px]' : 'md:w-sidebar'
-        } fixed inset-y-0 left-0 z-50 w-sidebar ${open ? 'translate-x-0' : '-translate-x-full'} md:static md:z-auto md:translate-x-0`}
+        } fixed inset-y-3 left-3 z-50 w-sidebar ${open ? 'translate-x-0' : '-translate-x-[calc(100%+1rem)]'} md:static md:z-auto md:translate-x-0`}
       >
         {/* 移动端抽屉顶栏（桌面端不显示） */}
         <div className="flex items-center justify-between border-b border-hairline px-4 py-3 md:hidden">
           <span className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-inner bg-gradient-to-br from-accent to-[#0ea5e9] text-label-md font-semibold text-white shadow-sm">
+            <span className="flex h-8 w-8 items-center justify-center rounded-inner bg-gradient-to-br from-[#00E5FF] to-[#6366F1] text-label-md font-semibold text-[#06080D] shadow-glow">
               AW
             </span>
             <span className="text-headline-sm text-ink">AeroWrt</span>
@@ -58,12 +58,12 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
               title={collapsed ? item.label : undefined}
               onClick={onClose}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-control py-2.5 text-label-lg transition-colors ${
+                `flex items-center gap-3 rounded-inner border py-2.5 text-label-lg transition-all ${
                   collapsed ? 'justify-center px-2' : 'px-3'
                 } ${
                   isActive
-                    ? 'bg-accent-soft font-medium text-on-accent-soft shadow-[inset_3px_0_0_rgb(var(--accent))]'
-                    : 'text-secondary hover:bg-surface hover:text-ink'
+                    ? 'border-accent/50 bg-accent-soft font-medium text-on-accent-soft shadow-glow'
+                    : 'border-transparent text-secondary hover:bg-surface hover:text-ink'
                 }`
               }
             >
@@ -101,7 +101,7 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
           </div>
         ) : (
           <div className="mt-auto p-3">
-            <div className="rounded-inner border border-hairline bg-surface p-4">
+            <div className="glass-sub rounded-inner p-4">
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-label-lg font-medium text-ink">内核信息</span>
                 <Button variant="secondary" size="sm" onClick={onOpenUpgrade} title="检查并在线更新内核">
@@ -111,15 +111,15 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
               </div>
               <dl className="flex flex-col gap-2 text-body-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-secondary">引擎：</dt>
-                  <dd className="font-mono text-mono-sm text-on-success">Sing-box {coreVersion || '检测中…'}</dd>
+                  <dt className="shrink-0 whitespace-nowrap text-secondary">引擎：</dt>
+                  <dd className="font-mono text-mono-sm text-on-accent-soft">Sing-box {coreVersion || '检测中…'}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-secondary">内存保护：</dt>
-                  <dd className="text-ink">{memLabel}</dd>
+                  <dt className="shrink-0 whitespace-nowrap text-secondary">内存保护：</dt>
+                  <dd className="truncate text-right font-mono text-[11px] text-ink" title={memLabel}>{memLabel}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-secondary">驱动模式：</dt>
+                  <dt className="shrink-0 whitespace-nowrap text-secondary">驱动模式：</dt>
                   <dd className="text-ink">{driverLabel}</dd>
                 </div>
               </dl>

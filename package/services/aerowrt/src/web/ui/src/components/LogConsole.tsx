@@ -17,7 +17,7 @@ export function LogConsole({ lines, className = '' }: LogConsoleProps): JSX.Elem
   return (
     <div
       ref={ref}
-      className={`overflow-y-auto rounded-inner bg-[#0B1220] p-3 font-mono text-mono-sm leading-relaxed text-slate-300 ${className}`}
+      className={`overflow-y-auto rounded-inner border border-hairline bg-[#04060B]/70 p-3 font-mono text-mono-sm leading-relaxed text-slate-300 ${className}`}
     >
       {lines.length === 0 ? (
         <p className="text-slate-500">暂无日志</p>

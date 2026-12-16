@@ -190,21 +190,21 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ variant = 'secondary', size = 'md', className = '', ...rest }: ButtonProps): JSX.Element {
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-control font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex items-center justify-center gap-1.5 rounded-control font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50';
   const sizes: Record<ButtonSize, string> = {
     sm: 'h-8 px-3 text-label-md',
     md: 'h-10 px-4 text-label-lg',
   };
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-gradient-to-br from-accent to-[#0ea5e9] text-on-accent shadow-sm hover:brightness-110',
-    secondary: 'border border-hairline bg-card text-ink hover:bg-surface',
-    danger: 'border border-hairline bg-card text-on-error hover:bg-error-bg',
+    primary: 'bg-gradient-to-br from-[#00E5FF] to-[#6366F1] font-medium text-[#06080D] shadow-glow hover:brightness-110',
+    secondary: 'glass-sub text-ink hover:border-accent/60 hover:text-on-accent-soft',
+    danger: 'glass-sub text-on-error hover:bg-error-bg',
     ghost: 'text-secondary hover:bg-surface hover:text-ink',
   };
   return <button className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...rest} />;
 }
 
-// ---- 卡片 ----
+// ---- 卡片（L2 玻璃子卡，无 backdrop-filter） ----
 export interface CardProps {
   readonly children: ReactNode;
   readonly className?: string;
@@ -212,7 +212,7 @@ export interface CardProps {
 
 export function Card({ children, className = '' }: CardProps): JSX.Element {
   return (
-    <section className={`rounded-card border border-hairline bg-card shadow-card ${className}`}>{children}</section>
+    <section className={`glass-card ${className}`}>{children}</section>
   );
 }
 
@@ -268,7 +268,7 @@ export function StatusPill({ tone, children, pulse = false }: StatusPillProps): 
   );
 }
 
-// ---- 延迟徽章（与旧版 formatDelayBadge 三档一致） ----
+// ---- 延迟徽章（等宽字体色码：<100ms 绿、100–300ms 琥珀、>300ms/超时 红） ----
 export interface DelayBadgeProps {
   readonly delayMs: number;
 }
@@ -284,8 +284,12 @@ export function DelayBadge({ delayMs }: DelayBadgeProps): JSX.Element {
   if (delayMs === 0) {
     return <StatusPill tone="neutral">未测速</StatusPill>;
   }
-  const tone: PillTone = delayMs < 120 ? 'success' : delayMs < 280 ? 'warning' : 'error';
-  return <StatusPill tone={tone}>{`${delayMs}ms`}</StatusPill>;
+  const tone: PillTone = delayMs < 100 ? 'success' : delayMs <= 300 ? 'warning' : 'error';
+  return (
+    <span className="font-mono">
+      <StatusPill tone={tone}>{`${delayMs}ms`}</StatusPill>
+    </span>
+  );
 }
 
 // ---- 表单 ----
@@ -309,7 +313,7 @@ export function Field({ label, hint, children, htmlFor }: FieldProps): JSX.Eleme
 }
 
 const inputCls =
-  'h-10 w-full rounded-control border border-hairline bg-surface px-3 text-body-md text-ink placeholder:text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-50';
+  'glass-sub h-10 w-full rounded-control px-3 text-body-md text-ink placeholder:text-tertiary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50';
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>): JSX.Element {
   return <input {...props} className={`${inputCls} ${props.className ?? ''}`} />;
@@ -323,7 +327,7 @@ export function TextAreaInput(props: TextareaHTMLAttributes<HTMLTextAreaElement>
   return (
     <textarea
       {...props}
-      className={`w-full rounded-control border border-hairline bg-surface px-3 py-2 font-mono text-mono-sm text-ink placeholder:text-tertiary focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent ${props.className ?? ''}`}
+      className={`glass-sub w-full rounded-control px-3 py-2 font-mono text-mono-sm text-ink placeholder:text-tertiary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40 ${props.className ?? ''}`}
     />
   );
 }
@@ -345,7 +349,7 @@ export function Toggle({ checked, onChange, disabled, label }: ToggleProps): JSX
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 ${
-        checked ? 'bg-accent' : 'bg-surface-high'
+        checked ? 'bg-gradient-to-r from-[#00E5FF] to-[#6366F1] shadow-glow' : 'bg-surface-high'
       }`}
     >
       <span
@@ -370,17 +374,17 @@ export function Modal({ open, onClose, title, children, wide = false }: ModalPro
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04060B]/60 p-4 backdrop-blur-[3px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className={`max-h-[85vh] w-full ${wide ? 'max-w-[620px]' : 'max-w-[520px]'} overflow-y-auto rounded-dialog border border-hairline bg-card shadow-2xl`}
+        className={`glass-panel max-h-[85vh] w-full ${wide ? 'max-w-[620px]' : 'max-w-[520px]'} overflow-y-auto !rounded-dialog`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-hairline bg-card px-5 py-4">
+        <div className="glass-modal-head sticky top-0 z-10 flex items-center justify-between border-b border-hairline px-5 py-4">
           <h3 className="text-headline-sm text-ink">{title}</h3>
           <button
             type="button"

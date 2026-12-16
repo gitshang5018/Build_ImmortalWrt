@@ -312,7 +312,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
               type="checkbox"
               checked={insecure}
               onChange={(e) => setInsecure(e.target.checked)}
-              className="h-4 w-4 accent-[#0284C7]"
+              className="h-4 w-4"
             />
             跳过证书校验 (自签证书节点需勾选)
           </label>
@@ -382,7 +382,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
               </SelectInput>
             </Field>
             <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
-              <input type="checkbox" checked={zeroRtt} onChange={(e) => setZeroRtt(e.target.checked)} className="h-4 w-4 accent-[#0284C7]" />
+              <input type="checkbox" checked={zeroRtt} onChange={(e) => setZeroRtt(e.target.checked)} className="h-4 w-4" />
               0-RTT 握手
             </label>
           </div>

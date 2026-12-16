@@ -2,55 +2,82 @@
 @tailwind components;
 @tailwind utilities;
 
-/* 设计 tokens（resources/style-guide.json），:root 为浅色、.dark 为深色 */
+/* ============================================================
+   AeroWrt 暗夜毛玻璃设计系统（Glassmorphism，见 .stitch/DESIGN.md）
+   深色默认：午夜黑 #06080D + 青 #00E5FF / 靛蓝 #6366F1 环境光晕；
+   浅色：浅蓝灰底 + 白玻璃 + 青色强调。token 以 RGB 三元组 + alpha
+   变量承载，Tailwind 颜色类自动乘上该层的不透明度。
+   ============================================================ */
 :root {
-  --canvas: 241 245 249;
+  /* 浅色磨砂 */
+  --canvas: 222 235 245;
   --card: 255 255 255;
-  --surface: 232 238 244;
-  --surface-high: 220 229 238;
-  --ink: 15 23 42;
-  --secondary: 71 85 105;
-  --tertiary: 100 116 139;
-  --hairline: 226 232 240;
-  --accent: 2 132 199;
+  --card-a: 0.55;
+  --surface: 255 255 255;
+  --surface-a: 0.5;
+  --surface-high: 255 255 255;
+  --surface-high-a: 0.75;
+  --ink: 8 22 36;
+  --secondary: 47 71 92;
+  --tertiary: 92 114 132;
+  --hairline: 18 48 72;
+  --hairline-a: 0.14;
+  --accent: 0 138 170;
   --on-accent: 255 255 255;
-  --accent-soft: 224 242 254;
-  --on-accent-soft: 2 115 174;
-  --success-bg: 220 252 231;
-  --on-success: 21 128 61;
-  --warning-bg: 254 243 199;
-  --on-warning: 180 83 9;
-  --error-bg: 254 226 226;
+  --accent-soft: 0 190 230;
+  --accent-soft-a: 0.16;
+  --on-accent-soft: 0 98 128;
+  --success-bg: 16 185 129;
+  --success-bg-a: 0.16;
+  --on-success: 4 116 84;
+  --warning-bg: 245 158 11;
+  --warning-bg-a: 0.18;
+  --on-warning: 146 84 4;
+  --error-bg: 239 68 68;
+  --error-bg-a: 0.14;
   --on-error: 185 28 28;
   --error-solid: 185 28 28;
   --on-error-solid: 255 255 255;
-  --neutral-bg: 241 245 249;
-  --on-neutral: 71 85 105;
+  --neutral-bg: 18 48 72;
+  --neutral-bg-a: 0.07;
+  --on-neutral: 47 71 92;
+  color-scheme: light;
 }
 
 .dark {
-  --canvas: 11 18 32;
-  --card: 17 28 46;
-  --surface: 22 38 60;
-  --surface-high: 30 50 80;
-  --ink: 241 245 249;
+  /* 午夜黑玻璃 */
+  --canvas: 6 8 13;
+  --card: 15 20 30;
+  --card-a: 0.55;
+  --surface: 255 255 255;
+  --surface-a: 0.04;
+  --surface-high: 255 255 255;
+  --surface-high-a: 0.09;
+  --ink: 248 250 252;
   --secondary: 148 163 184;
-  --tertiary: 100 116 139;
-  --hairline: 30 41 59;
-  --accent: 56 189 248;
-  --on-accent: 11 18 32;
-  --accent-soft: 12 45 68;
-  --on-accent-soft: 56 189 248;
-  --success-bg: 5 46 22;
-  --on-success: 74 222 128;
-  --warning-bg: 42 29 5;
+  --tertiary: 110 128 150;
+  --hairline: 255 255 255;
+  --hairline-a: 0.12;
+  --accent: 0 229 255;
+  --on-accent: 6 8 13;
+  --accent-soft: 0 229 255;
+  --accent-soft-a: 0.13;
+  --on-accent-soft: 103 232 249;
+  --success-bg: 16 185 129;
+  --success-bg-a: 0.15;
+  --on-success: 52 211 153;
+  --warning-bg: 245 158 11;
+  --warning-bg-a: 0.15;
   --on-warning: 251 191 36;
-  --error-bg: 42 14 11;
+  --error-bg: 248 113 113;
+  --error-bg-a: 0.14;
   --on-error: 248 113 113;
   --error-solid: 185 28 28;
   --on-error-solid: 255 255 255;
-  --neutral-bg: 27 37 54;
+  --neutral-bg: 255 255 255;
+  --neutral-bg-a: 0.06;
   --on-neutral: 148 163 184;
+  color-scheme: dark;
 }
 
 html,
@@ -60,33 +87,144 @@ body,
 }
 
 body {
-  @apply bg-canvas text-ink font-sans antialiased;
-  /* 顶部微光：浅色/深色下都只是淡淡一层，不影响阅读 */
-  background-image: radial-gradient(720px 240px at 50% -100px, rgb(var(--accent) / 0.09), transparent 70%);
-  background-attachment: fixed;
+  @apply bg-canvas font-sans text-ink antialiased;
   transition: background-color 200ms ease-out, color 200ms ease-out;
 }
 
-/* 卡片微阴影：浅色下提层次，深色下几乎不可见但无害 */
+/* ---- 环境光晕：固定定位径向渐变光球，不拦截指针 ---- */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+.ambient-orb-cyan {
+  width: 56vw;
+  height: 56vw;
+  min-width: 420px;
+  min-height: 420px;
+  left: -14vw;
+  top: -22vw;
+  background: radial-gradient(circle, rgb(0 229 255 / 0.2) 0%, rgb(0 229 255 / 0.07) 42%, transparent 68%);
+}
+.ambient-orb-indigo {
+  width: 60vw;
+  height: 60vw;
+  min-width: 460px;
+  min-height: 460px;
+  right: -18vw;
+  bottom: -26vw;
+  background: radial-gradient(circle, rgb(99 102 241 / 0.24) 0%, rgb(99 102 241 / 0.08) 42%, transparent 68%);
+}
+:root:not(.dark) .ambient-orb-cyan {
+  background: radial-gradient(circle, rgb(0 190 230 / 0.28) 0%, rgb(0 190 230 / 0.1) 42%, transparent 68%);
+}
+:root:not(.dark) .ambient-orb-indigo {
+  background: radial-gradient(circle, rgb(99 102 241 / 0.22) 0%, rgb(99 102 241 / 0.08) 42%, transparent 68%);
+}
+
+/* ---- 玻璃层级 ----
+   L1 主容器/侧栏/顶栏/抽屉/弹窗：backdrop blur(24px) + 半透明填充 + 高光边。
+   L2 子卡（节点卡/设置卡/输入框底）：只用半透明填充，不用 blur（性能）。 */
+.glass-panel {
+  background: rgb(var(--card) / var(--card-a));
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 24px 56px -28px rgb(18 48 72 / 0.45);
+}
+.dark .glass-panel {
+  border-color: rgb(255 255 255 / 0.12);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 24px 60px -24px rgb(0 0 0 / 0.65);
+}
+
+.glass-card {
+  background: rgb(255 255 255 / 0.42);
+  border: 1px solid rgb(255 255 255 / 0.6);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    0 12px 32px -20px rgb(18 48 72 / 0.4);
+}
+.dark .glass-card {
+  background: rgb(255 255 255 / 0.035);
+  border-color: rgb(255 255 255 / 0.09);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 16px 40px -24px rgb(0 0 0 / 0.7);
+}
+
+.glass-sub {
+  background: rgb(255 255 255 / 0.45);
+  border: 1px solid rgb(255 255 255 / 0.55);
+}
+.dark .glass-sub {
+  background: rgb(255 255 255 / 0.04);
+  border-color: rgb(255 255 255 / 0.08);
+}
+
+/* 可选子卡（节点卡）：hover 青色描边微光，选中青色玻璃染色 + 发光描边 */
+.glass-selectable {
+  transition: border-color 160ms ease-out, background-color 160ms ease-out, box-shadow 160ms ease-out,
+    transform 160ms ease-out;
+}
+.glass-selectable:hover {
+  border-color: rgb(var(--accent) / 0.55);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 0 0 1px rgb(var(--accent) / 0.25),
+    0 10px 28px -14px rgb(var(--accent) / 0.45);
+}
+.glass-selected {
+  background: rgb(var(--accent) / 0.1) !important;
+  border-color: rgb(var(--accent) / 0.75) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 0 0 1px rgb(var(--accent) / 0.4),
+    0 12px 32px -14px rgb(var(--accent) / 0.55) !important;
+}
+
+/* 弹窗粘性头：与面板同色系的半透明层 */
+.glass-modal-head {
+  background: rgb(var(--card) / 0.4);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
 .shadow-card {
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -16px rgb(15 23 42 / 0.18);
+  box-shadow: 0 12px 32px -20px rgb(18 48 72 / 0.4);
+}
+.dark .shadow-card {
+  box-shadow: 0 16px 40px -24px rgb(0 0 0 / 0.7);
+}
+
+input[type='checkbox'] {
+  accent-color: rgb(var(--accent));
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(var(--hairline)) transparent;
+  scrollbar-color: rgb(var(--hairline) / 0.35) transparent;
 }
-
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 *::-webkit-scrollbar-thumb {
-  background: rgb(var(--hairline));
+  background: rgb(var(--hairline) / 0.3);
   border-radius: 9999px;
 }
-
 *::-webkit-scrollbar-track {
   background: transparent;
 }
@@ -95,4 +233,10 @@ body {
 .mono {
   font-family: theme('fontFamily.mono');
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-selectable {
+    transition: none;
+  }
 }

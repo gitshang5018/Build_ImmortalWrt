@@ -86,7 +86,7 @@ export function GroupEditorModal({ open, onClose, group }: GroupEditorModalProps
             size={8}
             value={selectedNodes}
             onChange={(e) => setSelectedNodes(Array.from(e.target.selectedOptions, (o) => o.value))}
-            className="w-full rounded-control border border-hairline bg-surface px-3 py-2 text-body-md text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            className="glass-sub w-full rounded-control px-3 py-2 text-body-md text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
           >
             {nodes.map((n) => (
               <option key={n.id} value={n.id}>

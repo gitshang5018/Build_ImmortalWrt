@@ -131,3 +131,10 @@ export const EMPTY_NODES = '暂无节点，请点击上方「+ 手动添加节�
 export const EMPTY_QUICK_NODES = '暂无代理节点，请点击右上角「+ 导入订阅 / 节点」导入';
 export const EMPTY_SUBSCRIPTIONS = '暂无已保存的订阅源';
 export const EMPTY_GROUPS = '暂无分组，点击右上角「+ 新建分组」创建';
+
+// 顶栏分流模式分段开关的短标签（title 仍用 ROUTING_MODE_LABELS 全称）
+export const ROUTING_MODE_SHORT: ReadonlyArray<{ readonly value: RoutingMode; readonly label: string }> = [
+  { value: 'bypass_cn', label: '分流' },
+  { value: 'global', label: '全局' },
+  { value: 'direct', label: '直连' },
+];

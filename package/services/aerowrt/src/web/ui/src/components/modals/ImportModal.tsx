@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../state/appStore';
+import { SegmentedControl } from '../glass';
 import { Button, Field, Modal, TextAreaInput, TextInput } from '../ui';
 
 interface ImportModalProps {
@@ -55,13 +56,16 @@ export function ImportModal({ open, onClose }: ImportModalProps): JSX.Element {
 
   return (
     <Modal open={open} onClose={handleClose} title="导入代理节点 / 订阅链接">
-      <div className="mb-4 flex gap-2 border-b border-hairline pb-3">
-        <Button variant={tab === 'url' ? 'primary' : 'ghost'} size="sm" onClick={() => setTab('url')}>
-          URL 订阅链接导入
-        </Button>
-        <Button variant={tab === 'text' ? 'primary' : 'ghost'} size="sm" onClick={() => setTab('text')}>
-          单节点 / Base64 文本导入
-        </Button>
+      <div className="mb-4 border-b border-hairline pb-3">
+        <SegmentedControl
+          ariaLabel="导入方式"
+          options={[
+            { value: 'url', label: 'URL 订阅链接导入' },
+            { value: 'text', label: '单节点 / Base64 文本导入' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
       </div>
 
       {tab === 'url' ? (

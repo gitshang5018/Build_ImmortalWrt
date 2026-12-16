@@ -50,7 +50,7 @@ export function ChainModal({ open, onClose, target }: ChainModalProps): JSX.Elem
 
   return (
     <Modal open={open} onClose={onClose} title="设置链式前置跳板代理 (Detour)">
-      <div className="mb-4 rounded-inner border border-hairline bg-surface p-3">
+      <div className="glass-sub mb-4 rounded-inner p-3">
         <p className="text-label-lg font-medium text-ink">{target.tag}</p>
         <p className="mt-0.5 font-mono text-mono-sm text-secondary">
           {PROTOCOL_LABELS[target.protocol] ?? target.protocol} · {target.server}:{target.port}

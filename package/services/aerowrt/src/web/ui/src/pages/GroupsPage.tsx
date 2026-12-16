@@ -97,8 +97,8 @@ export function GroupsPage(): JSX.Element {
                       </span>
                       {g.nodes.map(nodeName).join('、')}
                     </td>
-                    <td className="px-2 py-3 text-ink">{g.interval ?? 300}s</td>
-                    <td className="px-2 py-3 text-ink">{g.tolerance ?? 50}ms</td>
+                    <td className="px-2 py-3 font-mono text-ink">{g.interval ?? 300}s</td>
+                    <td className="px-2 py-3 font-mono text-ink">{g.tolerance ?? 50}ms</td>
                     <td className="px-2 py-3">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="sm" onClick={() => openEdit(g)}>

@@ -1,250 +1,78 @@
 ---
-name: "AeroWrt 设计系统"
-description: "面向 OpenWrt 透明代理网关（sing-box 内核）的深色优先双主题桌面端控制台设计系统。"
+name: "AeroWrt 暗夜毛玻璃设计系统"
+description: "面向 OpenWrt 透明代理网关（sing-box 内核）的深色毛玻璃（Glassmorphism）控制台设计系统，深色默认、浅色磨砂对应版。"
 ---
 
 ## Overview
 
-**AeroWrt** 是面向 OpenWrt 透明代理网关（基于 `sing-box` 内核）的现代桌面端 Web 控制中心。整体气质**冷静、克制、精密且具仪表盘质感**：以高密度数据呈现为核心，通过清晰的层级、唯一克制的天空蓝强调色、充足的留白与 1px 极细发丝边框（Hairline）建立秩序，仅在必要层级使用柔和阴影。
+**AeroWrt** 是面向 OpenWrt 透明代理网关（基于 `sing-box` 内核）的 Web 控制中心。自 2026-12-16 起采用**暗夜毛玻璃（Dark Glassmorphism）**视觉：午夜黑基底 + 青/靛蓝环境光晕 + 多层半透明磨砂玻璃，营造精密、通透的网关仪表盘质感。旧版「深海石板蓝 + 天空蓝」扁平设计系统已被本文件取代。
 
-- **平台与布局**：桌面端优先（Desktop-first），支持响应式收缩至 `768px` 单列布局；固定左侧边栏 `232px`（含导航菜单与底部内核信息框），顶部栏承载品牌标识、状态徽章与区域主操作按钮，主内容区独立滚动。
-- **语言与字符**：全界面文案使用**简体中文**；禁止使用 Emoji 作为 UI 图标（统一使用简洁线性图标）。
+- **平台与布局**：桌面端优先，响应式收缩至单列；悬浮玻璃侧栏 `232px`（可收起为图标栏、移动端为抽屉）+ 顶部浮动玻璃控制栏 + 玻璃主容器（独立滚动）+ 底部可折叠实时连接抽屉，外层内边距 `16px`，层间距 `16px`。
+- **语言与字符**：全界面文案简体中文；禁止 Emoji 做 UI 图标，统一线性 SVG 图标。
 - **核心约束**：
-  - 严禁纯黑 `#000000`、霓虹发光（Neon / Glow）、过饱和强调色、渐变标题文字、装饰性渐变、重叠元素及三等分水平卡片。
-  - 状态展示必须由**状态圆点 + 文本标签**共同构成，绝不单独依赖颜色传递状态。
-  - 每个功能区域仅保留一个主操作（Primary Action）；破坏性操作统一使用红色、置于操作列表末尾并配有确认弹窗。
-  - 示例数据仅作占位参考，真实运行数据缺失时显示 `—` 或 `未知`，严禁将占位数值冒充为真实服务指标。
+  - 所有数值、状态、徽标必须来自真实后端接口；无后端数据的元素省略或显示真实状态，严禁假数据（例：后端无清 Fake-IP 接口，顶栏不提供该按钮；sidecar 徽标标注的是设置开关状态，sing-box 徽标才是真实运行状态）。
+  - 状态展示由**状态圆点 + 文本标签**共同构成，绝不单独依赖颜色。
+  - 每个功能区域仅一个主操作；破坏性操作红色、置于操作列表末尾并配确认。
+  - 路由器离线环境：**不引任何 CDN**，字体仅用 font-family 栈，图标为内联 SVG，构建为单文件 `dist/index.html`。
 
 ## Colors
 
-采用**深色优先（Dark-first）双主题**设计，所有页面与组件均需同时适配深色与浅色模式，模式切换提供 `200ms` 淡入淡出过渡。
+深色默认，浅色为对应磨砂版；主题三态（自动/暗黑/浅色）保留，无存储偏好时默认深色。Token 以 CSS 变量承载（`src/web/ui/src/index.css`），每层自带基础不透明度（`--<token>-a`），Tailwind 颜色类自动乘上该层 alpha。
 
-- **深色模式（默认）**：以深海石板蓝 `#0B1220` 作为画布底色（绝不使用 `#000000`），通过 `#111C2E`（卡片）、`#16263C`（次级表面）与 `#1E3250`（高亮表面）构建冷静的色调层级，搭配 `#38BDF8` 天空蓝强调色与 `#1E293B` 极细边框。
-- **浅色模式**：以 `#F1F5F9` 为画布底色，纯白 `#FFFFFF` 作为卡片容器，搭配 `#E8EEF4` 次级表面、`#0284C7` 强调色与 `#E2E8F0` 边框。
-- **语义状态色**：成功、警告、错误与中性状态均成对定义浅底深字（浅色模式）与深底亮字（深色模式），确保正文对比度不低于 `4.5:1`，大字号与图形不低于 `3:1`。
+### 深色（默认）
 
-```yaml
-colors:
-  dark:
-    canvas: "#0B1220"
-    on-canvas: "#F1F5F9"
-    card: "#111C2E"
-    on-card: "#F1F5F9"
-    surface: "#16263C"
-    on-surface: "#F1F5F9"
-    surface-high: "#1E3250"
-    on-surface-high: "#F1F5F9"
-    ink: "#F1F5F9"
-    secondary: "#94A3B8"
-    tertiary: "#64748B"
-    hairline: "#1E293B"
-    accent: "#38BDF8"
-    on-accent: "#0B1220"
-    accent-soft: "#0C2D44"
-    on-accent-soft: "#38BDF8"
-    success: "#052E16"
-    on-success: "#4ADE80"
-    warning: "#2A1D05"
-    on-warning: "#FBBF24"
-    error: "#2A0E0B"
-    on-error: "#F87171"
-    error-solid: "#B91C1C"
-    on-error-solid: "#FFFFFF"
-    neutral: "#1B2536"
-    on-neutral: "#94A3B8"
-  light:
-    canvas: "#F1F5F9"
-    on-canvas: "#0F172A"
-    card: "#FFFFFF"
-    on-card: "#0F172A"
-    surface: "#E8EEF4"
-    on-surface: "#0F172A"
-    surface-high: "#DCE5EE"
-    on-surface-high: "#0F172A"
-    ink: "#0F172A"
-    secondary: "#475569"
-    tertiary: "#64748B"
-    hairline: "#E2E8F0"
-    accent: "#0284C7"
-    on-accent: "#131313"
-    accent-soft: "#E0F2FE"
-    on-accent-soft: "#0273AE"
-    success: "#DCFCE7"
-    on-success: "#15803D"
-    warning: "#FEF3C7"
-    on-warning: "#B45309"
-    error: "#FEE2E2"
-    on-error: "#B91C1C"
-    error-solid: "#B91C1C"
-    on-error-solid: "#FFFFFF"
-    neutral: "#F1F5F9"
-    on-neutral: "#475569"
-```
+- 背景午夜黑 `#06080D`；环境光晕：左上青 `#00E5FF`、右下靛蓝 `#6366F1`，固定定位径向渐变光球，`pointer-events: none`。
+- 主玻璃填充 `rgba(15,20,30,0.55)`，1px 高光边 `rgba(255,255,255,0.12)` + 顶部内高光。
+- 子卡填充 `rgba(255,255,255,0.04)`，边 `rgba(255,255,255,0.09)`。
+- 强调青 `#00E5FF`（其上文字 `#06080D`），青色染色底 `rgba(0,229,255,0.13)`，染色上文字 `#67E8F9`；渐变主按钮 青 → 靛蓝 `#6366F1`。
+- 文字：主 `#F8FAFC`、次 `#94A3B8`、弱 `#6E8096`。
+- 语义色（半透明底 + 亮字）：成功 `#10B981`/`#34D399`、警告 `#F59E0B`/`#FBBF24`、错误 `#F87171`、中性白 6% 底/`#94A3B8`。
+
+### 浅色（磨砂对应版）
+
+- 背景浅蓝灰 `#DEEBF5`，同位置青/靛蓝光晕（略提高不透明度）。
+- 主玻璃白 `rgba(255,255,255,0.55)`，边 `rgba(255,255,255,0.55)` + 柔和蓝灰投影；子卡白 42%。
+- 强调青加深为 `#008AAA` 保证对比度，染色底 `rgba(0,190,230,0.16)`、染色上文字 `#006280`；主按钮仍用青→靛蓝渐变。
+- 文字：主 `#081624`、次 `#2F475C`、弱 `#5C7284`；语义色改为深字版（成功 `#047454`、警告 `#925404`、错误 `#B91C1C`）。
+
+### 延迟色码（等宽字体徽标）
+
+`<100ms` 绿、`100–300ms` 琥珀、`>300ms` 红、超时/失败红、未测速中性。协议徽标各协议一色（VLESS 青、VMess 靛、Trojan 紫、SS 绿、HY2 琥珀、TUIC 粉、AnyTLS 青绿、WG 中性），深浅两版分别取亮/深字。
 
 ## Typography
 
-所有界面文本采用 **Inter**（配合系统无衬线中文回退字体），所有数字、IP 地址、端口、延迟、版本号与时间戳统一使用 **JetBrains Mono**（启用等宽数字 `tabular-nums`）。层级通过**字重与色彩对比**建立，而非不断放大字号。
+- 界面字体栈：`Inter, system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`（仅栈，不引 CDN，系统无 Inter 时回退系统字体）。
+- 等宽字体栈：`"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`，`tabular-nums`；用于延迟、端口、IP/服务器、速率、连接表、日志。
+- 字阶：headline 24/20/18px 600，body 15/14/13px，label 14/12/11px 500，mono 13/12px。
 
-Icons: Material Symbols Outlined
+## Glass Layers（玻璃层级与性能）
 
-```yaml
-typography:
-  headline-lg:
-    fontFamily: "Inter"
-    fontSize: 24px
-    fontWeight: 600
-    lineHeight: 32px
-    letterSpacing: -0.02em
-  headline-md:
-    fontFamily: "Inter"
-    fontSize: 20px
-    fontWeight: 600
-    lineHeight: 28px
-    letterSpacing: -0.015em
-  headline-sm:
-    fontFamily: "Inter"
-    fontSize: 18px
-    fontWeight: 600
-    lineHeight: 26px
-    letterSpacing: -0.01em
-  body-lg:
-    fontFamily: "Inter"
-    fontSize: 15px
-    fontWeight: 400
-    lineHeight: 22px
-  body-md:
-    fontFamily: "Inter"
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 20px
-  body-sm:
-    fontFamily: "Inter"
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 18px
-  label-lg:
-    fontFamily: "Inter"
-    fontSize: 14px
-    fontWeight: 500
-    lineHeight: 20px
-  label-md:
-    fontFamily: "Inter"
-    fontSize: 12px
-    fontWeight: 500
-    lineHeight: 16px
-  label-sm:
-    fontFamily: "Inter"
-    fontSize: 11px
-    fontWeight: 500
-    lineHeight: 14px
-  mono-md:
-    fontFamily: "JetBrains Mono"
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 18px
-  mono-sm:
-    fontFamily: "JetBrains Mono"
-    fontSize: 12px
-    fontWeight: 400
-    lineHeight: 16px
-```
+- **L1 主容器层**（侧栏、顶栏、主内容容器、底部抽屉、弹窗、登录卡）：`backdrop-filter: blur(24px) saturate(145%)` + 半透明填充 + 1px 高光边 + 16px 圆角（弹窗 20px）。全屏同时存在的 L1 blur 层 ≤ 4 且位置静止。
+- **L2 子卡层**（节点卡、设置卡、开关盒、输入框、表格行）：只用半透明填充，**不用 backdrop-filter**，保证节点多时滚动不掉帧。
+- **选中态**：青色玻璃染色 `rgba(0,229,255,0.10)` + 青色描边 + 外发光 `box-shadow`；hover 青色描边微光。动画仅 160ms 颜色/阴影过渡，尊重 `prefers-reduced-motion`。
+- 日志控制台恒为深色内嵌面 `rgba(4,6,11,0.7)` + 等宽字体（浅色主题下亦然）。
 
-## Layout & Spacing
+## Components（共享组件，`src/web/ui/src/components/`）
 
-采用固定左侧边栏（`232px`）+ 顶部操作栏 + 独立滚动内容区的桌面端控制台架构，在 `768px` 及以下断点自动折叠为单列布局。页面内边距固定 `24px`，卡片间距 `16px`，高密度列表与数据表格行间距 `12px`，所有尺寸严格对齐 `4 / 8 / 12 / 16 / 24 / 32px` 间距阶梯。
+- `glass.tsx`：`AmbientBackground`（环境光晕）、`GlassPanel`（L1）、`GlassCard`（L2）、`Badge`（圆点+文本状态徽标）、`ProtocolBadge`、`LatencyBadge`、`SegmentedControl`（分段 pill 开关，选中青色染色+发光）、`NodeCard`（节点玻璃卡：名称/协议/延迟/链式/状态/服务器:端口/操作区）、`TrafficChart`（上传靛蓝/下载青双线平滑 SVG 曲线 + 渐变面积，真实采样）。
+- `ui.tsx`：`Icon`（线性 SVG）、`Button`（primary 青→靛蓝渐变 / secondary 玻璃 / danger / ghost）、`Card`（L2 玻璃子卡）、`SectionHeader`、`StatusPill`、`DelayBadge`、`Field`/`TextInput`/`SelectInput`/`TextAreaInput`（玻璃底 + 青色聚焦光晕）、`Toggle`（开关，开启青→靛蓝渐变发光）、`Modal`（L1 玻璃弹窗 + 深色遮罩）、`EmptyState`、`Spinner`。
+- `TopBar`（浮动玻璃控制栏）：品牌、分流模式分段 pill（映射 `routing_mode`，与分流设置页同一保存逻辑：GET 最新全量→只覆盖该字段→整包 POST）、核心徽标（sing-box 真实运行状态绿点；hysteria/xray sidecar 为开关状态）、入站模式/端口信息（真实数据）、快捷按钮（更新全部订阅/全部测速/重启核心，均接现有 API）、主题切换。
+- `Sidebar`（浮动玻璃侧栏）：导航（选中青色染色+发光描边）、内核信息卡（引擎版本/内存保护/驱动模式均为后端实际状态）、升级入口、退出登录、收起开关。
+- `ConnectionsDrawer`（底部可折叠抽屉）：内嵌现有 `/api/connections` 连接表（展开才轮询），规则命中在「规则」列呈现；后端无独立规则日志接口，不编造。
+- 数据 hook `hooks/useConnections.ts`：连接/流量轮询（3s）、速率差分、最近 40 点采样，仪表盘曲线与连接面板共用。
 
-```yaml
-spacing:
-  xs: 4px
-  sm: 8px
-  md: 12px
-  lg: 16px
-  xl: 24px
-  2xl: 32px
-  sidebar: 232px
-  page: 24px
-```
+## Layout（页面）
 
-## Elevation & Depth
+- **仪表盘**：三列 Bento 遥测条（当前出站节点：真实节点+协议徽标+延迟+核心状态+策略；实时流量：平滑曲线+上传/下载速率+连接数+累计，等宽字体；DNS/规则摘要：真实 DNS 模式/Fake-IP 状态/分流模式/广告拦截/DNS 转发/节点与订阅数）+ 常用出站节点玻璃卡网格（点击切换）+ 迷你日志。
+- **节点页**：来源分类标签（全部/手动/各订阅，按 `sub_id` 与订阅名对应）+ 3–4 列节点玻璃卡网格，卡上保留原表格全部字段与操作（勾选批量删除、设为主、测速含 Alt+自定义 URL、链式、编辑、删除）。
+- **订阅/出站分组/连接与流量**：玻璃卡内表格，字段与操作不变，数值等宽字体。
+- **设置六页**（分流/DNS/直连与拦截/Tailscale/DoT/登录密码）：玻璃卡 + 开关盒，字段、ownedKeys 保存逻辑、API 全部不变。
+- **实时日志**：深色日志控制台 + 刷新/清屏。
+- **登录页**：环境光晕 + 居中 L1 玻璃卡。
+- **弹窗**（导入/节点编辑/链式/分组编辑/内核升级）：L1 玻璃弹窗，导入方式切换用 `SegmentedControl`，字段与联动逻辑不变。
 
-阴影**仅用于表达层级关系**，禁止用于普通卡片装饰：
+## 红线
 
-- **常规卡片与表格容器**：使用 `1px` 极细边框（`hairline`）与色调层级（`canvas` -> `card` -> `surface` -> `surface-high`）区分层次，**零阴影**。
-- **模态弹窗（Dialogs）与登录卡片**：使用柔和漫反射阴影（如浅色模式 `0 20px 40px -12px rgba(15, 23, 42, 0.14)`，深色模式 `0 24px 48px -12px rgba(2, 6, 23, 0.55)`）配合 `1px` 边框以浮出底层内容。
-- **禁止**：霓虹发光、外发光、渐变边框或重阴影。
-
-## Shapes
-
-以精确统一的圆角建立秩序感：
-
-- 外层卡片：`16px`
-- 内嵌卡片与信息框：`12px`
-- 按钮、输入框、搜索框与选择器：`10px`
-- 模态弹窗：`20px`
-- 状态徽章（Status Pills）与筛选标签（Filter Chips）：全圆角 `9999px`
-
-```yaml
-rounded:
-  control: 10px
-  inner: 12px
-  card: 16px
-  dialog: 20px
-  full: 9999px
-```
-
-## Motion & Micro-interaction
-
-动效克制且服务于状态反馈，遵循 `prefers-reduced-motion`：
-
-- **主题切换**：`200ms` 平滑淡入淡出过渡。
-- **列表交错加载**：列表项以微弱延迟依次进入。
-- **实时状态圆点**：运行中/在线状态圆点采用 `1.6s` 柔和呼吸脉冲（仅限实时状态指示，禁止装饰性循环动画）。
-- **表格骨架屏**：数据加载中采用线性微光扫过动画（Skeleton Shimmer）。
-
-```yaml
-motion:
-  theme-switch:
-    duration: 200ms
-    delay: 0ms
-    timingFunction: ease-out
-  list-stagger:
-    duration: 180ms
-    delay: 30ms
-    timingFunction: cubic-bezier(0.2, 0, 0, 1)
-  status-pulse:
-    duration: 1600ms
-    delay: 0ms
-    timingFunction: ease-in-out
-  skeleton-shimmer:
-    duration: 1500ms
-    delay: 0ms
-    timingFunction: linear
-  state-change:
-    duration: 120ms
-    delay: 0ms
-    timingFunction: ease-out
-```
-
-## Voice & Content Strategy
-
-- **语气与风格**：冷静、准确、工程化。不以营销修辞打扰用户（严禁 "Elevate"、"Seamless"、"Unleash" 等空洞表达）。
-- **术语一致性**：统一使用「透明代理」「内核」「节点」「路由规则」「延迟」「连接数」等网络控制术语，同一概念不混用同义词。
-- **操作文案**：按钮使用明确的动词+宾语（如「重启内核」「应用配置」「刷新延迟」「确认清空」），避免孤立的「确定」「提交」。
-- **空状态与错误提示**：空列表说明当前无数据并给出可执行引导（如「暂无路由规则，点击右上角新建规则」）；错误提示明确指出原因及下一步建议操作。
-- **数据占位规范**：所有示例数值仅作布局演示，真实数据未就绪时显示 `—` 或 `未知`。
-
-## Components
-
-Component implementations live as individual HTML sticker sheet files in
-`components/`. Each file contains the canonical, styled HTML components with
-`<!-- COMPONENT: name -->` comment markers. Read each file before use.
-
-- **Badge** → `@components/badge.html` — `badge-numeric`, `badge-dot`
-- **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
-- **Card** → `@components/card.html` — `card-elevated`, `card-action`, `card-interactive`, `card-interactive-2`
-- **Input Field** → `@components/input-field.html` — `input-field-text`, `input-field-icon`
-- **Modal** → `@components/modal.html` — `modal-standard`, `modal-alert`, `modal-drawer`
-- **Navigation** → `@components/navigation.html` — `navigation-default`
-- **Table** → `@components/table.html` — `table-standard`, `table-interactive`, `table-selectable`
-- **Tabs** → `@components/tabs.html` — `tabs-horizontal`, `tabs-with-icon`
-- **Toggle** → `@components/toggle.html` — `toggle-standard`, `toggle-label`, `toggle-description`
+- 不删功能、不改后端接口与保存逻辑；没有后端数据的元素省略，严禁假数据。
+- backdrop-filter 只用在 L1 层；节点卡不用 blur。
+- 不引 CDN（字体/图标/脚本），单文件 dist 体积保持合理（约 293 kB，gzip 约 91 kB）。

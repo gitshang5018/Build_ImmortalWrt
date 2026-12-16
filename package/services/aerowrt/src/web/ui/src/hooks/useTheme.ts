@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
-// 主题三态：system（跟随系统）/ dark / light，与旧版 localStorage 键 aerowrt-theme 兼容
+// 主题三态：system（跟随系统）/ dark / light，深色为默认（无存储偏好时 dark），
+// 与旧版 localStorage 键 aerowrt-theme 兼容
 // （旧版还兼容 v2rayn-theme 读键，写入只写新键）。
 export type ThemeMode = 'system' | 'dark' | 'light';
 
@@ -9,11 +10,11 @@ const LEGACY_KEY = 'v2rayn-theme';
 
 function readStoredMode(): ThemeMode {
   try {
-    const v = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY) || 'system';
+    const v = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY) || 'dark';
     if (v === 'dark' || v === 'light' || v === 'system') return v;
-    return 'system';
+    return 'dark';
   } catch {
-    return 'system';
+    return 'dark';
   }
 }
 
