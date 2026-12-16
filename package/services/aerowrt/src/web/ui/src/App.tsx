@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './state/appStore';
 import { TopBar } from './components/TopBar';
 import { Sidebar } from './components/Sidebar';
@@ -9,7 +9,12 @@ import { DashboardPage } from './pages/DashboardPage';
 import { NodesPage } from './pages/NodesPage';
 import { SubscriptionsPage } from './pages/SubscriptionsPage';
 import { GroupsPage } from './pages/GroupsPage';
-import { SettingsPage } from './pages/SettingsPage';
+import { RoutingSettingsPage } from './pages/settings/RoutingSettingsPage';
+import { DnsSettingsPage } from './pages/settings/DnsSettingsPage';
+import { DirectBlockSettingsPage } from './pages/settings/DirectBlockSettingsPage';
+import { TailscaleSettingsPage } from './pages/settings/TailscaleSettingsPage';
+import { DotSettingsPage } from './pages/settings/DotSettingsPage';
+import { PasswordSettingsPage } from './pages/settings/PasswordSettingsPage';
 import { LogsPage } from './pages/LogsPage';
 
 function Shell(): JSX.Element {
@@ -66,7 +71,13 @@ function Shell(): JSX.Element {
               <Route path="/nodes" element={<NodesPage />} />
               <Route path="/subscriptions" element={<SubscriptionsPage />} />
               <Route path="/groups" element={<GroupsPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings" element={<Navigate to="/settings/routing" replace />} />
+              <Route path="/settings/routing" element={<RoutingSettingsPage />} />
+              <Route path="/settings/dns" element={<DnsSettingsPage />} />
+              <Route path="/settings/direct" element={<DirectBlockSettingsPage />} />
+              <Route path="/settings/tailscale" element={<TailscaleSettingsPage />} />
+              <Route path="/settings/dot" element={<DotSettingsPage />} />
+              <Route path="/settings/password" element={<PasswordSettingsPage />} />
               <Route path="/logs" element={<LogsPage />} />
               <Route path="*" element={<DashboardPage />} />
             </Routes>

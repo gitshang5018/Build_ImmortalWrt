@@ -11,7 +11,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/', label: '概览仪表盘', icon: 'dashboard' },
   { to: '/nodes', label: '节点管理', icon: 'globe' },
   { to: '/subscriptions', label: '订阅管理', icon: 'package' },
-  { to: '/settings', label: '分流与网络设置', icon: 'settings' },
+  { to: '/settings/routing', label: '分流设置', icon: 'route' },
+  { to: '/settings/dns', label: 'DNS 设置', icon: 'server' },
+  { to: '/settings/direct', label: '直连与拦截', icon: 'shield' },
+  { to: '/settings/tailscale', label: 'Tailscale', icon: 'network' },
+  { to: '/settings/dot', label: 'DoT 服务', icon: 'key' },
+  { to: '/settings/password', label: '登录密码', icon: 'lock' },
   { to: '/groups', label: '出站分组', icon: 'puzzle' },
   { to: '/logs', label: '实时日志', icon: 'logs' },
 ];

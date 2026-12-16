@@ -49,7 +49,7 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
           </button>
         </div>
 
-        <nav className={`flex flex-col gap-1 ${collapsed ? 'p-2 md:items-center' : 'p-3'}`}>
+        <nav className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto ${collapsed ? 'p-2 md:items-center' : 'p-3'}`}>
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
