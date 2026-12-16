@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>节点管理 — AeroWrt 暗夜毛玻璃控制台</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../design-systems/aerowrt-glass/tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .glass-panel { background: rgba(15, 20, 30, 0.55); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08); }
+    .glass-tile { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .glass-tile:hover { border-color: rgba(0, 229, 255, 0.45); }
+    .glass-tile-active { background: rgba(0, 229, 255, 0.10); border: 1px solid rgba(0, 229, 255, 0.50); box-shadow: 0 0 24px -6px rgba(0, 229, 255, 0.28); }
+  </style>
+</head>
+<body class="bg-obsidian text-ink font-body antialiased selection:bg-cyan/25 selection:text-cyan overflow-x-hidden">
+
+  <div aria-hidden="true" class="fixed -top-36 -left-24 w-[520px] h-[520px] rounded-full bg-cyan/15 blur-[130px] pointer-events-none"></div>
+  <div aria-hidden="true" class="fixed -bottom-40 -right-24 w-[560px] h-[560px] rounded-full bg-indigo/20 blur-[140px] pointer-events-none"></div>
+
+  <div class="relative z-10 min-h-screen p-page flex flex-col lg:flex-row gap-lg max-w-[1600px] mx-auto">
+
+    <!-- Floating Glass Sidebar -->
+    <aside aria-label="主导航" class="w-full lg:w-sidebar shrink-0 glass-panel rounded-card p-lg flex flex-col justify-between gap-lg">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center gap-md px-xs">
+          <div class="w-9 h-9 rounded-control bg-cyan/15 border border-cyan/35 flex items-center justify-center text-cyan shrink-0">
+            <span class="font-headline text-label-lg" data-design-text-token="label-lg">AW</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">AeroWrt</span>
+            <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">sing-box 控制台</span>
+          </div>
+        </div>
+
+        <nav class="flex flex-col gap-xs">
+          <a href="#dashboard" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">dashboard</span><span data-design-text-token="label-md">概览仪表盘</span></a>
+          <a href="#nodes" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-control bg-cyan/15 border border-cyan/35 text-cyan font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">hub</span><span data-design-text-token="label-md">节点管理</span></a>
+          <a href="#subscriptions" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">rss_feed</span><span data-design-text-token="label-md">订阅管理</span></a>
+          <a href="#groups" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">device_hub</span><span data-design-text-token="label-md">出站分组</span></a>
+          <a href="#connections" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">lan</span><span data-design-text-token="label-md">活跃连接</span></a>
+          <a href="#logs" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">terminal</span><span data-design-text-token="label-md">实时日志</span></a>
+          <div class="my-xs border-t border-white/10"></div>
+          <a href="#routing" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">alt_route</span><span data-design-text-token="label-md">路由设置</span></a>
+          <a href="#dns" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">dns</span><span data-design-text-token="label-md">DNS 解析</span></a>
+          <a href="#rules" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">block</span><span data-design-text-token="label-md">直连 / 拦截</span></a>
+          <a href="#tailscale" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">vpn_lock</span><span data-design-text-token="label-md">Tailscale 组网</span></a>
+          <a href="#dot" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">enhanced_encryption</span><span data-design-text-token="label-md">DoT 加密</span></a>
+          <a href="#password" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">lock</span><span data-design-text-token="label-md">登录密码</span></a>
+        </nav>
+      </div>
+
+      <div class="glass-tile rounded-inner p-md flex flex-col gap-xs">
+        <div class="flex items-center justify-between"><span class="font-label text-label-md text-secondary" data-design-text-token="label-md">内核版本</span><span class="font-mono text-mono-sm text-ink tabular-nums" data-design-text-token="mono-sm">v1.14.8</span></div>
+        <div class="flex items-center justify-between"><span class="font-label text-label-md text-secondary" data-design-text-token="label-md">可用节点</span><span class="font-mono text-mono-sm text-cyan tabular-nums" data-design-text-token="mono-sm">24 个</span></div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col gap-lg min-w-0">
+      <header class="glass-panel rounded-card px-lg py-md flex flex-wrap items-center justify-between gap-md">
+        <div class="flex items-center gap-md">
+          <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">节点管理</h1>
+          <span class="px-md py-xs rounded-full bg-white/5 border border-white/10 font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">共 24 个出站节点</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-sm">
+          <input type="search" placeholder="搜索节点名称、协议或 IP..." class="px-md py-xs rounded-control glass-tile text-ink placeholder-tertiary font-body text-body-sm focus:outline-none focus:border-cyan/50">
+          <button type="button" class="inline-flex items-center gap-xs px-md py-xs rounded-control glass-tile text-ink font-label text-label-md">
+            <span class="material-symbols-outlined text-cyan" aria-hidden="true">speed</span>
+            <span data-design-text-token="label-md">全量测速</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-xs px-lg py-xs rounded-control bg-cyan text-on-cyan font-label text-label-md">
+            <span data-design-text-token="label-md">+ 导入节点</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Protocol Filter Pills -->
+      <div class="flex flex-wrap items-center gap-sm">
+        <button type="button" class="px-md py-xs rounded-full bg-cyan/15 border border-cyan/40 text-cyan font-label text-label-md">全部 (24)</button>
+        <button type="button" class="px-md py-xs rounded-full glass-tile text-secondary hover:text-ink font-label text-label-md">Hysteria2 (8)</button>
+        <button type="button" class="px-md py-xs rounded-full glass-tile text-secondary hover:text-ink font-label text-label-md">VLESS Reality (10)</button>
+        <button type="button" class="px-md py-xs rounded-full glass-tile text-secondary hover:text-ink font-label text-label-md">TUIC v5 (4)</button>
+        <button type="button" class="px-md py-xs rounded-full glass-tile text-secondary hover:text-ink font-label text-label-md">Shadowsocks (2)</button>
+      </div>
+
+      <!-- Node Bento Grid -->
+      <section class="glass-panel rounded-card p-lg grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-md">
+        <article class="glass-tile-active rounded-inner p-lg flex flex-col justify-between gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-xs">
+                <span class="px-sm py-0.5 rounded bg-cyan/20 font-mono text-mono-sm text-cyan">HK</span>
+                <h2 class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">香港 01 · BGP</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">198.51.100.14:443</span>
+            </div>
+            <span class="font-mono text-mono-md text-emerald tabular-nums" data-design-text-token="mono-md">28 ms</span>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-white/10">
+            <span class="px-sm py-0.5 rounded-full bg-cyan/15 text-cyan font-mono text-mono-sm">HY2</span>
+            <span class="font-label text-label-md text-cyan" data-design-text-token="label-md">当前出站</span>
+          </div>
+        </article>
+
+        <article class="glass-tile rounded-inner p-lg flex flex-col justify-between gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-xs">
+                <span class="px-sm py-0.5 rounded bg-white/10 font-mono text-mono-sm text-secondary">SG</span>
+                <h2 class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">新加坡 01 · 狮城</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">203.0.113.42:443</span>
+            </div>
+            <span class="font-mono text-mono-md text-emerald tabular-nums" data-design-text-token="mono-md">46 ms</span>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-white/10">
+            <span class="px-sm py-0.5 rounded-full bg-white/10 text-secondary font-mono text-mono-sm">VLESS</span>
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">切换使用</span>
+          </div>
+        </article>
+
+        <article class="glass-tile rounded-inner p-lg flex flex-col justify-between gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-xs">
+                <span class="px-sm py-0.5 rounded bg-white/10 font-mono text-mono-sm text-secondary">JP</span>
+                <h2 class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">东京 01 · IIJ</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">203.0.113.88:443</span>
+            </div>
+            <span class="font-mono text-mono-md text-emerald tabular-nums" data-design-text-token="mono-md">62 ms</span>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-white/10">
+            <span class="px-sm py-0.5 rounded-full bg-white/10 text-secondary font-mono text-mono-sm">TUIC</span>
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">切换使用</span>
+          </div>
+        </article>
+
+        <article class="glass-tile rounded-inner p-lg flex flex-col justify-between gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-xs">
+                <span class="px-sm py-0.5 rounded bg-white/10 font-mono text-mono-sm text-secondary">US</span>
+                <h2 class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">圣何塞 01</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">192.0.2.54:443</span>
+            </div>
+            <span class="font-mono text-mono-md text-amber tabular-nums" data-design-text-token="mono-md">148 ms</span>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-white/10">
+            <span class="px-sm py-0.5 rounded-full bg-white/10 text-secondary font-mono text-mono-sm">VLESS</span>
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">切换使用</span>
+          </div>
+        </article>
+
+        <article class="glass-tile rounded-inner p-lg flex flex-col justify-between gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-xs">
+                <span class="px-sm py-0.5 rounded bg-white/10 font-mono text-mono-sm text-secondary">DE</span>
+                <h2 class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">法兰克福 01</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">192.0.2.112:8388</span>
+            </div>
+            <span class="font-mono text-mono-md text-amber tabular-nums" data-design-text-token="mono-md">182 ms</span>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-white/10">
+            <span class="px-sm py-0.5 rounded-full bg-white/10 text-secondary font-mono text-mono-sm">SS</span>
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">切换使用</span>
+          </div>
+        </article>
+
+        <article class="glass-tile rounded-inner p-lg flex flex-col justify-between gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-xs">
+                <span class="px-sm py-0.5 rounded bg-white/10 font-mono text-mono-sm text-secondary">JP</span>
+                <h2 class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">大阪 02</h2>
+              </div>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">198.51.100.91:443</span>
+            </div>
+            <span class="font-mono text-mono-md text-red tabular-nums" data-design-text-token="mono-md">超时</span>
+          </div>
+          <div class="flex items-center justify-between pt-sm border-t border-white/10">
+            <span class="px-sm py-0.5 rounded-full bg-white/10 text-secondary font-mono text-mono-sm">HY2</span>
+            <span class="font-label text-label-md text-red" data-design-text-token="label-md">不可用</span>
+          </div>
+        </article>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 — AeroWrt 暗夜毛玻璃控制台</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../design-systems/aerowrt-glass/tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .glass-panel {
+      background: rgba(15, 20, 30, 0.55);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 24px 64px -16px rgba(0, 0, 0, 0.65);
+    }
+    .glass-input {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .glass-input:focus {
+      border-color: rgba(0, 229, 255, 0.6);
+      box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.18);
+      outline: none;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-ink font-body antialiased selection:bg-cyan/25 selection:text-cyan overflow-x-hidden">
+
+  <!-- Ambient Diffused Orbs -->
+  <div aria-hidden="true" class="fixed -top-36 -left-28 w-[500px] h-[500px] rounded-full bg-cyan/15 blur-[130px] pointer-events-none"></div>
+  <div aria-hidden="true" class="fixed -bottom-40 -right-28 w-[540px] h-[540px] rounded-full bg-indigo/20 blur-[140px] pointer-events-none"></div>
+
+  <main class="relative z-10 min-h-screen flex flex-col items-center justify-center p-xl">
+
+    <section class="w-full max-w-[420px] glass-panel rounded-card p-2xl flex flex-col gap-xl">
+      <!-- Brand Header -->
+      <header class="flex flex-col items-center text-center gap-md">
+        <div class="w-12 h-12 rounded-inner bg-cyan/15 border border-cyan/35 flex items-center justify-center text-cyan shadow-[0_0_24px_-4px_rgba(0,229,255,0.35)]">
+          <span class="material-symbols-outlined" style="font-size: 24px;" aria-hidden="true">shield_lock</span>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">AeroWrt 控制中心</h1>
+          <p class="font-body text-body-sm text-secondary" data-design-text-token="body-sm">OpenWrt 透明代理网关 · sing-box 内核</p>
+        </div>
+        <span class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-emerald/15 border border-emerald/30 text-emerald font-mono text-mono-sm">
+          <span class="w-2 h-2 rounded-full bg-emerald shadow-[0_0_8px_rgba(16,185,129,0.85)]" aria-hidden="true"></span>
+          <span data-design-text-token="mono-sm">192.168.1.1 · sing-box v1.14.8</span>
+        </span>
+      </header>
+
+      <!-- Login Form -->
+      <form id="glass-login-form" class="flex flex-col gap-lg">
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">控制中心访问密码</span>
+          <div class="relative flex items-center">
+            <span class="material-symbols-outlined absolute left-md text-tertiary pointer-events-none" aria-hidden="true">lock</span>
+            <input
+              id="login-pwd"
+              type="password"
+              autocomplete="current-password"
+              placeholder="输入管理员密码"
+              class="glass-input w-full pl-9 pr-10 py-sm rounded-control text-ink placeholder-tertiary font-body text-body-md"
+            >
+            <button type="button" id="toggle-pwd-btn" aria-label="显示或隐藏密码" class="absolute right-md text-tertiary hover:text-ink transition-colors duration-state-change">
+              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+        </label>
+
+        <div class="flex items-center justify-between">
+          <label class="inline-flex items-center gap-sm cursor-pointer">
+            <input type="checkbox" checked class="rounded bg-surface border-white/20 text-cyan focus:ring-cyan/40">
+            <span class="font-body text-body-sm text-secondary" data-design-text-token="body-sm">保持本地会话 7 天</span>
+          </label>
+          <span class="font-mono text-mono-sm text-tertiary tabular-nums" data-design-text-token="mono-sm">SHA-256 校验</span>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-sm px-lg rounded-control bg-cyan text-on-cyan font-label text-label-lg hover:opacity-90 active:opacity-80 transition-opacity duration-state-change shadow-[0_0_24px_-6px_rgba(0,229,255,0.55)]"
+        >
+          <span data-design-text-token="label-lg">验证并进入控制台</span>
+        </button>
+      </form>
+
+      <footer class="pt-md border-t border-white/10 flex items-center justify-between font-mono text-mono-sm text-tertiary">
+        <span data-design-text-token="mono-sm">TUN + TProxy</span>
+        <span data-design-text-token="mono-sm">Fake-IP Ready</span>
+      </footer>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      var pwd = document.getElementById('login-pwd');
+      document.getElementById('toggle-pwd-btn').addEventListener('click', function () {
+        pwd.type = pwd.type === 'password' ? 'text' : 'password';
+      });
+      document.getElementById('glass-login-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = e.target.querySelector('button[type="submit"] span');
+        btn.textContent = '正在验证会话...';
+        setTimeout(function () { btn.textContent = '验证并进入控制台'; }, 900);
+      });
+    })();
+  </script>
+</body>
+</html>

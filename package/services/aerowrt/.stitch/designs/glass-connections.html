@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>活跃连接 — AeroWrt 暗夜毛玻璃控制台</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../design-systems/aerowrt-glass/tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .glass-panel { background: rgba(15, 20, 30, 0.55); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08); }
+    .glass-tile { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+  </style>
+</head>
+<body class="bg-obsidian text-ink font-body antialiased selection:bg-cyan/25 selection:text-cyan overflow-x-hidden">
+
+  <div aria-hidden="true" class="fixed -top-36 -left-24 w-[520px] h-[520px] rounded-full bg-cyan/15 blur-[130px] pointer-events-none"></div>
+  <div aria-hidden="true" class="fixed -bottom-40 -right-24 w-[560px] h-[560px] rounded-full bg-indigo/20 blur-[140px] pointer-events-none"></div>
+
+  <div class="relative z-10 min-h-screen p-page flex flex-col lg:flex-row gap-lg max-w-[1600px] mx-auto">
+
+    <!-- Floating Glass Sidebar -->
+    <aside aria-label="主导航" class="w-full lg:w-sidebar shrink-0 glass-panel rounded-card p-lg flex flex-col justify-between gap-lg">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center gap-md px-xs">
+          <div class="w-9 h-9 rounded-control bg-cyan/15 border border-cyan/35 flex items-center justify-center text-cyan shrink-0">
+            <span class="font-headline text-label-lg" data-design-text-token="label-lg">AW</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">AeroWrt</span>
+            <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">sing-box 控制台</span>
+          </div>
+        </div>
+
+        <nav class="flex flex-col gap-xs">
+          <a href="#dashboard" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">dashboard</span><span data-design-text-token="label-md">概览仪表盘</span></a>
+          <a href="#nodes" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">hub</span><span data-design-text-token="label-md">节点管理</span></a>
+          <a href="#subscriptions" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">rss_feed</span><span data-design-text-token="label-md">订阅管理</span></a>
+          <a href="#groups" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">device_hub</span><span data-design-text-token="label-md">出站分组</span></a>
+          <a href="#connections" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-control bg-cyan/15 border border-cyan/35 text-cyan font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">lan</span><span data-design-text-token="label-md">活跃连接</span></a>
+          <a href="#logs" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">terminal</span><span data-design-text-token="label-md">实时日志</span></a>
+          <div class="my-xs border-t border-white/10"></div>
+          <a href="#routing" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">alt_route</span><span data-design-text-token="label-md">路由设置</span></a>
+          <a href="#dns" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">dns</span><span data-design-text-token="label-md">DNS 解析</span></a>
+          <a href="#rules" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">block</span><span data-design-text-token="label-md">直连 / 拦截</span></a>
+          <a href="#tailscale" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">vpn_lock</span><span data-design-text-token="label-md">Tailscale 组网</span></a>
+          <a href="#dot" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">enhanced_encryption</span><span data-design-text-token="label-md">DoT 加密</span></a>
+          <a href="#password" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">lock</span><span data-design-text-token="label-md">登录密码</span></a>
+        </nav>
+      </div>
+
+      <div class="glass-tile rounded-inner p-md flex flex-col gap-xs">
+        <div class="flex items-center justify-between"><span class="font-label text-label-md text-secondary" data-design-text-token="label-md">活跃会话</span><span class="font-mono text-mono-sm text-cyan tabular-nums" data-design-text-token="mono-sm">61 条</span></div>
+        <div class="flex items-center justify-between"><span class="font-label text-label-md text-secondary" data-design-text-token="label-md">累计流量</span><span class="font-mono text-mono-sm text-ink tabular-nums" data-design-text-token="mono-sm">14.2 GB</span></div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col gap-lg min-w-0">
+      <header class="glass-panel rounded-card px-lg py-md flex flex-wrap items-center justify-between gap-md">
+        <div class="flex items-center gap-md">
+          <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">活跃连接追踪</h1>
+          <span class="px-md py-xs rounded-full bg-emerald/15 border border-emerald/30 text-emerald font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">TCP 42 · UDP 19</span>
+        </div>
+        <div class="flex items-center gap-sm">
+          <input type="search" placeholder="过滤源 IP、域名或规则..." class="px-md py-xs rounded-control glass-tile text-ink placeholder-tertiary font-body text-body-sm focus:outline-none focus:border-cyan/50">
+          <button type="button" class="inline-flex items-center gap-xs px-md py-xs rounded-control bg-red/15 border border-red/35 text-red font-label text-label-md hover:bg-red/25 transition-colors">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            <span data-design-text-token="label-md">断开全部</span>
+          </button>
+        </div>
+      </header>
+
+      <section class="glass-panel rounded-card overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-white/10 text-secondary font-label text-label-md">
+              <th scope="col" class="px-lg py-md"><span data-design-text-token="label-md">源客户端 IP</span></th>
+              <th scope="col" class="px-lg py-md"><span data-design-text-token="label-md">目标主机 / 端口</span></th>
+              <th scope="col" class="px-lg py-md"><span data-design-text-token="label-md">协议</span></th>
+              <th scope="col" class="px-lg py-md"><span data-design-text-token="label-md">命中规则</span></th>
+              <th scope="col" class="px-lg py-md"><span data-design-text-token="label-md">出站节点</span></th>
+              <th scope="col" class="px-lg py-md text-right"><span data-design-text-token="label-md">实时速率</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/10 font-mono text-mono-sm tabular-nums">
+            <tr class="hover:bg-white/5 transition-colors">
+              <td class="px-lg py-md text-secondary">192.168.1.42:54120</td>
+              <td class="px-lg py-md text-ink">github.com:443</td>
+              <td class="px-lg py-md"><span class="px-sm py-0.5 rounded-full bg-white/10 text-ink">TCP</span></td>
+              <td class="px-lg py-md text-cyan">geosite:github</td>
+              <td class="px-lg py-md text-ink">香港 01 (HY2)</td>
+              <td class="px-lg py-md text-right text-emerald">4.2 MB/s</td>
+            </tr>
+            <tr class="hover:bg-white/5 transition-colors">
+              <td class="px-lg py-md text-secondary">192.168.1.18:60211</td>
+              <td class="px-lg py-md text-ink">api.openai.com:443</td>
+              <td class="px-lg py-md"><span class="px-sm py-0.5 rounded-full bg-white/10 text-ink">TCP</span></td>
+              <td class="px-lg py-md text-cyan">geosite:openai</td>
+              <td class="px-lg py-md text-ink">新加坡 01 (VLESS)</td>
+              <td class="px-lg py-md text-right text-emerald">640 KB/s</td>
+            </tr>
+            <tr class="hover:bg-white/5 transition-colors">
+              <td class="px-lg py-md text-secondary">192.168.1.105:51902</td>
+              <td class="px-lg py-md text-ink">119.29.29.29:443</td>
+              <td class="px-lg py-md"><span class="px-sm py-0.5 rounded-full bg-white/10 text-secondary">UDP</span></td>
+              <td class="px-lg py-md text-secondary">geoip:cn</td>
+              <td class="px-lg py-md text-secondary">直连 (Direct)</td>
+              <td class="px-lg py-md text-right text-secondary">128 KB/s</td>
+            </tr>
+            <tr class="hover:bg-white/5 transition-colors">
+              <td class="px-lg py-md text-secondary">192.168.1.42:58914</td>
+              <td class="px-lg py-md text-ink">youtube.com:443</td>
+              <td class="px-lg py-md"><span class="px-sm py-0.5 rounded-full bg-indigo/25 text-ink">QUIC</span></td>
+              <td class="px-lg py-md text-cyan">geosite:youtube</td>
+              <td class="px-lg py-md text-ink">东京 01 (TUIC)</td>
+              <td class="px-lg py-md text-right text-emerald">11.8 MB/s</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

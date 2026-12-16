@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分流与网络设置 — AeroWrt 暗夜毛玻璃控制台</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../design-systems/aerowrt-glass/tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-size: 18px; }
+    .glass-panel { background: rgba(15, 20, 30, 0.55); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08); }
+    .glass-tile { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .glass-input { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.10); }
+    .glass-input:focus { border-color: rgba(0, 229, 255, 0.6); box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.18); outline: none; }
+  </style>
+</head>
+<body class="bg-obsidian text-ink font-body antialiased selection:bg-cyan/25 selection:text-cyan overflow-x-hidden">
+
+  <div aria-hidden="true" class="fixed -top-36 -left-24 w-[520px] h-[520px] rounded-full bg-cyan/15 blur-[130px] pointer-events-none"></div>
+  <div aria-hidden="true" class="fixed -bottom-40 -right-24 w-[560px] h-[560px] rounded-full bg-indigo/20 blur-[140px] pointer-events-none"></div>
+
+  <div class="relative z-10 min-h-screen p-page flex flex-col lg:flex-row gap-lg max-w-[1600px] mx-auto">
+
+    <!-- Floating Glass Sidebar -->
+    <aside aria-label="主导航" class="w-full lg:w-sidebar shrink-0 glass-panel rounded-card p-lg flex flex-col justify-between gap-lg">
+      <div class="flex flex-col gap-lg">
+        <div class="flex items-center gap-md px-xs">
+          <div class="w-9 h-9 rounded-control bg-cyan/15 border border-cyan/35 flex items-center justify-center text-cyan shrink-0">
+            <span class="font-headline text-label-lg" data-design-text-token="label-lg">AW</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-sm text-ink" data-design-text-token="headline-sm">AeroWrt</span>
+            <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">sing-box 控制台</span>
+          </div>
+        </div>
+
+        <nav class="flex flex-col gap-xs">
+          <a href="#dashboard" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">dashboard</span><span data-design-text-token="label-md">概览仪表盘</span></a>
+          <a href="#nodes" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">hub</span><span data-design-text-token="label-md">节点管理</span></a>
+          <a href="#subscriptions" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">rss_feed</span><span data-design-text-token="label-md">订阅管理</span></a>
+          <a href="#groups" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">device_hub</span><span data-design-text-token="label-md">出站分组</span></a>
+          <a href="#connections" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">lan</span><span data-design-text-token="label-md">活跃连接</span></a>
+          <a href="#logs" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">terminal</span><span data-design-text-token="label-md">实时日志</span></a>
+          <div class="my-xs border-t border-white/10"></div>
+          <a href="#routing" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-control bg-cyan/15 border border-cyan/35 text-cyan font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">alt_route</span><span data-design-text-token="label-md">路由设置</span></a>
+          <a href="#dns" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">dns</span><span data-design-text-token="label-md">DNS 解析</span></a>
+          <a href="#rules" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">block</span><span data-design-text-token="label-md">直连 / 拦截</span></a>
+          <a href="#tailscale" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">vpn_lock</span><span data-design-text-token="label-md">Tailscale 组网</span></a>
+          <a href="#dot" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">enhanced_encryption</span><span data-design-text-token="label-md">DoT 加密</span></a>
+          <a href="#password" class="flex items-center gap-md px-md py-sm rounded-control text-secondary hover:text-ink hover:bg-white/5 font-label text-label-md"><span class="material-symbols-outlined" aria-hidden="true">lock</span><span data-design-text-token="label-md">登录密码</span></a>
+        </nav>
+      </div>
+
+      <div class="glass-tile rounded-inner p-md flex flex-col gap-xs">
+        <div class="flex items-center justify-between"><span class="font-label text-label-md text-secondary" data-design-text-token="label-md">内核版本</span><span class="font-mono text-mono-sm text-ink tabular-nums" data-design-text-token="mono-sm">v1.14.8</span></div>
+        <div class="flex items-center justify-between"><span class="font-label text-label-md text-secondary" data-design-text-token="label-md">配置状态</span><span class="font-mono text-mono-sm text-emerald" data-design-text-token="mono-sm">已同步</span></div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col gap-lg min-w-0">
+      <header class="glass-panel rounded-card px-lg py-md flex flex-wrap items-center justify-between gap-md">
+        <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">分流与网络设置</h1>
+        <button type="button" class="px-lg py-sm rounded-control bg-cyan text-on-cyan font-label text-label-md shadow-[0_0_20px_-6px_rgba(0,229,255,0.5)]">
+          <span data-design-text-token="label-md">保存并应用设置</span>
+        </button>
+      </header>
+
+      <!-- Card 1: Core Routing & DNS -->
+      <section class="glass-panel rounded-card p-xl flex flex-col gap-lg">
+        <h2 class="font-headline text-headline-sm text-ink pb-md border-b border-white/10" data-design-text-token="headline-sm">核心出站与 DNS 联动设置</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">路由分流模式</span>
+            <select class="glass-input w-full px-md py-sm rounded-control text-ink font-body text-body-md">
+              <option selected>绕过中国大陆 (推荐)</option>
+              <option>全局代理</option>
+              <option>全局直连</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">DNS 解析模式</span>
+            <select class="glass-input w-full px-md py-sm rounded-control text-ink font-body text-body-md">
+              <option selected>本地 MosDNS 联动 (Fake-IP)</option>
+              <option>Sing-box 智能分流</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">混合入站端口 (Mixed Port)</span>
+            <input type="number" value="7890" class="glass-input w-full px-md py-sm rounded-control text-ink font-mono text-mono-md tabular-nums">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">测速目标 URL</span>
+            <input type="url" value="https://www.gstatic.com/generate_204" class="glass-input w-full px-md py-sm rounded-control text-ink font-mono text-mono-md">
+          </label>
+        </div>
+      </section>
+
+      <!-- Card 2: Tailscale & DoT -->
+      <section class="glass-panel rounded-card p-xl flex flex-col gap-lg">
+        <h2 class="font-headline text-headline-sm text-ink pb-md border-b border-white/10" data-design-text-token="headline-sm">Tailscale 组网与 DoT 加密</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">DoT 上游加密地址</span>
+            <input type="text" value="tls://1.1.1.1:853" class="glass-input w-full px-md py-sm rounded-control text-ink font-mono text-mono-md">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">Tailscale 子网路由网段</span>
+            <input type="text" value="192.168.1.0/24" class="glass-input w-full px-md py-sm rounded-control text-ink font-mono text-mono-md">
+          </label>
+          <label class="flex flex-col gap-xs md:col-span-2">
+            <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">强制直连 / 拦截域名列表 (每行一条)</span>
+            <textarea rows="3" placeholder="cn&#10;baidu.com&#10;ads.example.com" class="glass-input w-full px-md py-sm rounded-control text-ink placeholder-tertiary font-mono text-mono-md"></textarea>
+          </label>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>
