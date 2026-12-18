@@ -55,7 +55,7 @@ type Supervisor struct {
 	// 最近一次 ApplyConfig 的设置/节点: Start 拉起 xray sidecar 时用
 	lastSettings model.SystemSettings
 	lastNodes    []model.Node
-	xraySidecars []*xraySidecar
+	xraySidecar *xraySidecar // 单个 xray 进程承载全部 xray 节点
 	// 上次成功启动时的配置指纹 (sing-box 配置 + xray sidecar 配置);
 	// 订阅定时更新/规则集更新后配置没变就不重启核心, 避免周期性断流
 	appliedFingerprint string

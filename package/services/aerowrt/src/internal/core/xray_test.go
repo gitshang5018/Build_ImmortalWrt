@@ -241,3 +241,127 @@ func TestGeneratorHysteria2ViaXraySocks(t *testing.T) {
 		t.Fatalf("HY2 应经 socks 22101 转发到 xray sidecar: %s", cfg)
 	}
 }
+
+func TestXrayMergedConfigMultiNode(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	nodes := []model.Node{
+		{ID: "b-xhttp", Tag: "xhttp", Protocol: model.ProtocolVLESS, Server: "203.0.113.10", Port: 443,
+			UUID: "11111111-2222-3333-4444-555555555555", Network: "xhttp", Mode: "auto", Path: "/p",
+			Host: "cdn.example.com", Security: "tls", SNI: "cdn.example.com", ALPN: []string{"h2", "http/1.1"}},
+		{ID: "a-hy2", Tag: "hy2", Protocol: model.ProtocolHysteria2, Server: "203.0.113.11", Port: 30001,
+			Password: "auth", SNI: "sni.example.com", PinSHA256: "AA:BB", ServerPorts: "40000-50000", HopInterval: "30s"},
+		{ID: "c-trojan", Tag: "trojan", Protocol: model.ProtocolTrojan, Server: "203.0.113.12", Port: 443,
+			Password: "pw", Network: "ws", Path: "/ws", Host: "ws.example.com", Security: "tls", SNI: "ws.example.com"},
+	}
+	cfg, portList, skipped := xrayMergedConfig(model.SystemSettings{XrayCore: true}, nodes, nil)
+	if cfg == nil || len(skipped) != 0 {
+		t.Fatalf("cfg=%v skipped=%v", cfg, skipped)
+	}
+	// 端口分配与 XraySidecarPorts 一致: 按 ID 排序 22101+
+	if len(portList) != 3 || portList[0] != 22101 || portList[2] != 22103 {
+		t.Fatalf("portList = %v", portList)
+	}
+	inbounds := cfg["inbounds"].([]map[string]interface{})
+	outbounds := cfg["outbounds"].([]map[string]interface{})
+	rules := cfg["routing"].(map[string]interface{})["rules"].([]map[string]interface{})
+	if len(inbounds) != 3 || len(rules) != 3 {
+		t.Fatalf("inbounds=%d rules=%d", len(inbounds), len(rules))
+	}
+	// 每条 rule: inboundTag -> 对应 outboundTag, 且出站真实存在
+	outTags := map[string]map[string]interface{}{}
+	for _, ob := range outbounds {
+		outTags[ob["tag"].(string)] = ob
+	}
+	for i, rule := range rules {
+		inTag := inbounds[i]["tag"].(string)
+		if rule["inboundTag"].([]string)[0] != inTag {
+			t.Fatalf("rule %d inboundTag = %v, want %s", i, rule["inboundTag"], inTag)
+		}
+		if _, ok := outTags[rule["outboundTag"].(string)]; !ok {
+			t.Fatalf("rule %d outboundTag %v 无对应出站", i, rule["outboundTag"])
+		}
+	}
+	// HY2 + xhttp 混合: 协议与参数原样
+	hy := outTags["out-a-hy2"]
+	if hy["protocol"] != "hysteria" {
+		t.Fatalf("hy2 protocol = %v", hy["protocol"])
+	}
+	hyTLS := hy["streamSettings"].(map[string]interface{})["tlsSettings"].(map[string]interface{})
+	if hyTLS["pinnedPeerCertSha256"] != "AABB" {
+		t.Fatalf("hy2 pin = %v", hyTLS)
+	}
+	xh := outTags["out-b-xhttp"]
+	xhSettings := xh["streamSettings"].(map[string]interface{})["xhttpSettings"].(map[string]interface{})
+	if xhSettings["mode"] != "auto" || xhSettings["path"] != "/p" {
+		t.Fatalf("xhttp 参数必须原样: %v", xhSettings)
+	}
+	alpn := xh["streamSettings"].(map[string]interface{})["tlsSettings"].(map[string]interface{})["alpn"].([]string)
+	if len(alpn) != 2 || alpn[0] != "h2" || alpn[1] != "http/1.1" {
+		t.Fatalf("ALPN 必须原样: %v", alpn)
+	}
+	if outTags["direct"]["protocol"] != "freedom" || outTags["block"]["protocol"] != "blackhole" {
+		t.Fatalf("direct/block 出站缺失: %v", outTags)
+	}
+}
+
+func TestXrayMergedConfigBadNodeBlocked(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	nodes := []model.Node{
+		{ID: "a-good", Tag: "good", Protocol: model.ProtocolVLESS, Server: "203.0.113.10", Port: 443,
+			UUID: "11111111-2222-3333-4444-555555555555", Network: "xhttp", Mode: "auto", Security: "tls"},
+		{ID: "b-bad", Tag: "bad", Protocol: model.ProtocolVLESS, Server: "203.0.113.11", Port: 443,
+			Network: "xhttp", Mode: "auto", Security: "tls"}, // 缺 UUID
+		{ID: "c-badpin", Tag: "badpin", Protocol: model.ProtocolHysteria2, Server: "203.0.113.12", Port: 443,
+			Password: "p", PinSHA256: "ZZ:ZZ"},
+	}
+	cfg, portList, skipped := xrayMergedConfig(model.SystemSettings{}, nodes, nil)
+	if cfg == nil || len(portList) != 3 {
+		t.Fatalf("cfg nil 或端口不对: %v", portList)
+	}
+	if len(skipped) != 2 {
+		t.Fatalf("skipped = %v, want 2", skipped)
+	}
+	rules := cfg["routing"].(map[string]interface{})["rules"].([]map[string]interface{})
+	byIn := map[string]string{}
+	for _, r := range rules {
+		byIn[r["inboundTag"].([]string)[0]] = r["outboundTag"].(string)
+	}
+	if byIn["in-a-good"] != "out-a-good" {
+		t.Fatalf("好节点应照常路由: %v", byIn)
+	}
+	if byIn["in-b-bad"] != "block" || byIn["in-c-badpin"] != "block" {
+		t.Fatalf("坏节点应保留端口并 block: %v", byIn)
+	}
+	// blocked 集合 (xray -test 隔离结果) 同样只 block 指定节点
+	cfg, _, skipped = xrayMergedConfig(model.SystemSettings{}, nodes[:1], map[string]bool{"a-good": true})
+	if len(skipped) != 0 {
+		t.Fatalf("blocked 不应进 skipped: %v", skipped)
+	}
+	rules = cfg["routing"].(map[string]interface{})["rules"].([]map[string]interface{})
+	if rules[0]["outboundTag"] != "block" {
+		t.Fatalf("blocked 节点应路由 block: %v", rules)
+	}
+}
+
+func TestXrayMergedConfigNoNodes(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	// 无 xray 节点: nil 配置, supervisor 不起进程
+	cfg, portList, _ := xrayMergedConfig(model.SystemSettings{}, []model.Node{
+		{ID: "ss1", Protocol: model.ProtocolSS, Server: "203.0.113.10", Port: 8388, Password: "p"},
+	}, nil)
+	if cfg != nil || portList != nil {
+		t.Fatalf("无 xray 节点应返回 nil: cfg=%v ports=%v", cfg, portList)
+	}
+	if fp := xraySidecarFingerprint(model.SystemSettings{}, nil); fp != "" {
+		t.Fatalf("无节点指纹应为空: %q", fp)
+	}
+	// 指纹: 同配置稳定, 节点变化则不同
+	nodes := []model.Node{{ID: "a", Protocol: model.ProtocolHysteria2, Server: "203.0.113.10", Port: 443, Password: "p"}}
+	fp1 := xraySidecarFingerprint(model.SystemSettings{}, nodes)
+	fp2 := xraySidecarFingerprint(model.SystemSettings{}, nodes)
+	nodes[0].Port = 8443
+	fp3 := xraySidecarFingerprint(model.SystemSettings{}, nodes)
+	if fp1 == "" || fp1 != fp2 || fp1 == fp3 {
+		t.Fatalf("指纹不稳定或未随配置变化")
+	}
+}

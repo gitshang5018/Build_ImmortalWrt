@@ -2,7 +2,9 @@ package core
 
 import (
 	"aerowrt/internal/model"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -22,6 +24,9 @@ import (
 // 取代原 hysteria 官方核心 sidecar, 只留 sing-box + xray 两核);
 // 其他 VLESS 等节点在设置开关开启时也可走 xray (Reality/Vision 原生主场)。
 // sing-box 以 socks 出站转发到 xray 本地端口 (含 UDP)。
+// 全部 xray 节点合并进单个 xray 进程 (每节点一个 socks 入站 + 出站,
+// routing 按 inboundTag 分发): 一节点一进程时 8 个进程约占 272MB,
+// 合并后一个进程约 40MB (2026-12-18 实机)。
 // 节点参数 (mode/path/host/ALPN/flow 等) 原样透传: 实机验证 ALPN h2,http/1.1 +
 // mode auto 是某 CDN xhttp 节点唯一能通的组合, 改动任一参数即断。
 
@@ -86,8 +91,54 @@ func XraySidecarPorts(settings model.SystemSettings, nodes []model.Node) map[str
 	return ports
 }
 
-// xrayClientConfig 生成 xray 客户端 JSON 配置: socks 入站 + 单节点出站。
-func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
+// validateXrayNode 生成时校验: 单个坏节点只 block 自己, 不能拖垮合并进程里
+// 的全部节点 (xray 对整份配置一票否决)。原因只写字段名, 不带节点参数值。
+func validateXrayNode(n model.Node) error {
+	if strings.TrimSpace(n.Server) == "" {
+		return errors.New("server 为空")
+	}
+	if n.Port <= 0 || n.Port > 65535 {
+		return errors.New("port 不合法")
+	}
+	switch n.Protocol {
+	case model.ProtocolVLESS, model.ProtocolVMess:
+		if strings.TrimSpace(n.UUID) == "" {
+			return errors.New("uuid 为空")
+		}
+	case model.ProtocolTrojan, model.ProtocolHysteria2:
+		if n.Password == "" {
+			return errors.New("password 为空")
+		}
+	default:
+		return errors.New("协议不支持走 xray")
+	}
+	if n.Protocol != model.ProtocolHysteria2 {
+		switch n.Network {
+		case "", "tcp", "raw", "splithttp", "xhttp", "http", "h2", "ws", "grpc", "httpupgrade":
+		default:
+			return errors.New("network 不支持: " + n.Network)
+		}
+		if n.Security == "reality" && n.PublicKey == "" {
+			return errors.New("reality 缺 publicKey")
+		}
+	} else if pin := strings.ReplaceAll(strings.TrimSpace(n.PinSHA256), ":", ""); pin != "" {
+		for _, c := range pin {
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+				return errors.New("pinSHA256 不是 hex")
+			}
+		}
+		if len(pin)%2 != 0 {
+			return errors.New("pinSHA256 长度不合法")
+		}
+	}
+	return nil
+}
+
+// xrayOutbound 生成单节点的 xray 出站 (不含 tag, 调用方填)。
+func xrayOutbound(n model.Node) (map[string]interface{}, error) {
+	if err := validateXrayNode(n); err != nil {
+		return nil, err
+	}
 	// 预解析真实 IP 避免 Fake-IP 与 TUN 自环 (见 hy2resolve.go),
 	// SNI/Host 头保持原域名, 其余参数原样透传。
 	address := n.Server
@@ -104,7 +155,7 @@ func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
 	}
 
 	if n.Protocol == model.ProtocolHysteria2 {
-		return xrayHysteriaConfig(n, address, sni, socksPort)
+		return xrayHysteriaOutbound(n, address, sni), nil
 	}
 
 	network := n.Network
@@ -241,18 +292,31 @@ func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
 			},
 		}
 	}
-	outbound["tag"] = "proxy"
 	outbound["streamSettings"] = stream
+	return outbound, nil
+}
 
+// xraySocksInbound 单节点的本地 socks 入站 (sing-box 经此转发, 含 UDP)。
+func xraySocksInbound(tag string, port int) map[string]interface{} {
 	return map[string]interface{}{
-		"log": map[string]interface{}{"loglevel": "warning"},
-		"inbounds": []map[string]interface{}{{
-			"tag":      "socks-in",
-			"listen":   "127.0.0.1",
-			"port":     socksPort,
-			"protocol": "socks",
-			"settings": map[string]interface{}{"udp": true},
-		}},
+		"tag":      tag,
+		"listen":   "127.0.0.1",
+		"port":     port,
+		"protocol": "socks",
+		"settings": map[string]interface{}{"udp": true},
+	}
+}
+
+// xrayClientConfig 单节点完整配置 (校验隔离与测试用; 正式运行走合并配置)。
+func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
+	outbound, err := xrayOutbound(n)
+	if err != nil {
+		outbound = map[string]interface{}{"protocol": "blackhole"}
+	}
+	outbound["tag"] = "proxy"
+	return map[string]interface{}{
+		"log":      map[string]interface{}{"loglevel": "warning"},
+		"inbounds": []map[string]interface{}{xraySocksInbound("socks-in", socksPort)},
 		"outbounds": []map[string]interface{}{
 			outbound,
 			{"tag": "direct", "protocol": "freedom"},
@@ -260,7 +324,69 @@ func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
 	}
 }
 
-// xrayHysteriaConfig 生成 HY2 节点的 xray 客户端配置。
+type xraySkippedNode struct {
+	node   model.Node
+	reason string
+}
+
+// xrayMergedConfig 把全部 xray 节点合并为一份配置: 每节点一个 socks 入站
+// (端口与 XraySidecarPorts 分配一致, sing-box 侧零改动) + 对应出站,
+// routing 按 inboundTag 分发。坏节点 (生成校验失败或 blocked) 保留入站
+// 端口但路由到 blackhole, 其余节点照常。无 xray 节点返回 nil。
+func xrayMergedConfig(settings model.SystemSettings, nodes []model.Node, blocked map[string]bool) (map[string]interface{}, []int, []xraySkippedNode) {
+	ports := XraySidecarPorts(settings, nodes)
+	if len(ports) == 0 {
+		return nil, nil, nil
+	}
+	byID := map[string]model.Node{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	ids := make([]string, 0, len(ports))
+	for id := range ports {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ports[ids[i]] < ports[ids[j]] })
+
+	var inbounds, outbounds, rules []map[string]interface{}
+	var portList []int
+	var skipped []xraySkippedNode
+	for _, id := range ids {
+		n := byID[id]
+		inTag := "in-" + id
+		inbounds = append(inbounds, xraySocksInbound(inTag, ports[id]))
+		portList = append(portList, ports[id])
+		outbound, err := xrayOutbound(n)
+		if err != nil || blocked[id] {
+			if err != nil {
+				skipped = append(skipped, xraySkippedNode{node: n, reason: err.Error()})
+			}
+			rules = append(rules, map[string]interface{}{
+				"type": "field", "inboundTag": []string{inTag}, "outboundTag": "block",
+			})
+			continue
+		}
+		outTag := "out-" + id
+		outbound["tag"] = outTag
+		outbounds = append(outbounds, outbound)
+		rules = append(rules, map[string]interface{}{
+			"type": "field", "inboundTag": []string{inTag}, "outboundTag": outTag,
+		})
+	}
+	outbounds = append(outbounds,
+		map[string]interface{}{"tag": "direct", "protocol": "freedom"},
+		map[string]interface{}{"tag": "block", "protocol": "blackhole"},
+	)
+	cfg := map[string]interface{}{
+		"log":       map[string]interface{}{"loglevel": "warning"},
+		"inbounds":  inbounds,
+		"outbounds": outbounds,
+		"routing":   map[string]interface{}{"rules": rules},
+	}
+	return cfg, portList, skipped
+}
+
+// xrayHysteriaOutbound 生成 HY2 节点的 xray 出站。
 // 格式 (xray 26.x, 2026-12-16 路由器实测连通): protocol hysteria +
 // settings{version:2,address,port} + streamSettings{network:hysteria,
 // security:tls, tlsSettings{serverName,pinnedPeerCertSha256},
@@ -270,7 +396,7 @@ func xrayClientConfig(n model.Node, socksPort int) map[string]interface{} {
 // 移除该字段, 写了会报错), 按正常证书校验走, insecure 节点在启动日志提示。
 // 带宽: up/down 填了才映射 Brutal (congestion:brutal + up/down "Nmbps");
 // 端口跳跃: hysteriaSettings.udphop{port,interval} (旧字段名, 新版仍接受)。
-func xrayHysteriaConfig(n model.Node, address, sni string, socksPort int) map[string]interface{} {
+func xrayHysteriaOutbound(n model.Node, address, sni string) map[string]interface{} {
 	tlsCfg := map[string]interface{}{"serverName": sni}
 	if pin := strings.ReplaceAll(strings.TrimSpace(n.PinSHA256), ":", ""); pin != "" {
 		tlsCfg["pinnedPeerCertSha256"] = pin
@@ -298,8 +424,7 @@ func xrayHysteriaConfig(n model.Node, address, sni string, socksPort int) map[st
 		}
 		hyCfg["udphop"] = hop
 	}
-	outbound := map[string]interface{}{
-		"tag":      "proxy",
+	return map[string]interface{}{
 		"protocol": "hysteria",
 		"settings": map[string]interface{}{
 			"version": 2, "address": address, "port": n.Port,
@@ -311,47 +436,16 @@ func xrayHysteriaConfig(n model.Node, address, sni string, socksPort int) map[st
 			"hysteriaSettings": hyCfg,
 		},
 	}
-	return map[string]interface{}{
-		"log": map[string]interface{}{"loglevel": "warning"},
-		"inbounds": []map[string]interface{}{{
-			"tag":      "socks-in",
-			"listen":   "127.0.0.1",
-			"port":     socksPort,
-			"protocol": "socks",
-			"settings": map[string]interface{}{"udp": true},
-		}},
-		"outbounds": []map[string]interface{}{
-			outbound,
-			{"tag": "direct", "protocol": "freedom"},
-		},
-	}
 }
 
-// xraySidecarFingerprint 汇总全部 xray sidecar 的端口与配置, 用于判断是否需要重启。
+// xraySidecarFingerprint 合并配置的序列化形式, 用于判断是否需要重启。
 func xraySidecarFingerprint(settings model.SystemSettings, nodes []model.Node) string {
-	ports := XraySidecarPorts(settings, nodes)
-	if len(ports) == 0 {
+	cfg, _, _ := xrayMergedConfig(settings, nodes, nil)
+	if cfg == nil {
 		return ""
 	}
-	ids := make([]string, 0, len(ports))
-	for id := range ports {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	var b strings.Builder
-	for _, id := range ids {
-		for _, n := range nodes {
-			if n.ID != id {
-				continue
-			}
-			data, _ := json.Marshal(xrayClientConfig(n, ports[id]))
-			b.WriteString(id)
-			b.Write(data)
-			b.WriteByte('\n')
-			break
-		}
-	}
-	return b.String()
+	data, _ := json.Marshal(cfg)
+	return string(data)
 }
 
 // xraySidecarDirectCIDRs 返回走 xray sidecar 的节点服务器 IP, 供路由首条直连
@@ -382,22 +476,57 @@ func xraySidecarDirectCIDRs(settings model.SystemSettings, nodes []model.Node) [
 	return out
 }
 
+// xraySidecar 单个 xray 进程承载全部 xray 节点 (合并配置, 见 xrayMergedConfig)。
 type xraySidecar struct {
-	nodeID    string
-	port      int
+	ports     []int
 	cmd       *exec.Cmd
-	node      model.Node
 	cfgPath   string
 	stopped   bool
 	fails     int
 	startedAt time.Time
 }
 
-// startXraySidecarsLocked 启动全部 xray sidecar (调用方持有 s.mu)。
-// 配置未变时保留现有进程; 单个启动失败只记日志, sing-box 仍会启动。
+// xrayTestConfig 用 `xray run -test` 校验配置文件, 不真正监听端口。
+func xrayTestConfig(bin, path string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "run", "-test", "-c", path)
+	memLimit, gogc := singboxMemProfile()
+	cmd.Env = setEnv(os.Environ(), "GOMEMLIMIT="+memLimit, "GOGC="+gogc)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if len(msg) > 300 {
+			msg = msg[:300]
+		}
+		return fmt.Errorf("%v: %s", err, msg)
+	}
+	return nil
+}
+
+// cleanXrayConfigDir 清理旧版 per-node 配置文件, 只留合并配置 xray.json。
+func cleanXrayConfigDir(dir string, keepMerged bool) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		if keepMerged && e.Name() == "xray.json" {
+			continue
+		}
+		_ = os.Remove(filepath.Join(dir, e.Name()))
+	}
+}
+
+// startXraySidecarsLocked 启动单个 xray 进程 (调用方持有 s.mu)。
+// 配置未变时保留现有进程; 无 xray 节点时不起进程; 单节点配置错误只
+// block 该节点, 其余节点照常 (生成校验 + xray -test 逐节点隔离)。
 func (s *Supervisor) startXraySidecarsLocked() {
 	fp := xraySidecarFingerprint(s.lastSettings, s.lastNodes)
-	if fp != "" && fp == s.xrayRunningFP && len(s.xraySidecars) > 0 {
+	if fp != "" && fp == s.xrayRunningFP && s.xraySidecar != nil {
 		return
 	}
 	s.stopXraySidecarsLocked()
@@ -412,8 +541,10 @@ func (s *Supervisor) startXraySidecarsLocked() {
 			s.addLogLocked("WARN", fmt.Sprintf("HY2 节点 %s 为 insecure 且无证书 pin: 新版 xray 已移除 allowInsecure, 将按正常证书校验连接, 自签证书节点可能连不上 (建议补 pinSHA256)", n.Tag))
 		}
 	}
+	dir := filepath.Join(filepath.Dir(s.configPath), "xray")
 	ports := XraySidecarPorts(s.lastSettings, s.lastNodes)
 	if len(ports) == 0 {
+		cleanXrayConfigDir(dir, false)
 		// xhttp/HY2 节点存在但无 xray 核心时给出明确状态, 不静默
 		for _, n := range s.lastNodes {
 			if n.ChainNode != "" {
@@ -427,40 +558,87 @@ func (s *Supervisor) startXraySidecarsLocked() {
 		}
 		return
 	}
-	s.xrayRunningFP = fp
 	bin := findXrayBinary()
-	dir := filepath.Join(filepath.Dir(s.configPath), "xray")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		s.addLogLocked("WARN", fmt.Sprintf("xray sidecar: mkdir %s failed: %v", dir, err))
 		return
 	}
+	cleanXrayConfigDir(dir, true)
 	byID := map[string]model.Node{}
 	for _, n := range s.lastNodes {
 		byID[n.ID] = n
 	}
-	for id, port := range ports {
-		n := byID[id]
-		data, err := json.Marshal(xrayClientConfig(n, port))
-		if err != nil {
-			continue
-		}
-		cfgPath := filepath.Join(dir, id+".json")
-		if err := os.WriteFile(cfgPath, data, 0600); err != nil {
-			s.addLogLocked("WARN", fmt.Sprintf("xray sidecar %s: write config failed: %v", n.Tag, err))
-			continue
-		}
-		sc := &xraySidecar{nodeID: id, port: port, node: n, cfgPath: cfgPath}
-		if err := s.launchXraySidecarLocked(sc, bin); err != nil {
-			s.addLogLocked("WARN", fmt.Sprintf("xray sidecar %s start failed: %v", n.Tag, err))
-			continue
-		}
-		s.xraySidecars = append(s.xraySidecars, sc)
-		s.addLogLocked("INFO", fmt.Sprintf("node %s via xray core (socks 127.0.0.1:%d)", n.Tag, port))
+
+	cfg, portList, skipped := xrayMergedConfig(s.lastSettings, s.lastNodes, nil)
+	for _, sk := range skipped {
+		s.addLogLocked("WARN", fmt.Sprintf("xray 节点 %s 配置不合法 (%s), 已 block 该节点, 其余节点不受影响", sk.node.Tag, sk.reason))
 	}
+	cfgPath := filepath.Join(dir, "xray.json")
+	writeCfg := func(c map[string]interface{}) bool {
+		data, err := json.Marshal(c)
+		if err != nil {
+			s.addLogLocked("WARN", fmt.Sprintf("xray sidecar: marshal config failed: %v", err))
+			return false
+		}
+		if err := os.WriteFile(cfgPath, data, 0600); err != nil {
+			s.addLogLocked("WARN", fmt.Sprintf("xray sidecar: write config failed: %v", err))
+			return false
+		}
+		return true
+	}
+	if !writeCfg(cfg) {
+		return
+	}
+	// 合并配置整体校验: xray 对整份配置一票否决, 失败时逐节点隔离坏节点
+	if err := xrayTestConfig(bin, cfgPath); err != nil {
+		s.addLogLocked("WARN", fmt.Sprintf("xray 合并配置校验失败, 逐节点隔离坏节点: %v", err))
+		blocked := map[string]bool{}
+		for id, port := range ports {
+			n := byID[id]
+			if _, verr := xrayOutbound(n); verr != nil {
+				continue // 已在生成校验中 block
+			}
+			data, merr := json.Marshal(xrayClientConfig(n, port))
+			if merr != nil {
+				blocked[id] = true
+				continue
+			}
+			tmpPath := filepath.Join(dir, ".isolate.json")
+			if os.WriteFile(tmpPath, data, 0600) != nil {
+				continue
+			}
+			terr := xrayTestConfig(bin, tmpPath)
+			_ = os.Remove(tmpPath)
+			if terr != nil {
+				blocked[id] = true
+				s.addLogLocked("WARN", fmt.Sprintf("xray 节点 %s 配置被 xray 拒绝, 已 block 该节点, 其余节点不受影响", n.Tag))
+			}
+		}
+		cfg, portList, _ = xrayMergedConfig(s.lastSettings, s.lastNodes, blocked)
+		if !writeCfg(cfg) {
+			return
+		}
+		if err := xrayTestConfig(bin, cfgPath); err != nil {
+			s.addLogLocked("WARN", fmt.Sprintf("xray 合并配置隔离后仍校验失败, xray 节点暂不可用 (sing-box 照常启动): %v", err))
+			return
+		}
+	}
+
+	sc := &xraySidecar{ports: portList, cfgPath: cfgPath}
+	if err := s.launchXraySidecarLocked(sc, bin); err != nil {
+		s.addLogLocked("WARN", fmt.Sprintf("xray sidecar start failed: %v", err))
+		return
+	}
+	s.xraySidecar = sc
+	s.xrayRunningFP = fp
+	for id, port := range ports {
+		s.addLogLocked("INFO", fmt.Sprintf("node %s via xray core (socks 127.0.0.1:%d)", byID[id].Tag, port))
+	}
+	s.addLogLocked("INFO", fmt.Sprintf("xray 单进程承载 %d 个节点 (socks 127.0.0.1:%d-%d)", len(portList), portList[0], portList[len(portList)-1]))
 	deadline := time.Now().Add(3 * time.Second)
-	for _, sc := range s.xraySidecars {
+	for _, port := range portList {
 		for time.Now().Before(deadline) {
-			conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", sc.port), 200*time.Millisecond)
+			conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 200*time.Millisecond)
 			if err == nil {
 				_ = conn.Close()
 				break
@@ -492,7 +670,7 @@ func (s *Supervisor) launchXraySidecarLocked(sc *xraySidecar, bin string) error 
 	return nil
 }
 
-// watchXraySidecar 在 sidecar 意外退出时按指数退避重启。
+// watchXraySidecar 在 xray 进程意外退出时按指数退避重启。
 func (s *Supervisor) watchXraySidecar(sc *xraySidecar, cmd *exec.Cmd, bin string) {
 	err := cmd.Wait()
 	for {
@@ -509,7 +687,7 @@ func (s *Supervisor) watchXraySidecar(sc *xraySidecar, cmd *exec.Cmd, bin string
 		if delay > 30*time.Second {
 			delay = 30 * time.Second
 		}
-		s.addLogLocked("WARN", fmt.Sprintf("xray sidecar %s 退出 (%v), %s 后重启 (第 %d 次)", sc.node.Tag, err, delay, sc.fails))
+		s.addLogLocked("WARN", fmt.Sprintf("xray 进程退出 (%v), %s 后重启 (第 %d 次)", err, delay, sc.fails))
 		s.mu.Unlock()
 		time.Sleep(delay)
 
@@ -519,7 +697,7 @@ func (s *Supervisor) watchXraySidecar(sc *xraySidecar, cmd *exec.Cmd, bin string
 			return
 		}
 		if lErr := s.launchXraySidecarLocked(sc, bin); lErr == nil {
-			s.addLogLocked("INFO", fmt.Sprintf("xray sidecar %s 已重启 (socks 127.0.0.1:%d)", sc.node.Tag, sc.port))
+			s.addLogLocked("INFO", "xray 进程已重启")
 			s.mu.Unlock()
 			return
 		} else {
@@ -530,12 +708,12 @@ func (s *Supervisor) watchXraySidecar(sc *xraySidecar, cmd *exec.Cmd, bin string
 }
 
 func (s *Supervisor) stopXraySidecarsLocked() {
-	for _, sc := range s.xraySidecars {
-		sc.stopped = true
-		s.xrayRunningFP = ""
-		if sc.cmd != nil && sc.cmd.Process != nil {
-			_ = sc.cmd.Process.Signal(syscall.SIGTERM)
+	if s.xraySidecar != nil {
+		s.xraySidecar.stopped = true
+		if s.xraySidecar.cmd != nil && s.xraySidecar.cmd.Process != nil {
+			_ = s.xraySidecar.cmd.Process.Signal(syscall.SIGTERM)
 		}
+		s.xraySidecar = nil
 	}
-	s.xraySidecars = nil
+	s.xrayRunningFP = ""
 }
