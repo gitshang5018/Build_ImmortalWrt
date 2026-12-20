@@ -1,0 +1,57 @@
+From: Christopher Griffin <christophergriffin05@gmail.com>
+Subject: [PATCH] wifi: ath11k: set the country again after a firmware recovery
+
+After a firmware crash the firmware starts in its default country. For
+devices with current_cc_support the country is kept in ar->alpha2 and
+sent again in ath11k_mac_op_reconfig_complete(). The IPQ8074, IPQ6018,
+IPQ5018 and QCN9074 set a country with WMI_INIT_COUNTRY_CMDID and keep
+nothing, so after a recovery their firmware runs with the default
+country while user space still sees the old one. Keep the country for
+both commands, and send it again with the command that set it.
+
+Backported from ath-next (Message-Id:
+<20261208-b4-ath11k-recovery-country-v1-1-3b7971706f24@gmail.com>).
+---
+diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
+@@ -9802,9 +9802,17 @@ ath11k_mac_op_reconfig_complete(struct ieee80211_hw *hw,
+ 		ar->state = ATH11K_STATE_ON;
+ 		ieee80211_wake_queues(ar->hw);
+ 
+-		if (ar->ab->hw_params.current_cc_support &&
+-		    ar->alpha2[0] != 0 && ar->alpha2[1] != 0)
+-			ath11k_reg_set_cc(ar);
++		if (ar->alpha2[0] != 0 && ar->alpha2[1] != 0) {
++			if (ar->ab->hw_params.current_cc_support) {
++				ath11k_reg_set_cc(ar);
++			} else {
++				struct wmi_init_country_params param = {};
++
++				param.flags = ALPHA_IS_SET;
++				memcpy(&param.cc_info.alpha2, ar->alpha2, 2);
++				ath11k_wmi_send_init_country_cmd(ar, param);
++			}
++		}
+ 
+ 		ath11k_core_reset_done(ab, ar->pdev_idx);
+ 
+diff --git a/drivers/net/wireless/ath/ath11k/reg.c b/drivers/net/wireless/ath/ath11k/reg.c
+--- a/drivers/net/wireless/ath/ath11k/reg.c
++++ b/drivers/net/wireless/ath/ath11k/reg.c
+@@ -92,12 +92,14 @@ ath11k_reg_notifier(struct wiphy *wiphy, struct regulatory_request *request)
+ 		return;
+ 	}
+ 
++	/* Kept to send it again after a firmware recovery */
++	memcpy(&ar->alpha2, request->alpha2, 2);
++
+ 	/* Set the country code to the firmware and will receive
+ 	 * the WMI_REG_CHAN_LIST_CC EVENT for updating the
+ 	 * reg info
+ 	 */
+ 	if (ar->ab->hw_params.current_cc_support) {
+-		memcpy(&ar->alpha2, request->alpha2, 2);
+ 		ret = ath11k_reg_set_cc(ar);
+ 		if (ret)
+ 			ath11k_warn(ar->ab,

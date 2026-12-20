@@ -949,6 +949,30 @@ add_ath11k_csa_group_keys_fix() {
     install -m 0644 "$src" "$dst/999-990-ath11k-set-group-keys-after-channel-switch.patch"
 }
 
+add_ath11k_recovery_country_fix() {
+    # 上游 ath-next 补丁(2026-12-08): IPQ6018/IPQ8074/QCN9074 无线固件崩溃恢复后
+    # 会退回默认国家码, 而 iw reg get 仍显示原国家, 可能导致 160MHz/DFS 信道受限。
+    # 恢复完成时用原来的命令重发国家码。
+    local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
+    local dst
+    if grep -rq "set the country again after a firmware recovery" "$mac_patches" 2>/dev/null; then
+        echo "ath11k 固件恢复后重设国家码修复已存在于上游补丁, 跳过"
+        return 0
+    fi
+    # 上下文依赖 ath11k-nss/925 之后的 reconfig_complete, 放在 NSS 补丁目录末尾 (999-991)
+    if [ -d "$mac_patches/ath11k-nss" ]; then
+        dst="$mac_patches/ath11k-nss"
+    elif [ -d "$mac_patches/nss/ath11k" ]; then
+        dst="$mac_patches/nss/ath11k"
+    else
+        echo "警告: 未找到 ath11k NSS 补丁目录, 跳过固件恢复国家码修复" >&2
+        return 0
+    fi
+    echo "正在添加 ath11k 固件恢复后重设国家码补丁 -> $dst"
+    install -m 0644 "$BASE_PATH/patches/999-991-ath11k-set-country-again-after-firmware-recovery.patch" \
+        "$dst/999-991-ath11k-set-country-again-after-firmware-recovery.patch"
+}
+
 fix_ath11k_nss_timer_api() {
     # 新版 VIKINGYFY 的 ath11k NSS 补丁在 patches/ath11k-nss, 旧版在 patches/nss/ath11k; 两处都兼容。
     local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"

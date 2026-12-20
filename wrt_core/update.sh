@@ -134,6 +134,7 @@ main() {
     fix_pbr_ip_forward
     fix_ath11k_nss_timer_api
     add_ath11k_csa_group_keys_fix
+    add_ath11k_recovery_country_fix
     inject_gomem_procd_env
     if [ -d "$BASE_PATH/../package" ]; then
         log_info "正在同步本地自定义软件包 (aerowrt 等) 至构建树: $BUILD_DIR/package"
