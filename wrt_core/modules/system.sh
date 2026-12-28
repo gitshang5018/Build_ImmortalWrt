@@ -19,6 +19,7 @@ fix_default_set() {
     fi
 
     for autocore_base_dir in \
+        "$BUILD_DIR/package/viking/autocore" \
         "$BUILD_DIR/package/emortal/autocore" \
         "$BUILD_DIR/package/lean/autocore"; do
         [ -d "$autocore_base_dir" ] || continue

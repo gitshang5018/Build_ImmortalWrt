@@ -283,6 +283,16 @@ check_default_settings() {
 add_ax6600_led() {
     local athena_led_dir="$BUILD_DIR/package/emortal/luci-app-athena-led"
     local repo_url="https://github.com/NONGFAH/luci-app-athena-led.git"
+    local upstream_led_dir="$BUILD_DIR/package/viking/luci-app-athena-led"
+
+    # 上游 2026-12-28 起把本地包从 package/emortal 搬到 package/viking 并自带 athena-led, 再克隆会出现同名重复包
+    if [ -d "$upstream_led_dir" ]; then
+        echo "上游已自带 luci-app-athena-led, 跳过克隆"
+        rm -rf "$athena_led_dir" 2>/dev/null
+        [ -f "$upstream_led_dir/root/usr/sbin/athena-led" ] && chmod +x "$upstream_led_dir/root/usr/sbin/athena-led"
+        [ -f "$upstream_led_dir/root/etc/init.d/athena_led" ] && chmod +x "$upstream_led_dir/root/etc/init.d/athena_led"
+        return 0
+    fi
 
     echo "正在添加 luci-app-athena-led..."
     rm -rf "$athena_led_dir" 2>/dev/null
