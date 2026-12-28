@@ -121,7 +121,8 @@ func validateXrayNode(n model.Node) error {
 		if n.Security == "reality" && n.PublicKey == "" {
 			return errors.New("reality 缺 publicKey")
 		}
-	} else if pin := strings.ReplaceAll(strings.TrimSpace(n.PinSHA256), ":", ""); pin != "" {
+	}
+	if pin := strings.ReplaceAll(strings.TrimSpace(n.PinSHA256), ":", ""); pin != "" {
 		for _, c := range pin {
 			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
 				return errors.New("pinSHA256 不是 hex")
@@ -181,8 +182,10 @@ func xrayOutbound(n model.Node) (map[string]interface{}, error) {
 	switch security {
 	case "tls":
 		tlsCfg := map[string]interface{}{"serverName": sni}
-		if n.Insecure {
-			tlsCfg["allowInsecure"] = true
+		// allowInsecure 已被新版 xray 移除 (写了整份配置被拒), 不再生成;
+		// insecure 节点靠证书 pin 校验, 无 pin 时按正常证书校验走
+		if pin := strings.ReplaceAll(strings.TrimSpace(n.PinSHA256), ":", ""); pin != "" {
+			tlsCfg["pinnedPeerCertSha256"] = pin
 		}
 		if len(n.ALPN) > 0 {
 			tlsCfg["alpn"] = n.ALPN // 原样透传, 不增删不排序
@@ -219,7 +222,8 @@ func xrayOutbound(n model.Node) (map[string]interface{}, error) {
 		}
 		wsCfg := map[string]interface{}{"path": path}
 		if host != "" {
-			wsCfg["headers"] = map[string]string{"Host": host}
+			// headers.Host 已 deprecated, 迁移到独立 host 字段 (旧版 xray 同样支持)
+			wsCfg["host"] = host
 		}
 		stream["wsSettings"] = wsCfg
 	case "grpc":
@@ -244,6 +248,9 @@ func xrayOutbound(n model.Node) (map[string]interface{}, error) {
 		stream["httpupgradeSettings"] = map[string]interface{}{"path": n.Path, "host": host}
 	}
 
+	// flat settings: xray 26.12.22 移除了 VLESS/VMess 的 settings.vnext 与
+	// Trojan 的 settings.servers 嵌套格式, address/port/凭据直接放 settings
+	// (flat 格式旧版 xray 同样接受)。
 	var outbound map[string]interface{}
 	switch n.Protocol {
 	case model.ProtocolVMess:
@@ -254,22 +261,15 @@ func xrayOutbound(n model.Node) (map[string]interface{}, error) {
 		outbound = map[string]interface{}{
 			"protocol": "vmess",
 			"settings": map[string]interface{}{
-				"vnext": []map[string]interface{}{{
-					"address": address,
-					"port":    n.Port,
-					"users": []map[string]interface{}{{
-						"id": n.UUID, "alterId": 0, "security": cipher,
-					}},
-				}},
+				"address": address, "port": n.Port,
+				"id": n.UUID, "alterId": 0, "security": cipher,
 			},
 		}
 	case model.ProtocolTrojan:
 		outbound = map[string]interface{}{
 			"protocol": "trojan",
 			"settings": map[string]interface{}{
-				"servers": []map[string]interface{}{{
-					"address": address, "port": n.Port, "password": n.Password,
-				}},
+				"address": address, "port": n.Port, "password": n.Password,
 			},
 		}
 	default: // vless
@@ -277,19 +277,16 @@ func xrayOutbound(n model.Node) (map[string]interface{}, error) {
 		if encryption == "" {
 			encryption = "none"
 		}
-		user := map[string]interface{}{"id": n.UUID, "encryption": encryption}
+		settings := map[string]interface{}{
+			"address": address, "port": n.Port,
+			"id": n.UUID, "encryption": encryption,
+		}
 		if n.Flow != "" {
-			user["flow"] = n.Flow
+			settings["flow"] = n.Flow
 		}
 		outbound = map[string]interface{}{
 			"protocol": "vless",
-			"settings": map[string]interface{}{
-				"vnext": []map[string]interface{}{{
-					"address": address,
-					"port":    n.Port,
-					"users":   []map[string]interface{}{user},
-				}},
-			},
+			"settings": settings,
 		}
 	}
 	outbound["streamSettings"] = stream
@@ -495,13 +492,49 @@ func xrayTestConfig(bin, path string) error {
 	cmd.Env = setEnv(os.Environ(), "GOMEMLIMIT="+memLimit, "GOGC="+gogc)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if len(msg) > 300 {
-			msg = msg[:300]
-		}
-		return fmt.Errorf("%v: %s", err, msg)
+		return fmt.Errorf("%v: %s", err, xrayTestErrorSummary(string(out)))
 	}
 	return nil
+}
+
+// xrayTestErrorSummary 从 `xray run -test` 输出里摘关键错误行 (跳过版本
+// banner 等噪音), 截断到 300 字符, 让隔离日志一眼能看出被拒原因
+// (如 settings.vnext 已移除)。无关键行时取最后一行非空输出。
+func xrayTestErrorSummary(out string) string {
+	var key []string
+	last := ""
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		last = line
+		lower := strings.ToLower(line)
+		for _, kw := range []string{"the feature", "failed", "error", "removed", "invalid", "deprecated"} {
+			if strings.Contains(lower, kw) {
+				key = append(key, line)
+				break
+			}
+		}
+	}
+	msg := strings.Join(key, " | ")
+	if msg == "" {
+		msg = last
+	}
+	if len(msg) > 300 {
+		msg = msg[:300]
+	}
+	return msg
+}
+
+// redactNodeSecrets 把错误文本里可能出现的节点参数值替换掉, 日志只留原因。
+func redactNodeSecrets(msg string, n model.Node) string {
+	for _, v := range []string{n.UUID, n.Password, n.PublicKey, n.PinSHA256, n.Server} {
+		if v != "" {
+			msg = strings.ReplaceAll(msg, v, "***")
+		}
+	}
+	return msg
 }
 
 // cleanXrayConfigDir 清理旧版 per-node 配置文件, 只留合并配置 xray.json。
@@ -530,9 +563,15 @@ func (s *Supervisor) startXraySidecarsLocked() {
 		return
 	}
 	s.stopXraySidecarsLocked()
-	// HY2 特殊情况明确提示, 不静默失败
+	// HY2/insecure 特殊情况明确提示, 不静默失败
 	for _, n := range s.lastNodes {
-		if n.Protocol != model.ProtocolHysteria2 || n.ChainNode != "" {
+		if n.ChainNode != "" {
+			continue
+		}
+		if n.Protocol != model.ProtocolHysteria2 {
+			if n.Insecure && n.PinSHA256 == "" && xrayEligible(s.lastSettings, n) {
+				s.addLogLocked("WARN", fmt.Sprintf("xray 节点 %s 为 insecure 且无证书 pin: 新版 xray 已移除 allowInsecure, 将按正常证书校验连接, 自签证书节点可能连不上 (建议补 pinSHA256)", n.Tag))
+			}
 			continue
 		}
 		if n.Obfs != "" {
@@ -611,7 +650,7 @@ func (s *Supervisor) startXraySidecarsLocked() {
 			_ = os.Remove(tmpPath)
 			if terr != nil {
 				blocked[id] = true
-				s.addLogLocked("WARN", fmt.Sprintf("xray 节点 %s 配置被 xray 拒绝, 已 block 该节点, 其余节点不受影响", n.Tag))
+				s.addLogLocked("WARN", fmt.Sprintf("xray 节点 %s 配置被 xray 拒绝 (%s), 已 block 该节点, 其余节点不受影响", n.Tag, redactNodeSecrets(terr.Error(), n)))
 			}
 		}
 		cfg, portList, _ = xrayMergedConfig(s.lastSettings, s.lastNodes, blocked)

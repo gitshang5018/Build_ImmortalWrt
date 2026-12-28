@@ -59,6 +59,18 @@ func TestXrayConfigXHTTPWithTLS(t *testing.T) {
 	if tlsCfg["serverName"] != "cdn.example.com" {
 		t.Fatalf("serverName = %v", tlsCfg["serverName"])
 	}
+	// flat settings (xray 26.12.22 移除 settings.vnext)
+	settings := ob["settings"].(map[string]interface{})
+	if _, ok := settings["vnext"]; ok {
+		t.Fatalf("不应再生成 settings.vnext: %v", settings)
+	}
+	if settings["address"] != "203.0.113.10" || settings["port"] != 443 ||
+		settings["id"] != "11111111-2222-3333-4444-555555555555" || settings["encryption"] != "none" {
+		t.Fatalf("vless flat settings = %v", settings)
+	}
+	if _, ok := settings["flow"]; ok {
+		t.Fatalf("flow 为空不应生成 flow 字段: %v", settings)
+	}
 }
 
 func TestXrayConfigRealityVision(t *testing.T) {
@@ -79,9 +91,12 @@ func TestXrayConfigRealityVision(t *testing.T) {
 		t.Fatalf("realitySettings = %v", reality)
 	}
 	settings := ob["settings"].(map[string]interface{})
-	user := settings["vnext"].([]map[string]interface{})[0]["users"].([]map[string]interface{})[0]
-	if user["flow"] != "xtls-rprx-vision" || user["encryption"] != "none" {
-		t.Fatalf("user = %v", user)
+	if _, ok := settings["vnext"]; ok {
+		t.Fatalf("不应再生成 settings.vnext: %v", settings)
+	}
+	if settings["flow"] != "xtls-rprx-vision" || settings["encryption"] != "none" ||
+		settings["address"] != "198.51.100.20" || settings["port"] != 443 {
+		t.Fatalf("vless flat settings = %v", settings)
 	}
 }
 
@@ -98,8 +113,61 @@ func TestXrayConfigWS(t *testing.T) {
 	}
 	stream := ob["streamSettings"].(map[string]interface{})
 	ws := stream["wsSettings"].(map[string]interface{})
-	if ws["path"] != "/ws" || ws["headers"].(map[string]string)["Host"] != "ws.example.com" {
-		t.Fatalf("wsSettings = %v", ws)
+	if ws["path"] != "/ws" || ws["host"] != "ws.example.com" {
+		t.Fatalf("wsSettings 应使用独立 host 字段: %v", ws)
+	}
+	if _, ok := ws["headers"]; ok {
+		t.Fatalf("wsSettings 不应再生成 headers.Host: %v", ws)
+	}
+	// vmess flat settings
+	settings := ob["settings"].(map[string]interface{})
+	if _, ok := settings["vnext"]; ok {
+		t.Fatalf("不应再生成 settings.vnext: %v", settings)
+	}
+	if settings["address"] != "192.0.2.30" || settings["port"] != 443 ||
+		settings["id"] != "11111111-2222-3333-4444-555555555555" ||
+		settings["alterId"] != 0 || settings["security"] != "aes-128-gcm" {
+		t.Fatalf("vmess flat settings = %v", settings)
+	}
+}
+
+func TestXrayConfigTrojanFlatAndNoAllowInsecure(t *testing.T) {
+	stubXrayBinary(t, "/usr/bin/xray")
+	n := model.Node{
+		ID: "n1", Protocol: model.ProtocolTrojan, Server: "192.0.2.31", Port: 443,
+		Password: "pw", Network: "ws", Path: "/ws", Host: "tj.example.com",
+		Security: "tls", SNI: "tj.example.com", Insecure: true,
+	}
+	ob := outboundOf(t, xrayClientConfig(n, 22103))
+	settings := ob["settings"].(map[string]interface{})
+	if _, ok := settings["servers"]; ok {
+		t.Fatalf("不应再生成 settings.servers: %v", settings)
+	}
+	if settings["address"] != "192.0.2.31" || settings["port"] != 443 || settings["password"] != "pw" {
+		t.Fatalf("trojan flat settings = %v", settings)
+	}
+	tlsCfg := ob["streamSettings"].(map[string]interface{})["tlsSettings"].(map[string]interface{})
+	if _, ok := tlsCfg["allowInsecure"]; ok {
+		t.Fatalf("新版 xray 已移除 allowInsecure, 不应生成: %v", tlsCfg)
+	}
+}
+
+func TestXrayTestErrorSummary(t *testing.T) {
+	out := "Xray 26.12.22 (Xray, Penetrates Everything.) Custom\n" +
+		"A unified platform for anti-censorship.\n" +
+		"Failed to start: main: failed to load config files: [xray.json] > infra/conf: The feature VLESS outbound \"settings.vnext\" has been removed and migrated to flat \"settings\".\n"
+	msg := xrayTestErrorSummary(out)
+	if !strings.Contains(msg, "settings.vnext") || strings.Contains(msg, "unified platform") {
+		t.Fatalf("摘要应只留关键错误行: %q", msg)
+	}
+	if got := xrayTestErrorSummary("banner\nlast line\n"); got != "last line" {
+		t.Fatalf("无关键行应取最后一行: %q", got)
+	}
+	// 脱敏: 节点参数值不进日志
+	n := model.Node{UUID: "uuid-secret", Password: "pw-secret", Server: "203.0.113.99"}
+	redacted := redactNodeSecrets("bad uuid-secret pw-secret 203.0.113.99", n)
+	if strings.Contains(redacted, "secret") || strings.Contains(redacted, "203.0.113.99") {
+		t.Fatalf("脱敏失败: %q", redacted)
 	}
 }
 
@@ -298,6 +366,10 @@ func TestXrayMergedConfigMultiNode(t *testing.T) {
 	alpn := xh["streamSettings"].(map[string]interface{})["tlsSettings"].(map[string]interface{})["alpn"].([]string)
 	if len(alpn) != 2 || alpn[0] != "h2" || alpn[1] != "http/1.1" {
 		t.Fatalf("ALPN 必须原样: %v", alpn)
+	}
+	tj := outTags["out-c-trojan"]["settings"].(map[string]interface{})
+	if _, ok := tj["servers"]; ok || tj["address"] != "203.0.113.12" || tj["password"] != "pw" {
+		t.Fatalf("trojan 应为 flat settings: %v", tj)
 	}
 	if outTags["direct"]["protocol"] != "freedom" || outTags["block"]["protocol"] != "blackhole" {
 		t.Fatalf("direct/block 出站缺失: %v", outTags)
