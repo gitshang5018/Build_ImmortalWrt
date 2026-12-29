@@ -202,7 +202,6 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
-
 func (s *Server) LoadFromStorage() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -314,12 +313,14 @@ func (s *Server) saveToStorageLocked() {
 	if s.storage == nil {
 		return
 	}
-	_ = s.storage.Save(&storage.StoreData{
+	if err := s.storage.Save(&storage.StoreData{
 		Settings:      s.settings,
 		Nodes:         s.nodes,
 		Subscriptions: s.subscriptions,
 		Groups:        s.groups,
-	})
+	}); err != nil {
+		log.Printf("[ERROR] save store refused/failed: %v (config on disk unchanged)", err)
+	}
 }
 
 func (s *Server) AddNode(node model.Node) {

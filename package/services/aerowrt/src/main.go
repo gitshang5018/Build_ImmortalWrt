@@ -46,7 +46,7 @@ func main() {
 	apiServer.SetSupervisor(supervisor)
 
 	if err := apiServer.LoadFromStorage(); err != nil {
-		log.Printf("[WARN] Failed to load from storage: %v, using defaults", err)
+		log.Printf("[ERROR] Failed to load store: %v -- NOT resetting config; original file kept, saves refused until store is fixed and service restarted", err)
 	}
 
 	// 启动时如果已有保存的节点，自动拉起 Sing-box 核心进程与透明代理

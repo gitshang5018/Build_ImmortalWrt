@@ -1,10 +1,10 @@
 package storage
 
 import (
+	"aerowrt/internal/model"
 	"os"
 	"path/filepath"
 	"testing"
-	"aerowrt/internal/model"
 )
 
 func TestStorageLoadDefaultAndSave(t *testing.T) {
@@ -50,4 +50,121 @@ func TestStorageLoadDefaultAndSave(t *testing.T) {
 	if loaded.Nodes[3].ID != "node-custom" {
 		t.Errorf("Expected last node to be 'node-custom', got %s", loaded.Nodes[3].ID)
 	}
+}
+
+// 合同: 损坏 JSON 时 Load 返回错误、不返回默认数据, 原文件保留并备份 corrupt-*;
+// 之后 Save 必须拒绝, 不得用默认数据覆盖原文件。
+func TestLoadCorruptRefusesSaveAndBacksUp(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "store.json")
+	if err := os.WriteFile(file, []byte("{not json"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	store := NewStorage(file)
+	data, err := store.Load()
+	if err == nil {
+		t.Fatal("expected error on corrupt JSON")
+	}
+	if data != nil {
+		t.Fatal("corrupt load must not return default data")
+	}
+	if err := store.Save(store.DefaultData()); err == nil {
+		t.Fatal("save after corrupt load must be refused")
+	}
+	raw, _ := os.ReadFile(file)
+	if string(raw) != "{not json" {
+		t.Fatalf("original file overwritten: %s", raw)
+	}
+	matches, _ := filepath.Glob(file + ".corrupt-*")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 corrupt backup, got %v", matches)
+	}
+}
+
+// 合同: 空文件视为损坏, 同样拒绝覆盖。
+func TestLoadEmptyFileIsCorrupt(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "store.json")
+	os.WriteFile(file, []byte{}, 0644)
+	store := NewStorage(file)
+	if _, err := store.Load(); err == nil {
+		t.Fatal("empty file must be treated as corrupt")
+	}
+	if err := store.Save(store.DefaultData()); err == nil {
+		t.Fatal("save after empty-file load must be refused")
+	}
+}
+
+// 合同: Save 前轮转上一版到 store.json.bak。
+func TestSaveRotatesBackup(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "store.json")
+	store := NewStorage(file)
+	data, err := store.Load() // 不存在 -> 默认(新建)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data.Settings.ActiveNodeID = "first"
+	if err := store.Save(data); err != nil {
+		t.Fatal(err)
+	}
+	data.Settings.ActiveNodeID = "second"
+	if err := store.Save(data); err != nil {
+		t.Fatal(err)
+	}
+	bak, err := os.ReadFile(file + ".bak")
+	if err != nil {
+		t.Fatalf("bak missing: %v", err)
+	}
+	if !contains(string(bak), "first") {
+		t.Fatalf("bak should hold previous version, got %s", bak)
+	}
+	cur, _ := os.ReadFile(file)
+	if !contains(string(cur), "second") {
+		t.Fatalf("current should hold second, got %s", cur)
+	}
+}
+
+// 合同: Load 时文件不存在(新建标记), Save 前文件出现(恢复延迟/竞态):
+// 不得覆盖出现的文件, Save 返回错误; 重新 Load 后可正常保存。
+func TestSaveRefusesWhenFileAppearsAfterFreshLoad(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "store.json")
+	store := NewStorage(file)
+	data, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 模拟 sysupgrade 恢复延迟: 真实配置随后出现
+	real := `{"settings":{"active_node_id":"real-node"},"nodes":[],"subscriptions":[],"groups":[]}`
+	if err := os.WriteFile(file, []byte(real), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(data); err == nil {
+		t.Fatal("save must refuse when file appeared after fresh load")
+	}
+	raw, _ := os.ReadFile(file)
+	if string(raw) != real {
+		t.Fatalf("appeared file overwritten: %s", raw)
+	}
+	// 重新 Load 拿到真实配置后, 保存恢复正常
+	loaded, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Settings.ActiveNodeID != "real-node" {
+		t.Fatalf("expected real-node, got %q", loaded.Settings.ActiveNodeID)
+	}
+	if err := store.Save(loaded); err != nil {
+		t.Fatalf("save after reload should work: %v", err)
+	}
+}
+
+func contains(s, sub string) bool {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return true
+		}
+	}
+	return false
 }
