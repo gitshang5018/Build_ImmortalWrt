@@ -974,6 +974,25 @@ add_ath11k_recovery_country_fix() {
         "$dst/999-991-ath11k-set-country-again-after-firmware-recovery.patch"
 }
 
+add_ath11k_rx_skb_leak_fix() {
+    # OpenWrt PR #24713 (2026-08, 12-28 仍有 512MB 实测): mon status 与 CE rx 环形缓冲改用 alloc_skb,
+    # 避免 page_frag 32KB 块被长期占住, 512MB 机型 MemAvailable 每天掉 80-490MB 直到 OOM。
+    # rx refill 环已由上游 0992-03 改为 page pool/alloc_skb, 本补丁只改剩下两处。
+    local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
+    if grep -rq "use kmalloc-backed skbs for rx ring buffers" "$mac_patches" 2>/dev/null; then
+        echo "ath11k RX 缓冲 page_frag 泄漏修复已存在于上游补丁, 跳过"
+        return 0
+    fi
+    # 上下文基于新版 ath11k-nss 补丁栈; 旧版 nss/ath11k 未验证, 不打
+    if [ ! -d "$mac_patches/ath11k-nss" ]; then
+        echo "提示: 未找到 ath11k-nss 补丁目录, 跳过 RX 缓冲泄漏修复"
+        return 0
+    fi
+    echo "正在添加 ath11k RX 缓冲 page_frag 泄漏修复 -> $mac_patches/ath11k-nss"
+    install -m 0644 "$BASE_PATH/patches/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers.patch" \
+        "$mac_patches/ath11k-nss/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers.patch"
+}
+
 fix_ath11k_nss_timer_api() {
     # 新版 VIKINGYFY 的 ath11k NSS 补丁在 patches/ath11k-nss, 旧版在 patches/nss/ath11k; 两处都兼容。
     local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
