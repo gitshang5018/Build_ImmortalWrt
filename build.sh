@@ -284,7 +284,10 @@ enforce_gehua_firmware_size() {
 apply_config() {
     \cp -f "$CONFIG_FILE" "$BASE_PATH/../$BUILD_DIR/.config"
     
-    if grep -qE "(ipq60xx|ipq807x)" "$BASE_PATH/../$BUILD_DIR/.config" &&
+    # ppe-nss 型号不追加 nss.config: 片段含 VIKINGYFY 树的 -ddwrt 固件符号,
+    # OpenWrt main 树不存在; 其 NSS 符号已写在 jdcloud_ipq60xx_ppenss.config
+    if [[ "$Dev" != "jdcloud_ipq60xx_ppenss" ]] &&
+        grep -qE "(ipq60xx|ipq807x)" "$BASE_PATH/../$BUILD_DIR/.config" &&
         ! grep -q "CONFIG_GIT_MIRROR" "$BASE_PATH/../$BUILD_DIR/.config"; then
         append_config_fragment "$BASE_PATH/deconfig/nss.config"
     fi

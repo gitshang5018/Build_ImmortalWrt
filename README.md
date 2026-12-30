@@ -39,6 +39,7 @@ sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_e
    - **DELL Wyse 3040**: `./build.sh dell_wyse_3040_immwrt`
    - **通用 X86 (64位)**: `./build.sh x64_immwrt`
    - **Spectrum SBE1V1K (IPQ9574 WiFi7)**: `./build.sh sbe1v1k_immwrt`
+   - **京东云 ppe-nss 版 (OpenWrt main + Linux 7.3)**: `./build.sh jdcloud_ipq60xx_ppenss`
 
 ## 📂 项目结构
 

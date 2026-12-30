@@ -78,4 +78,7 @@ touch "$TMP_DIR/no-manifest/gehua_ghl-r-001-squashfs-sysupgrade.bin"
 fill_files "$TMP_DIR/no-manifest/"*
 expect_fail "缺 manifest" gehua_ghl-r-001_immwrt "$TMP_DIR/no-manifest"
 
+expect_pass "JDCloud ppe-nss 双机型完整产物" jdcloud_ipq60xx_ppenss "$TMP_DIR/jd-ok"
+expect_fail "JDCloud ppe-nss 缺一台设备镜像" jdcloud_ipq60xx_ppenss "$TMP_DIR/jd-missing"
+
 echo "PASS: test_artifacts"

@@ -34,6 +34,12 @@ update_feeds() {
         echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >>"$FEEDS_PATH"
     fi
 
+    # ppe-nss 型号: NSS 固件在独立 feed (上游 README 构建姿势), 其他型号不加
+    if [[ "${BUILD_DEVICE:-}" == "jdcloud_ipq60xx_ppenss" ]] && ! grep -q "nss-packages" "$FEEDS_PATH"; then
+        [ -z "$(tail -c 1 "$FEEDS_PATH")" ] || echo "" >>"$FEEDS_PATH"
+        echo "src-git nss https://github.com/JuliusBairaktaris/nss-packages.git;ppe-nss" >>"$FEEDS_PATH"
+    fi
+
     if [ ! -f "$BUILD_DIR/include/bpf.mk" ]; then
         touch "$BUILD_DIR/include/bpf.mk"
     fi

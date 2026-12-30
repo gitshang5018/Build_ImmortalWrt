@@ -44,6 +44,15 @@ source "$SCRIPT_DIR/modules/cups.sh"
 source "$SCRIPT_DIR/modules/docker.sh"
 
 
+# ppe-nss 型号 (OpenWrt main + Linux 7.3) 跳过 VIKINGYFY 树专用/未选插件的同步:
+# homeproxy/node 预编译/affinity/cpuusage/timecontrol/quickfile/diskman/adguardhome
+# 均未被该型号配置选中或与上游 PPE 调优冲突; opkg distfeeds 是 ImmortalWrt 24.10 源,
+# 与 7.3 内核不匹配; kconfig 递归依赖 sed 与 opkg/quectel 补丁是 ImmortalWrt 树专用。
+# 通用项保留: custom_task、wrt-release、OTA 包、LAN 地址、MosDNS、PassWall、主题等。
+is_ppenss_device() {
+    [[ "${BUILD_DEVICE:-}" == "jdcloud_ipq60xx_ppenss" ]]
+}
+
 main() {
     clone_repo
     clean_up
@@ -53,20 +62,20 @@ main() {
     update_feeds
     remove_unwanted_packages
     remove_tweaked_packages
-    update_homeproxy
+    is_ppenss_device || update_homeproxy
     fix_default_set
     fix_miniupnpd
     update_golang
     verify_golang_version
-    update_node
+    is_ppenss_device || update_node
     update_mosdns
     change_dnsmasq2full
     fix_mk_def_depends
     update_default_lan_addr
     remove_something_nss_kmod
-    update_affinity_script
+    is_ppenss_device || update_affinity_script
     # fix_mkpkg_format_invalid
-    change_cpuusage
+    is_ppenss_device || change_cpuusage
     update_tcping
     add_ax6600_led
     set_custom_task
@@ -81,8 +90,8 @@ main() {
     add_backup_info_to_sysupgrade
     update_mosdns_deconfig
     update_oaf_deconfig
-    add_timecontrol
-    add_quickfile
+    is_ppenss_device || add_timecontrol
+    is_ppenss_device || add_quickfile
     update_lucky
     fix_trojan_plus
     fix_rust_compile_error
@@ -90,7 +99,7 @@ main() {
     export_gomem_for_services
     update_smartdns
     update_openclash
-    update_diskman
+    is_ppenss_device || update_diskman
     if [[ "${DOCKER_STACK_REQUESTED:-1}" == "1" ]]; then
         update_dockerman
     else
@@ -111,10 +120,10 @@ main() {
     esac
     update_nginx_ubus_module
     check_default_settings
-    install_opkg_distfeeds
+    is_ppenss_device || install_opkg_distfeeds
     fix_easytier_mk
     remove_attendedsysupgrade
-    fix_kconfig_recursive_dependency
+    is_ppenss_device || fix_kconfig_recursive_dependency
     fix_kmod_nf_ipt_file_clash
     install_feeds
     normalize_luci_theme_dependencies
@@ -125,12 +134,12 @@ main() {
     fi
     fix_cups_libcups_avahi_depends
     fix_easytier_lua
-    update_adguardhome
+    is_ppenss_device || update_adguardhome
     update_script_priority
     update_geoip
     fix_openssl_ktls
-    fix_opkg_check
-    fix_quectel_cm
+    is_ppenss_device || fix_opkg_check
+    is_ppenss_device || fix_quectel_cm
     install_pbr_cmcc
     fix_pbr_ip_forward
     fix_ath11k_nss_timer_api

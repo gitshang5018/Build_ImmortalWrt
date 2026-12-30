@@ -44,7 +44,7 @@ verify_firmware_artifacts() {
         x64_immwrt|dell_wyse_3040_immwrt)
             image_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*combined-efi.img.gz' | wc -l)
             ;;
-        jdcloud_ipq60xx_immwrt)
+        jdcloud_ipq60xx_immwrt|jdcloud_ipq60xx_ppenss)
             # 该 profile 同时构建 Arthur(re-ss-01) 与 Athena(re-cs-02)。
             arthur_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*jdcloud_re-ss-01*sysupgrade.bin' | wc -l)
             athena_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*jdcloud_re-cs-02*sysupgrade.bin' | wc -l)
@@ -55,7 +55,7 @@ verify_firmware_artifacts() {
                 return 1
             fi
             ;;
-        gehua_ghl-r-001_immwrt|p2w_r619ac-128m_immwrt)
+        gehua_ghl-r-001_immwrt|p2w_r619ac-128m_immwrt|sbe1v1k_immwrt)
             image_count=$(find "$firmware_dir" -maxdepth 1 -type f -size +0c -name '*sysupgrade.bin' | wc -l)
             ;;
         *)

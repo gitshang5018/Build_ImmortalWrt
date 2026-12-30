@@ -16,6 +16,7 @@ on:
           - dell_wyse_3040_immwrt
           - x64_immwrt
           - sbe1v1k_immwrt
+          - jdcloud_ipq60xx_ppenss
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -73,7 +73,9 @@ remove_unwanted_packages() {
         \rm -rf ./package/istore
     fi
 
-    if [ -d "$BUILD_DIR/target/linux/qualcommax/base-files/etc/uci-defaults" ]; then
+    # ppe-nss 树的 99-flow-offload 是首启开启 flow_offloading_hw 的关键脚本, 不能删
+    if [[ "${BUILD_DEVICE:-}" != "jdcloud_ipq60xx_ppenss" ]] &&
+        [ -d "$BUILD_DIR/target/linux/qualcommax/base-files/etc/uci-defaults" ]; then
         find "$BUILD_DIR/target/linux/qualcommax/base-files/etc/uci-defaults/" -type f -name "99*.sh" -exec rm -f {} +
     fi
 }
@@ -236,7 +238,8 @@ install_small8() {
         luci-app-ddns-go taskd luci-lib-xterm luci-lib-taskd luci-app-cloudflarespeedtest netdata luci-app-netdata \
         lucky luci-app-lucky luci-app-openclash luci-app-ssr-plus luci-app-homeproxy luci-app-unblockneteasemusic luci-app-amlogic \
         tailscale luci-app-tailscale oaf open-app-filter luci-app-oaf easytier luci-app-easytier \
-        msd_lite luci-app-msd_lite cups luci-app-cupsd
+        msd_lite luci-app-msd_lite cups luci-app-cupsd \
+        luci-app-autoreboot luci-app-vlmcsd vlmcsd
 }
 
 install_passwall() {
@@ -440,6 +443,7 @@ update_smartdns() {
     # 三者均只使用 MosDNS，无需执行两次不会进入镜像的 SmartDNS 源码克隆。
     if is_build_device "gehua_ghl-r-001_immwrt" || \
         is_build_device "jdcloud_ipq60xx_immwrt" || \
+        is_build_device "jdcloud_ipq60xx_ppenss" || \
         is_build_device "p2w_r619ac-128m_immwrt"; then
         log_info "$BUILD_DEVICE: MosDNS-only profile, skip smartdns update."
         return 0

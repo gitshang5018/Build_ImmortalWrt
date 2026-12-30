@@ -21,7 +21,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 source wrt_core/modules/general.sh
 source wrt_core/modules/packages.sh
 
-for dev in jdcloud_ipq60xx_immwrt p2w_r619ac-128m_immwrt; do
+for dev in jdcloud_ipq60xx_immwrt jdcloud_ipq60xx_ppenss p2w_r619ac-128m_immwrt; do
     if (
         BUILD_DEVICE="$dev"
         BUILD_DIR="$TMP_DIR/$dev"
@@ -156,5 +156,16 @@ echo "=== update_geoip 下载失败只警告; clean_up 真正清空 logs ==="
     clean_up >/dev/null 2>&1
     [ -d "$TMP_DIR/clean/logs" ] && [ -z "$(ls -A "$TMP_DIR/clean/logs")" ]
 ) || fail "clean_up 未清空 logs 目录内容"
+
+echo "=== ppe-nss 型号: OpenWrt main 树符号与 nss feed 条件 ==="
+PP=wrt_core/deconfig/jdcloud_ipq60xx_ppenss.config
+grep -Fxq 'REPO_URL=https://github.com/JuliusBairaktaris/openwrt-ppe-nss.git' wrt_core/compilecfg/jdcloud_ipq60xx_ppenss.ini || fail "ppenss ini 源码不对"
+grep -Fxq 'REPO_BRANCH=ppe-nss' wrt_core/compilecfg/jdcloud_ipq60xx_ppenss.ini || fail "ppenss ini 分支不对"
+grep -Fxq 'CONFIG_ATH11K_NSS_WIFI=y' "$PP" || fail "ppenss 缺 ATH11K_NSS_WIFI"
+grep -Fxq 'CONFIG_PACKAGE_kmod-nss-wifi-drv=y' "$PP" || fail "ppenss 缺 kmod-nss-wifi-drv"
+! grep -Eq '^CONFIG_PACKAGE_ath11k-firmware-[a-z0-9]+-ddwrt=' "$PP" || fail "ppenss 不应含 main 树不存在的 -ddwrt 固件符号"
+grep -Fq 'jdcloud_ipq60xx_ppenss' wrt_core/modules/feeds.sh || fail "feeds.sh 未按 ppenss 条件加 nss feed"
+grep -Fq 'nss-packages.git;ppe-nss' wrt_core/modules/feeds.sh || fail "nss feed 地址不对"
+grep -Fq 'jdcloud_ipq60xx_ppenss' build.sh || fail "build.sh 未对 ppenss 跳过 nss.config 片段"
 
 echo "PASS: test_config_profiles"
