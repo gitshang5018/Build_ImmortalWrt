@@ -11,32 +11,54 @@ both commands, and send it again with the command that set it.
 
 Backported from ath-next (Message-Id:
 <20261208-b4-ath11k-recovery-country-v1-1-3b7971706f24@gmail.com>).
+
+Folded in the two follow-ups by Julius Bairaktaris from OpenWrt PR
+#26161 (<20261228-ath11k-country-dfs@bairaktaris.de>):
+
+wifi: ath11k: set the country before the vdevs of a restarted radio
+
+A vdev start names the DFS region of the country that was set. On a DFS
+channel the firmware refuses it when its own country has another one.
+After a crash the firmware runs with its default country until
+ath11k_mac_op_reconfig_complete() sends the one that was set, which is
+after mac80211 has started the vdevs, and the AP stays off the air
+("vdev start resp error status 4 (invalid regdomain)"). Send the country
+for WMI_INIT_COUNTRY_CMDID devices in ath11k_mac_op_start() of a
+restarted radio, before its channel list; reconfig_complete keeps only
+the current_cc_support path.
+
+wifi: ath11k: do not register unchanged regulatory rules again
+
+When the country is set again after a firmware crash, the firmware
+answers with the rules the radio already has. ath11k registers them once
+more, cfg80211 then marks every DFS channel as in need of a new CAC, and
+a minute later it stops the AP on such a channel. Leave the registered
+rules alone when the new ones are equal.
 ---
 diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
+index 0d94e53..b1a2209 100644
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -9802,9 +9802,17 @@ ath11k_mac_op_reconfig_complete(struct ieee80211_hw *hw,
- 		ar->state = ATH11K_STATE_ON;
- 		ieee80211_wake_queues(ar->hw);
+@@ -7060,6 +7060,17 @@ static int ath11k_mac_op_start(struct ieee80211_hw *hw)
  
--		if (ar->ab->hw_params.current_cc_support &&
--		    ar->alpha2[0] != 0 && ar->alpha2[1] != 0)
--			ath11k_reg_set_cc(ar);
-+		if (ar->alpha2[0] != 0 && ar->alpha2[1] != 0) {
-+			if (ar->ab->hw_params.current_cc_support) {
-+				ath11k_reg_set_cc(ar);
-+			} else {
-+				struct wmi_init_country_params param = {};
+ 	/* TODO: Do we need to enable ANI? */
+ 
++	/* A vdev start names the DFS region, which has to be the firmware's. */
++	if (ar->state == ATH11K_STATE_RESTARTED &&
++	    !ab->hw_params.current_cc_support && ar->alpha2[0]) {
++		struct wmi_init_country_params param = { .flags = ALPHA_IS_SET };
 +
-+				param.flags = ALPHA_IS_SET;
-+				memcpy(&param.cc_info.alpha2, ar->alpha2, 2);
-+				ath11k_wmi_send_init_country_cmd(ar, param);
-+			}
-+		}
++		memcpy(&param.cc_info.alpha2, ar->alpha2, 2);
++		ret = ath11k_wmi_send_init_country_cmd(ar, param);
++		if (ret)
++			goto err;
++	}
++
+ 	ath11k_reg_update_chan_list(ar, false);
  
- 		ath11k_core_reset_done(ab, ar->pdev_idx);
- 
+ 	ar->txpower_limit_2g = 0;
 diff --git a/drivers/net/wireless/ath/ath11k/reg.c b/drivers/net/wireless/ath/ath11k/reg.c
+index 8a3df7e..8526388 100644
 --- a/drivers/net/wireless/ath/ath11k/reg.c
 +++ b/drivers/net/wireless/ath/ath11k/reg.c
 @@ -92,12 +92,14 @@ ath11k_reg_notifier(struct wiphy *wiphy, struct regulatory_request *request)
@@ -55,3 +77,39 @@ diff --git a/drivers/net/wireless/ath/ath11k/reg.c b/drivers/net/wireless/ath/at
  		ret = ath11k_reg_set_cc(ar);
  		if (ret)
  			ath11k_warn(ar->ab,
+@@ -727,11 +729,21 @@ static enum wmi_vdev_type ath11k_reg_get_ar_vdev_type(struct ath11k *ar)
+ 	return WMI_VDEV_TYPE_UNSPEC;
+ }
+ 
++static bool ath11k_reg_same_rules(const struct ieee80211_regdomain *a,
++				  const struct ieee80211_regdomain *b)
++{
++	return !memcmp(a->alpha2, b->alpha2, REG_ALPHA2_LEN) &&
++	       a->dfs_region == b->dfs_region &&
++	       a->n_reg_rules == b->n_reg_rules &&
++	       !memcmp(a->reg_rules, b->reg_rules,
++		       array_size(a->n_reg_rules, sizeof(*a->reg_rules)));
++}
++
+ int ath11k_reg_handle_chan_list(struct ath11k_base *ab,
+ 				struct cur_regulatory_info *reg_info,
+ 				enum ieee80211_ap_reg_power power_type)
+ {
+-	struct ieee80211_regdomain *regd;
++	struct ieee80211_regdomain *regd, *cur;
+ 	int pdev_idx;
+ 	struct ath11k *ar;
+ 	enum wmi_vdev_type vdev_type;
+@@ -797,7 +809,11 @@ int ath11k_reg_handle_chan_list(struct ath11k_base *ab,
+ 	}
+ 
+ 	spin_lock_bh(&ab->base_lock);
+-	if (ab->default_regd[pdev_idx]) {
++	cur = ab->new_regd[pdev_idx] ?: ab->default_regd[pdev_idx];
++	if (cur && ath11k_reg_same_rules(cur, regd)) {
++		/* cfg80211 would ask for a new CAC on every DFS channel */
++		kfree(regd);
++	} else if (ab->default_regd[pdev_idx]) {
+ 		/* The initial rules from FW after WMI Init is to build
+ 		 * the default regd. From then on, any rules updated for
+ 		 * the pdev could be due to user reg changes.

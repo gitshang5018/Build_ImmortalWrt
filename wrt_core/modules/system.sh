@@ -963,11 +963,20 @@ add_ath11k_csa_group_keys_fix() {
 add_ath11k_recovery_country_fix() {
     # 上游 ath-next 补丁(2026-12-08): IPQ6018/IPQ8074/QCN9074 无线固件崩溃恢复后
     # 会退回默认国家码, 而 iw reg get 仍显示原国家, 可能导致 160MHz/DFS 信道受限。
-    # 恢复完成时用原来的命令重发国家码。
+    # 已合入 OpenWrt PR #26161 的两个后续(2026-12-28):
+    #   1) 重启的 radio 在 mac_op_start 里、信道列表和 vdev 之前就发国家码,
+    #      否则 DFS 信道 vdev start 报 invalid regdomain, AP 不上线;
+    #   2) 固件回报的规则与已注册的相同则不再注册, 否则 cfg80211 要求重新 CAC,
+    #      约一分钟后把 DFS 信道上的 AP 停掉。
     local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
     local dst
-    if grep -rq "set the country again after a firmware recovery" "$mac_patches" 2>/dev/null; then
+    # 上游补丁 Subject 会折行, 只匹配首行能容下的前半句
+    if grep -rq "set the country again after a" "$mac_patches" 2>/dev/null; then
         echo "ath11k 固件恢复后重设国家码修复已存在于上游补丁, 跳过"
+        if ! grep -rq "do not register unchanged regulatory" "$mac_patches" 2>/dev/null ||
+            ! grep -rq "set the country before the vdevs" "$mac_patches" 2>/dev/null; then
+            echo "警告: 上游缺少 PR #26161 的 DFS 后续补丁, 固件恢复后 DFS 信道 AP 可能不上线或被停" >&2
+        fi
         return 0
     fi
     # 上下文依赖 ath11k-nss/925 之后的 reconfig_complete, 放在 NSS 补丁目录末尾 (999-991)
