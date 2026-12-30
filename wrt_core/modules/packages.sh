@@ -464,6 +464,14 @@ update_smartdns() {
     install -Dm644 "$BASE_PATH/patches/100-smartdns-optimize.patch" "$SMARTDNS_DIR/patches/100-smartdns-optimize.patch"
     sed -i '/define Build\/Compile\/smartdns-ui/,/endef/s/CC=\$(TARGET_CC)/CC="\$(TARGET_CC_NOCACHE)"/' "$SMARTDNS_DIR/Makefile"
 
+    # ZqinKing 版 Makefile 按 OpenWrt packages feed 布局 include
+    # feeds/packages/lang/rust/rust-package.mk, 但 ImmortalWrt packages feed
+    # 没有 lang/rust (rust 基础设施在主树 include/ 下, feed 原版 smartdns
+    # 也是 include $(INCLUDE_DIR)/rust-package.mk)。不改则 smartdns 一被
+    # 选中就因缺文件编译失败 (sbe1v1k 首编 run 52737791972; jdcloud 靠
+    # proxy_lite 关掉 smartdns 未暴露)。smartdns-ui 默认不选, 实际不编 rust。
+    sed -i 's|include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk|include $(INCLUDE_DIR)/rust-package.mk|' "$SMARTDNS_DIR/Makefile"
+
     # 强制跳过 hash 检查，解决 make download 失败的问题
     sed -i 's/PKG_MIRROR_HASH:=.*/PKG_MIRROR_HASH:=skip/g' "$SMARTDNS_DIR/Makefile"
     sed -i 's/MIRROR_HASH:=.*/MIRROR_HASH:=skip/g' "$SMARTDNS_DIR/Makefile"

@@ -168,4 +168,10 @@ grep -Fq 'jdcloud_ipq60xx_ppenss' wrt_core/modules/feeds.sh || fail "feeds.sh �
 grep -Fq 'nss-packages.git;ppe-nss' wrt_core/modules/feeds.sh || fail "nss feed 地址不对"
 grep -Fq 'jdcloud_ipq60xx_ppenss' build.sh || fail "build.sh 未对 ppenss 跳过 nss.config 片段"
 
+echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="
+# ImmortalWrt packages feed 无 lang/rust, 原路径不存在会让选中 smartdns 的
+# 型号 (sbe1v1k/x64/dell) 编译失败; jdcloud 关掉 smartdns 不受影响
+grep -Fq 's|include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk|include $(INCLUDE_DIR)/rust-package.mk|' wrt_core/modules/packages.sh \
+    || fail "update_smartdns 未修正 rust-package.mk include 路径"
+
 echo "PASS: test_config_profiles"
