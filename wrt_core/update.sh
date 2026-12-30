@@ -93,6 +93,7 @@ main() {
     is_ppenss_device || add_timecontrol
     is_ppenss_device || add_quickfile
     update_lucky
+    if is_ppenss_device; then fix_oaf_string_h; fi
     fix_trojan_plus
     fix_rust_compile_error
     fix_shadowsocksr_libev_gcc15

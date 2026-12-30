@@ -52,6 +52,13 @@ remove_unwanted_packages() {
     done
 
     for pkg in "${packages_net[@]}"; do
+        # small8 已无 haproxy 包, 删 packages 版只会让 proxy_lite 的
+        # CONFIG_PACKAGE_haproxy=y 被 defconfig 丢弃 (ppenss 首编 run
+        # 52741592993 唯一丢弃项, immwrt 版同样一直缺席)。ppenss 保留
+        # packages 版 haproxy; 其他型号维持原行为不变。
+        if [[ "$pkg" == "haproxy" && "${BUILD_DEVICE:-}" == "jdcloud_ipq60xx_ppenss" ]]; then
+            continue
+        fi
         if [[ -d ./feeds/packages/net/$pkg ]]; then
             \rm -rf ./feeds/packages/net/$pkg
         fi
@@ -823,6 +830,18 @@ update_package() {
         sed -i 's/^PKG_HASH:=.*/PKG_HASH:='$PKG_HASH'/g' "$mk_path"
 
         echo "更新软件包 $1 到 $PKG_VER $PKG_HASH"
+    fi
+}
+
+# oaf 内核模块 fwx.h 未 include <linux/string.h>, 旧内核靠传递包含拿到
+# strncpy 声明; Linux 7.3 头文件不再传递包含, implicit-function-declaration
+# 直接报错 (ppenss 首编 run 52741592993 单核定位阶段)。补 include 修复,
+# 仅 ppenss 调用, 不影响 immwrt 型号的 feed 内容。
+fix_oaf_string_h() {
+    local fwx_h="$BUILD_DIR/feeds/small8/oaf/src/fwx.h"
+    if [ -f "$fwx_h" ] && ! grep -q 'linux/string.h' "$fwx_h"; then
+        echo "正在修复 oaf fwx.h 缺 <linux/string.h> (Linux 7.3)..."
+        sed -i 's|#include <linux/list.h>|#include <linux/list.h>\n#include <linux/string.h>|' "$fwx_h"
     fi
 }
 

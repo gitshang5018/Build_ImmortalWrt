@@ -167,6 +167,13 @@ grep -Fxq 'CONFIG_PACKAGE_kmod-nss-wifi-drv=y' "$PP" || fail "ppenss 缺 kmod-ns
 grep -Fq 'jdcloud_ipq60xx_ppenss' wrt_core/modules/feeds.sh || fail "feeds.sh 未按 ppenss 条件加 nss feed"
 grep -Fq 'nss-packages.git;ppe-nss' wrt_core/modules/feeds.sh || fail "nss feed 地址不对"
 grep -Fq 'jdcloud_ipq60xx_ppenss' build.sh || fail "build.sh 未对 ppenss 跳过 nss.config 片段"
+# ppenss 首编 run 52741592993 失败修复: vlmcsd 去掉、haproxy 不删 packages 版、
+# oaf 补 linux/string.h
+! grep -Eq '^CONFIG_PACKAGE_(luci-app-)?vlmcsd=y' "$PP" || fail "ppenss 不应再选 vlmcsd (main 树下载失败)"
+grep -Fq '"$pkg" == "haproxy"' wrt_core/modules/packages.sh || fail "packages.sh 未对 ppenss 保留 haproxy"
+grep -Fq 'fix_oaf_string_h' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_oaf_string_h"
+grep -Fq 'linux/string.h' wrt_core/modules/packages.sh || fail "fix_oaf_string_h 未补 linux/string.h"
+grep -Fq 'fix_oaf_string_h' wrt_core/update.sh || fail "update.sh 未调用 fix_oaf_string_h"
 
 echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="
 # ImmortalWrt packages feed 无 lang/rust, 原路径不存在会让选中 smartdns 的
