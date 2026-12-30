@@ -16,6 +16,7 @@ on:
           - gehua_ghl-r-001_immwrt
           - dell_wyse_3040_immwrt
           - x64_immwrt
+          - sbe1v1k_immwrt
   repository_dispatch:
     types: [build_wrt]
 
@@ -43,7 +44,7 @@ jobs:
       - name: 生成 Matrix 列表
         id: set-matrix
         run: |
-          MODELS='["jdcloud_ipq60xx_immwrt", "p2w_r619ac-128m_immwrt", "gehua_ghl-r-001_immwrt", "dell_wyse_3040_immwrt", "x64_immwrt"]'
+          MODELS='["jdcloud_ipq60xx_immwrt", "p2w_r619ac-128m_immwrt", "gehua_ghl-r-001_immwrt", "dell_wyse_3040_immwrt", "x64_immwrt", "sbe1v1k_immwrt"]'
           SELECTED_MODEL="${{ github.event.inputs.model || github.event.client_payload.model }}"
           
           if [ "$SELECTED_MODEL" = "all" ] || [ -z "$SELECTED_MODEL" ]; then
@@ -212,7 +213,9 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ env.BUILD_DATE }}_${{ matrix.model }}
-          files: ${{ matrix.model == 'n1_immwrt' && env.PACKAGED_OUTPUTPATH || './firmware' }}/*.*
+          files: |
+            ./firmware/*.*
+            ./firmware/sha256sums
           body_path: ./release_body.txt
 
       - name: 清理过期缓存

@@ -417,6 +417,16 @@ update_nss_pbuf_performance() {
     fi
 }
 
+# 固件身份: OTA (wrt-update) 靠它确定查哪个 model 的 Release、与最新版比日期
+set_wrt_release() {
+    local dir="$BUILD_DIR/package/base-files/files/etc"
+    mkdir -p "$dir"
+    {
+        echo "WRT_MODEL=\"${BUILD_DEVICE:-unknown}\""
+        echo "WRT_BUILD_DATE=\"${BUILD_DATE:-$(TZ=UTC-8 date +%y.%m.%d_%H.%M.%S)}\""
+    } > "$dir/wrt-release"
+}
+
 set_build_signature() {
     local file="$BUILD_DIR/feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js"
     if [ -d "$(dirname "$file")" ] && [ -f $file ]; then

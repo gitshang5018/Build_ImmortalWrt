@@ -17,6 +17,7 @@ tests=(
     test_config_profiles.sh
     test_artifacts.sh
     test_workflows.sh
+    test_wrt_ota.sh
 )
 
 for test_file in "${tests[@]}"; do

@@ -1,0 +1,1 @@
+{"luci-app-wrt-ota":{"description":"Grant access to online firmware update","read":{"file":{"/tmp/wrt-ota.log":["read"],"/tmp/wrt-ota.state":["read"]},"uci":["wrt-ota"]},"write":{"file":{"/bin/sh":["exec"],"/usr/bin/wrt-update":["exec"]},"uci":["wrt-ota"]}}}

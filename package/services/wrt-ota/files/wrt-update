@@ -1,0 +1,233 @@
+#!/bin/sh
+# wrt-update: Build_ImmortalWrt 在线更新 (OTA)
+# 查 GitHub Release 最新同型号固件, 经 GitHub 代理下载, sha256 校验后 sysupgrade。
+# busybox ash 兼容; 依赖 curl 或 wget-ssl + jsonfilter (无 jsonfilter 时 grep 兜底解析)。
+# 用法: wrt-update info|check|update [--force]
+set -u
+
+LOG_FILE="${WRT_OTA_LOG:-/tmp/wrt-ota.log}"
+STATE_FILE="${WRT_OTA_STATE:-/tmp/wrt-ota.state}"
+RELEASE_FILE="${WRT_RELEASE_FILE:-/etc/wrt-release}"
+BOARD_FILE="${WRT_BOARD_FILE:-/tmp/sysinfo/board_name}"
+WORK_DIR="${WRT_OTA_DIR:-/tmp/wrt-ota}"
+
+log() { echo "[$(date '+%H:%M:%S')] $*" | tee -a "$LOG_FILE"; }
+die() { log "错误: $*"; echo "status=error" > "$STATE_FILE"; exit 1; }
+
+uci_get() {
+    command -v uci >/dev/null 2>&1 && uci -q get "wrt-ota.main.$1" 2>/dev/null
+}
+
+REPO="${WRT_OTA_REPO:-$(uci_get repo)}"
+REPO="${REPO:-gitshang5018/Build_ImmortalWrt}"
+KEEP_CONFIG="${WRT_OTA_KEEP:-$(uci_get keep_config)}"
+KEEP_CONFIG="${KEEP_CONFIG:-1}"
+# 代理前缀列表 (空格分隔, 空字符串表示直连); UCI list proxy 优先
+PROXIES="${WRT_OTA_PROXIES:-}"
+if [ -z "$PROXIES" ] && command -v uci >/dev/null 2>&1; then
+    PROXIES=$(uci -q get wrt-ota.main.proxy 2>/dev/null)
+fi
+PROXIES="${PROXIES:-https://gh-proxy.com/ https://ghfast.top/ https://mirror.ghproxy.com/}"
+
+# ---- 固件身份 ----
+MODEL=""; BUILD_DATE=""
+if [ -f "$RELEASE_FILE" ]; then
+    # shellcheck disable=SC1090
+    . "$RELEASE_FILE" 2>/dev/null
+    MODEL="${WRT_MODEL:-}"; BUILD_DATE="${WRT_BUILD_DATE:-}"
+fi
+BOARD=""
+[ -f "$BOARD_FILE" ] && BOARD=$(cat "$BOARD_FILE" 2>/dev/null)
+if [ -z "$MODEL" ]; then
+    case "$BOARD" in
+        jdcloud,*) MODEL="jdcloud_ipq60xx_immwrt" ;;
+        p2w,r619ac*) MODEL="p2w_r619ac-128m_immwrt" ;;
+        gehua,*) MODEL="gehua_ghl-r-001_immwrt" ;;
+        dell,wyse-3040) MODEL="dell_wyse_3040_immwrt" ;;
+        askey,sbe1v1k|spectrum,sbe1v1k) MODEL="sbe1v1k_immwrt" ;;
+        generic) MODEL="x64_immwrt" ;;
+    esac
+fi
+[ -n "$MODEL" ] || die "无法确定固件型号 (无 /etc/wrt-release 且 board_name=$BOARD 未知)"
+
+# 资产匹配关键字: board_name 逗号转下划线; x64/dell 资产名为 generic/wyse
+asset_key() {
+    case "$MODEL" in
+        x64_immwrt) echo "generic" ;;
+        dell_wyse_3040_immwrt) echo "wyse" ;;
+        sbe1v1k_immwrt) echo "askey_sbe1v1k" ;;
+        *)
+            if [ -n "$BOARD" ]; then echo "$BOARD" | tr ',' '_';
+            else echo "$MODEL" | sed 's/_immwrt$//'; fi ;;
+    esac
+}
+
+# ---- 下载: 代理链逐个尝试, 最后直连 ----
+fetch() { # $1=url $2=输出文件
+    local url="$1" out="$2" p
+    for p in $PROXIES ""; do
+        if command -v curl >/dev/null 2>&1; then
+            curl -fsSL --connect-timeout 10 --max-time 600 -o "$out" "$p$url" 2>/dev/null && [ -s "$out" ] && return 0
+        else
+            wget -q -T 30 -O "$out" "$p$url" 2>/dev/null && [ -s "$out" ] && return 0
+        fi
+        [ -n "$p" ] && log "代理 $p 失败, 尝试下一个"
+    done
+    return 1
+}
+
+# ---- GitHub API 解析 (jsonfilter 优先, grep 兜底) ----
+json_tags() { # $1=json文件 -> tag_name 逐行
+    if command -v jsonfilter >/dev/null 2>&1; then
+        jsonfilter -i "$1" -e '@[*].tag_name' 2>/dev/null
+    else
+        grep -o '"tag_name": *"[^"]*"' "$1" | sed 's/.*: *"//; s/"$//'
+    fi
+}
+json_assets() { # $1=json文件 -> "name<TAB>url<TAB>size" 逐行
+    if command -v jsonfilter >/dev/null 2>&1; then
+        local names urls sizes
+        names=$(jsonfilter -i "$1" -e '@.assets[*].name' 2>/dev/null)
+        urls=$(jsonfilter -i "$1" -e '@.assets[*].browser_download_url' 2>/dev/null)
+        sizes=$(jsonfilter -i "$1" -e '@.assets[*].size' 2>/dev/null)
+        paste_lines "$names" "$urls" "$sizes"
+    else
+        grep -o '"name": *"[^"]*"\|"browser_download_url": *"[^"]*"\|"size": *[0-9]*' "$1" | \
+        awk '
+            /"name"/ { gsub(/.*: *"|"$/,""); name=$0 }
+            /"size"/ { gsub(/.*: */,""); size=$0 }
+            /browser_download_url/ { gsub(/.*: *"|"$/,""); if (name!="") print name "\t" $0 "\t" size; name="" }'
+    fi
+}
+paste_lines() {
+    local n u s
+    exec 3<<EOF
+$1
+EOF
+    exec 4<<EOF
+$2
+EOF
+    exec 5<<EOF
+$3
+EOF
+    while IFS= read -r n <&3; do
+        IFS= read -r u <&4; IFS= read -r s <&5
+        [ -n "$n" ] && printf '%s\t%s\t%s\n' "$n" "$u" "$s"
+    done
+    exec 3<&- 4<&- 5<&-
+}
+
+# 查最新同型号 Release, 输出: tag / 资产名 / 资产URL / 资产大小 / sha256sums URL
+find_latest() {
+    mkdir -p "$WORK_DIR"
+    local list="$WORK_DIR/releases.json" rel="$WORK_DIR/release.json"
+    if [ -n "${WRT_OTA_LIST_FILE:-}" ]; then
+        cp "$WRT_OTA_LIST_FILE" "$list"
+    else
+        fetch "https://api.github.com/repos/$REPO/releases?per_page=30" "$list" || die "查询 GitHub Release 失败 (代理与直连均不通)"
+    fi
+    local tag=""
+    for t in $(json_tags "$list"); do
+        case "$t" in *_"$MODEL") tag="$t"; break ;; esac
+    done
+    [ -n "$tag" ] || die "未找到型号 $MODEL 的 Release"
+    if [ -n "${WRT_OTA_RELEASE_JSON:-}" ]; then
+        cp "$WRT_OTA_RELEASE_JSON" "$rel"
+    else
+        fetch "https://api.github.com/repos/$REPO/releases/tags/$tag" "$rel" || die "查询 Release $tag 详情失败"
+    fi
+    local key; key=$(asset_key)
+    local name url size fw_name="" fw_url="" fw_size="" sum_url=""
+    while IFS="$(printf '\t')" read -r name url size; do
+        case "$name" in
+            sha256sums) sum_url="$url" ;;
+            *"$key"*sysupgrade*) fw_name="$name"; fw_url="$url"; fw_size="$size" ;;
+        esac
+    done <<EOF
+$(json_assets "$rel")
+EOF
+    [ -n "$fw_name" ] || die "Release $tag 里没有匹配 $key 的 sysupgrade 资产"
+    printf '%s\n%s\n%s\n%s\n%s\n' "$tag" "$fw_name" "$fw_url" "$fw_size" "$sum_url"
+}
+
+cmd_info() {
+    echo "model=$MODEL"
+    echo "board=$BOARD"
+    echo "build_date=${BUILD_DATE:-unknown}"
+    echo "repo=$REPO"
+    echo "keep_config=$KEEP_CONFIG"
+}
+
+cmd_check() {
+    echo "status=checking" > "$STATE_FILE"
+    local out tag fw_name fw_url fw_size sum_url
+    out=$(find_latest) || exit 1
+    tag=$(echo "$out" | sed -n 1p); fw_name=$(echo "$out" | sed -n 2p)
+    fw_size=$(echo "$out" | sed -n 4p)
+    local latest_date="${tag%_$MODEL}"
+    echo "model=$MODEL"
+    echo "current=${BUILD_DATE:-unknown}"
+    echo "latest_tag=$tag"
+    echo "latest_date=$latest_date"
+    echo "asset=$fw_name"
+    echo "asset_size=$fw_size"
+    if [ -n "$BUILD_DATE" ] && [ ! "$latest_date" \> "$BUILD_DATE" ]; then
+        echo "update_available=0"
+        echo "status=uptodate" > "$STATE_FILE"
+    else
+        echo "update_available=1"
+        echo "status=available" > "$STATE_FILE"
+    fi
+}
+
+cmd_update() {
+    local force=0
+    [ "${1:-}" = "--force" ] && force=1
+    : > "$LOG_FILE"
+    echo "status=downloading" > "$STATE_FILE"
+    log "当前: $MODEL ${BUILD_DATE:-unknown} (board=$BOARD)"
+    local out tag fw_name fw_url fw_size sum_url
+    out=$(find_latest) || exit 1
+    tag=$(echo "$out" | sed -n 1p); fw_name=$(echo "$out" | sed -n 2p)
+    fw_url=$(echo "$out" | sed -n 3p); fw_size=$(echo "$out" | sed -n 4p)
+    sum_url=$(echo "$out" | sed -n 5p)
+    local latest_date="${tag%_$MODEL}"
+    log "最新: $tag ($fw_name)"
+    if [ "$force" != 1 ] && [ -n "$BUILD_DATE" ] && [ ! "$latest_date" \> "$BUILD_DATE" ]; then
+        log "已是最新版, 无需更新 (强制更新用 update --force)"
+        echo "status=uptodate" > "$STATE_FILE"; exit 0
+    fi
+    [ -n "$sum_url" ] || die "该 Release 没有 sha256sums, 拒绝无校验刷机 (代理为第三方, 哈希校验是硬门槛)"
+    local fw="$WORK_DIR/$fw_name" sums="$WORK_DIR/sha256sums"
+    log "下载固件 (代理链: $PROXIES 直连)..."
+    fetch "$fw_url" "$fw" || die "固件下载失败"
+    fetch "$sum_url" "$sums" || die "sha256sums 下载失败, 中止"
+    local actual_size; actual_size=$(wc -c < "$fw" | tr -d ' ')
+    if [ -n "$fw_size" ] && [ "$actual_size" != "$fw_size" ]; then
+        die "固件大小不符: 期望 $fw_size, 实际 $actual_size"
+    fi
+    log "下载完成 $actual_size 字节, 校验 sha256..."
+    echo "status=verifying" > "$STATE_FILE"
+    local expect actual
+    expect=$(awk -v n="$fw_name" '$2==n || $2=="*"n {print $1}' "$sums" | head -1)
+    [ -n "$expect" ] || die "sha256sums 里没有 $fw_name 的哈希, 中止"
+    actual=$(sha256sum "$fw" | awk '{print $1}')
+    [ "$actual" = "$expect" ] || die "sha256 校验失败 (期望 $expect, 实际 $actual), 中止刷机"
+    log "sha256 校验通过"
+    sysupgrade -T "$fw" >> "$LOG_FILE" 2>&1 || die "sysupgrade -T 测试未通过, 中止"
+    log "sysupgrade 测试通过, 开始刷机 (保留配置=$KEEP_CONFIG), 路由器将重启..."
+    echo "status=flashing" > "$STATE_FILE"
+    sync
+    if [ "$KEEP_CONFIG" = 1 ]; then
+        sysupgrade "$fw"
+    else
+        sysupgrade -n "$fw"
+    fi
+}
+
+case "${1:-}" in
+    info) cmd_info ;;
+    check) cmd_check ;;
+    update) shift; cmd_update "$@" ;;
+    *) echo "用法: wrt-update info|check|update [--force]" >&2; exit 2 ;;
+esac

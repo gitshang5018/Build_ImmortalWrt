@@ -1,0 +1,1 @@
+{"admin/system/wrt-ota":{"action":{"path":"wrt-ota/update","type":"view"},"depends":{"uci":{"wrt-ota":true}},"order":95,"title":"在线更新"}}

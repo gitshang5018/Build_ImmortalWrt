@@ -73,6 +73,7 @@ main() {
     apply_passwall_tweaks
     update_nss_pbuf_performance
     set_build_signature
+    set_wrt_release
     update_nss_diag
     update_menu_location
     fix_compile_coremark
