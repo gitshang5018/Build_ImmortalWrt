@@ -174,4 +174,15 @@ echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 includ
 grep -Fq 's|include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk|include $(INCLUDE_DIR)/rust-package.mk|' wrt_core/modules/packages.sh \
     || fail "update_smartdns 未修正 rust-package.mk include 路径"
 
+echo "=== sbe1v1k: 单设备符号形式 + nss 片段不误追加 ==="
+SBE=wrt_core/deconfig/sbe1v1k_immwrt.config
+grep -Fxq 'CONFIG_TARGET_qualcommbe_ipq95xx_DEVICE_askey_sbe1v1k=y' "$SBE" \
+    || fail "sbe1v1k 设备符号不是单设备形式"
+! grep -Eq '^CONFIG_TARGET_DEVICE_qualcommbe' "$SBE" \
+    || fail "sbe1v1k 不应使用多 profile 设备符号形式 (defconfig 会丢弃)"
+grep -Fq 'grep -qE "^CONFIG_TARGET_qualcommax_(ipq60xx|ipq807x)=y"' build.sh \
+    || fail "build.sh nss 片段条件未锚定 CONFIG 行 (注释字样会误触发)"
+! grep -Eq '^CONFIG_PACKAGE_luci-app-ssr-plus_INCLUDE_Socks' wrt_core/deconfig/proxy.config \
+    || fail "proxy.config 仍含上游已移除的 ssr-plus Socks 符号"
+
 echo "PASS: test_config_profiles"
