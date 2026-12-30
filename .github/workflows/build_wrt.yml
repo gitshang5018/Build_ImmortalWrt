@@ -15,6 +15,7 @@ on:
           - gehua_ghl-r-001_immwrt
           - dell_wyse_3040_immwrt
           - x64_immwrt
+          - sbe1v1k_immwrt
 
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

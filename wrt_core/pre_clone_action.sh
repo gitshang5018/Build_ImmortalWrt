@@ -53,7 +53,7 @@ PATCH_PATH="$BASE_PATH/patches"
 if [ -d "$PATCH_PATH" ]; then
     echo "Processing lucky patches for compatibility..."
     case "$Dev" in
-        *ipq60xx*|*ipq807x*|*aarch64*)
+        *ipq60xx*|*ipq807x*|*sbe1v1k*|*aarch64*)
             L_ARCH="arm64"
             ;;
         *x64*|*wyse_3040*|*x86_64*)

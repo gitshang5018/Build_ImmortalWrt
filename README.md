@@ -38,6 +38,7 @@ sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_e
    - **竞斗云 2.0 (R619AC)**: `./build.sh p2w_r619ac-128m_immwrt`
    - **DELL Wyse 3040**: `./build.sh dell_wyse_3040_immwrt`
    - **通用 X86 (64位)**: `./build.sh x64_immwrt`
+   - **Spectrum SBE1V1K (IPQ9574 WiFi7)**: `./build.sh sbe1v1k_immwrt`
 
 ## 📂 项目结构
 
