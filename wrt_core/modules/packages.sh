@@ -854,6 +854,61 @@ fix_oaf_string_h() {
     done
 }
 
+# Linux 7.2 起 strncpy 从内核 API 彻底移除 (7.3.11 无声明, run 52867993287
+# fwx_main.c:296 implicit declaration), 补 string.h 也没用。审计 small8 oaf
+# 全部 30 处 strncpy, 按语义逐处替换 (无一处依赖 strncpy 的补零填充:
+# 目标要么 kzalloc/清零、要么事后显式写 NUL):
+# - 源为 NUL 结尾字符串 -> strscpy (app_name/host/visiting_url, 共 7 处);
+# - 源为非 NUL 结尾的定长片段 (解析 ';'/'|' 分隔字段, 长度 p-begin) ->
+#   memcpy + min_t 限界到 sizeof(dst)-1 并补 NUL (原 strncpy 对目标大小
+#   无界, 片段超长会溢出, 一并修掉; 共 15 处);
+# - 长度已预先限界且事后显式 NUL -> memcpy 原样 (host_buf/reg_url_buf/
+#   feature/dump_str, 共 7 处);
+# - k_trim 原地左移与源重叠 -> memmove (1 处); visiting_url 计入 strscpy。
+# 另扫已移除 API: strlcpy 内核 6.8 已移除, oaf 无调用; strcpy/sprintf
+# 仍在 7.3 声明中 (仅 deprecated), 不动。幂等: 模式只匹配 strncpy 原文,
+# 重跑无操作; 替换后仍残留 strncpy 说明上游新增调用点, 直接报错停构建,
+# 避免编到一半才 implicit declaration。仅 ppenss 调用。
+fix_oaf_strncpy() {
+    local oaf_src="$BUILD_DIR/feeds/small8/oaf/src"
+    [ -d "$oaf_src" ] || return 0
+    grep -rq 'strncpy' "$oaf_src" || return 0
+    echo "正在修复 oaf strncpy 已被 Linux 7.2+ 移除的问题..."
+    local main_c="$oaf_src/fwx_main.c"
+    if ! grep -q 'linux/minmax.h' "$main_c"; then
+        sed -i '1i #include <linux/minmax.h>' "$main_c"
+    fi
+    # fwx_utils.c: k_trim 重叠拷贝用 memmove; dump_str 定长数据用 memcpy
+    sed -i 's|strncpy(s, start, len);|memmove(s, start, len);|' "$oaf_src/fwx_utils.c"
+    sed -i 's|strncpy(buf, p, len);|memcpy(buf, p, len);|' "$oaf_src/fwx_utils.c"
+    # fwx_client_fs.c: 源为定长字段, strscpy 限读且保证 NUL 结尾
+    sed -i 's|strncpy(visiting_url, node->visiting.visiting_url, sizeof(visiting_url));|strscpy(visiting_url, node->visiting.visiting_url, sizeof(visiting_url));|' "$oaf_src/fwx_client_fs.c"
+    # fwx_main.c: 长度已限界 + 事后显式 NUL, memcpy 原样
+    sed -i 's|strncpy(host_buf, flow->https.url_pos, copy_len);|memcpy(host_buf, flow->https.url_pos, copy_len);|' "$main_c"
+    sed -i 's|strncpy(host_buf, flow->http.host_pos, copy_len);|memcpy(host_buf, flow->http.host_pos, copy_len);|' "$main_c"
+    sed -i 's|strncpy(host_buf, flow->dns.domain\[index\], copy_len);|memcpy(host_buf, flow->dns.domain[index], copy_len);|' "$main_c"
+    sed -i 's|strncpy(reg_url_buf, flow->http.url_pos, MAX_URL_MATCH_LEN - 1);|memcpy(reg_url_buf, flow->http.url_pos, MAX_URL_MATCH_LEN - 1);|' "$main_c"
+    sed -i 's|strncpy(reg_url_buf, flow->http.url_pos, flow->http.url_len);|memcpy(reg_url_buf, flow->http.url_pos, flow->http.url_len);|' "$main_c"
+    sed -i 's|strncpy(feature, data, len);|memcpy(feature, data, len);|' "$main_c"
+    # fwx_main.c: 源为 NUL 结尾字符串, strscpy
+    sed -i 's|strncpy(node->app_name, name, sizeof(node->app_name) - 1);|strscpy(node->app_name, name, sizeof(node->app_name));|' "$main_c"
+    sed -i 's|strncpy(app_name, name_text, app_name_len - 1);|strscpy(app_name, name_text, app_name_len);|' "$main_c"
+    sed -i 's|strncpy(flow->app_name, node->app_name, sizeof(flow->app_name) - 1);|strscpy(flow->app_name, node->app_name, sizeof(flow->app_name));|g' "$main_c"
+    sed -i 's|strncpy(new_node->host, host_buf, 63);|strscpy(new_node->host, host_buf, sizeof(new_node->host));|' "$main_c"
+    # fwx_main.c: 非 NUL 结尾片段拷贝, memcpy 限界 + 补 NUL
+    local dst
+    for dst in pos one_port_buf proto_str src_port_str dst_port_str \
+               host_url request_url dict search_str tmp_buf; do
+        sed -i "s|strncpy($dst, begin, p - begin);|memcpy($dst, begin, min_t(size_t, p - begin, sizeof($dst) - 1)); $dst[sizeof($dst) - 1] = '\\\\0';|g" "$main_c"
+    done
+    sed -i "s|strncpy(feature_buf, pos, len);|memcpy(feature_buf, pos, min_t(size_t, len, MAX_FEATURE_LINE_LEN - 1)); feature_buf[MAX_FEATURE_LINE_LEN - 1] = '\\\\0';|" "$main_c"
+    if grep -rq 'strncpy' "$oaf_src"; then
+        echo "错误: oaf 仍有未处理的 strncpy 调用点 (上游新增?), 需人工审计:" >&2
+        grep -rn 'strncpy' "$oaf_src" >&2
+        return 1
+    fi
+}
+
 fix_trojan_plus() {
     local trojan_dir="$BUILD_DIR/feeds/small8/trojan-plus"
     local makefile_path="$trojan_dir/Makefile"

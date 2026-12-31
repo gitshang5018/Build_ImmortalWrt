@@ -176,6 +176,12 @@ grep -Fq 'linux/string.h' wrt_core/modules/packages.sh || fail "fix_oaf_string_h
 grep -Fq 'fix_oaf_string_h' wrt_core/update.sh || fail "update.sh 未调用 fix_oaf_string_h"
 # run 52760613157: 只补 fwx.h 不够 (fwx_main.c 不经 fwx.h), 必须覆盖全部 .c
 grep -Fq 'oaf/src"/*.c' wrt_core/modules/packages.sh || grep -Fq '*.c' wrt_core/modules/packages.sh || fail "fix_oaf_string_h 未覆盖 oaf 全部 .c"
+# run 52867993287: Linux 7.2+ 移除 strncpy, oaf 30 处按语义替换
+grep -Fq 'fix_oaf_strncpy' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_oaf_strncpy"
+grep -Fq 'fix_oaf_strncpy' wrt_core/update.sh || fail "update.sh 未调用 fix_oaf_strncpy"
+grep -Fq 'strscpy(node->app_name' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 缺 strscpy 替换"
+grep -Fq 'memmove(s, start, len)' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 缺 memmove 替换"
+grep -Fq 'min_t(size_t, p - begin' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 片段拷贝未限界"
 grep -Fq 'make download 失败, 重试一次' build.sh || fail "build.sh make download 无重试 (源站瞬时失败)"
 
 echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="
