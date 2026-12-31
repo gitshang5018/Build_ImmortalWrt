@@ -917,6 +917,29 @@ fix_oaf_strncpy() {
     fi
 }
 
+# run 52914859544: fwx_client.c 用 NF_IP_PRI_FIRST/LAST 却只 include 了
+# <linux/netfilter_ipv6.h>, 没 include <linux/netfilter_ipv4.h>; 旧内核靠
+# 传递包含拿到, 7.3 头文件不再传递, 直接 undeclared。核对 7.3.11 上游
+# 头文件: enum nf_ip_hook_priorities 仍在 uapi/linux/netfilter_ipv4.h
+# (NF_IP_PRI_FIRST=__KERNEL_INT_MIN, NF_IP_PRI_LAST=__KERNEL_INT_MAX),
+# 常量并未移除, 不能用 #ifndef+宏定义兼容 (枚举常量不是宏, #ifndef
+# 恒真, 一旦头文件被包含就会与枚举重定义冲突)。正确修法是补 include:
+# 给 oaf 全部用到 NF_IP_PRI_* 却缺 netfilter_ipv4.h 的 .c 顶部补上
+# (幂等, 覆盖未来上游新增文件)。审计其余 netfilter/内核 API 对照
+# 7.3.11 头文件均仍在 (见提交说明), 无需再改。仅 ppenss 调用。
+fix_oaf_netfilter_h() {
+    local oaf_src="$BUILD_DIR/feeds/small8/oaf/src"
+    [ -d "$oaf_src" ] || return 0
+    local f
+    for f in "$oaf_src"/*.c; do
+        [ -f "$f" ] || continue
+        if grep -q 'NF_IP_PRI_' "$f" && ! grep -q 'linux/netfilter_ipv4.h' "$f"; then
+            echo "正在修复 oaf $(basename "$f") 缺 <linux/netfilter_ipv4.h> (Linux 7.3)..."
+            sed -i '1i #include <linux/netfilter_ipv4.h>' "$f"
+        fi
+    done
+}
+
 fix_trojan_plus() {
     local trojan_dir="$BUILD_DIR/feeds/small8/trojan-plus"
     local makefile_path="$trojan_dir/Makefile"

@@ -186,6 +186,13 @@ grep -Fq 'min_t(size_t, p - begin' wrt_core/modules/packages.sh || fail "fix_oaf
 grep -Fq "(memcpy(\$dst, begin, min_t(size_t, p - begin, sizeof(\$dst) - 1)), \$dst[sizeof(\$dst) - 1]" wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 片段替换非逗号表达式单语句"
 grep -Fq "(memcpy(feature_buf, pos, min_t(size_t, len, MAX_FEATURE_LINE_LEN - 1)), feature_buf[MAX_FEATURE_LINE_LEN - 1]" wrt_core/modules/packages.sh || fail "fix_oaf_strncpy feature_buf 替换非逗号表达式单语句"
 grep -Fq 'strncpy(pos, begin, p - begin);|\t\t\t{' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy pos if/else 处未加大括号"
+# run 52914859544: fwx_client.c 用 NF_IP_PRI_FIRST/LAST 缺 netfilter_ipv4.h
+# (7.3.11 枚举仍在该头文件, 非常量移除; 补 include, 不许宏定义兼容)
+grep -Fq 'fix_oaf_netfilter_h' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_oaf_netfilter_h"
+grep -Fq 'fix_oaf_netfilter_h' wrt_core/update.sh || fail "update.sh 未调用 fix_oaf_netfilter_h"
+grep -Fq 'linux/netfilter_ipv4.h' wrt_core/modules/packages.sh || fail "fix_oaf_netfilter_h 未补 linux/netfilter_ipv4.h"
+grep -Fq "grep -q 'NF_IP_PRI_'" wrt_core/modules/packages.sh || fail "fix_oaf_netfilter_h 未按 NF_IP_PRI_ 用量覆盖全部 .c"
+! grep -Fq '#define NF_IP_PRI_FIRST' wrt_core/modules/packages.sh || fail "NF_IP_PRI_FIRST 是枚举常量, 不许宏定义兼容 (会重定义冲突)"
 grep -Fq 'make download 失败, 重试一次' build.sh || fail "build.sh make download 无重试 (源站瞬时失败)"
 
 echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="
