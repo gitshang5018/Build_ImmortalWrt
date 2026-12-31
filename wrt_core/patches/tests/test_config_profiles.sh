@@ -182,6 +182,10 @@ grep -Fq 'fix_oaf_strncpy' wrt_core/update.sh || fail "update.sh 未调用 fix_o
 grep -Fq 'strscpy(node->app_name' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 缺 strscpy 替换"
 grep -Fq 'memmove(s, start, len)' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 缺 memmove 替换"
 grep -Fq 'min_t(size_t, p - begin' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 片段拷贝未限界"
+# run 52891871652: 多语句替换在无大括号 if/else 下致 else 悬空, 必须逗号表达式/大括号
+grep -Fq "(memcpy(\$dst, begin, min_t(size_t, p - begin, sizeof(\$dst) - 1)), \$dst[sizeof(\$dst) - 1]" wrt_core/modules/packages.sh || fail "fix_oaf_strncpy 片段替换非逗号表达式单语句"
+grep -Fq "(memcpy(feature_buf, pos, min_t(size_t, len, MAX_FEATURE_LINE_LEN - 1)), feature_buf[MAX_FEATURE_LINE_LEN - 1]" wrt_core/modules/packages.sh || fail "fix_oaf_strncpy feature_buf 替换非逗号表达式单语句"
+grep -Fq 'strncpy(pos, begin, p - begin);|\t\t\t{' wrt_core/modules/packages.sh || fail "fix_oaf_strncpy pos if/else 处未加大括号"
 grep -Fq 'make download 失败, 重试一次' build.sh || fail "build.sh make download 无重试 (源站瞬时失败)"
 
 echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="

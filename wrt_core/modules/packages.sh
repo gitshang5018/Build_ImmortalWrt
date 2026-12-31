@@ -896,12 +896,20 @@ fix_oaf_strncpy() {
     sed -i 's|strncpy(flow->app_name, node->app_name, sizeof(flow->app_name) - 1);|strscpy(flow->app_name, node->app_name, sizeof(flow->app_name));|g' "$main_c"
     sed -i 's|strncpy(new_node->host, host_buf, 63);|strscpy(new_node->host, host_buf, sizeof(new_node->host));|' "$main_c"
     # fwx_main.c: 非 NUL 结尾片段拷贝, memcpy 限界 + 补 NUL
+    # 审计 (run 52891871652): 15 处多语句替换中, pos 一处在无大括号
+    # if/else 单语句位置 (补 NUL 脱离分支致 else 悬空), feature_buf 一处
+    # 在无大括号 if 下 (补 NUL 变无条件执行); 其余 13 处在 {} 块内、
+    # switch case 或顺序语句中本无问题。为防上游挪动代码再踩, 多语句
+    # 替换统一写成逗号表达式单语句 (memcpy(...), dst[...] = '\0');,
+    # 任意单语句位置都安全; pos 的 if/else 处另加大括号双保险 (三 tab
+    # 缩进的那处先于通用替换处理, 四 tab 的块内处走通用替换)。
+    sed -i "s|^\t\t\tstrncpy(pos, begin, p - begin);|\t\t\t{\n\t\t\t\tmemcpy(pos, begin, min_t(size_t, p - begin, sizeof(pos) - 1));\n\t\t\t\tpos[sizeof(pos) - 1] = '\\\\0';\n\t\t\t}|" "$main_c"
     local dst
     for dst in pos one_port_buf proto_str src_port_str dst_port_str \
                host_url request_url dict search_str tmp_buf; do
-        sed -i "s|strncpy($dst, begin, p - begin);|memcpy($dst, begin, min_t(size_t, p - begin, sizeof($dst) - 1)); $dst[sizeof($dst) - 1] = '\\\\0';|g" "$main_c"
+        sed -i "s|strncpy($dst, begin, p - begin);|(memcpy($dst, begin, min_t(size_t, p - begin, sizeof($dst) - 1)), $dst[sizeof($dst) - 1] = '\\\\0');|g" "$main_c"
     done
-    sed -i "s|strncpy(feature_buf, pos, len);|memcpy(feature_buf, pos, min_t(size_t, len, MAX_FEATURE_LINE_LEN - 1)); feature_buf[MAX_FEATURE_LINE_LEN - 1] = '\\\\0';|" "$main_c"
+    sed -i "s|strncpy(feature_buf, pos, len);|(memcpy(feature_buf, pos, min_t(size_t, len, MAX_FEATURE_LINE_LEN - 1)), feature_buf[MAX_FEATURE_LINE_LEN - 1] = '\\\\0');|" "$main_c"
     if grep -rq 'strncpy' "$oaf_src"; then
         echo "错误: oaf 仍有未处理的 strncpy 调用点 (上游新增?), 需人工审计:" >&2
         grep -rn 'strncpy' "$oaf_src" >&2
