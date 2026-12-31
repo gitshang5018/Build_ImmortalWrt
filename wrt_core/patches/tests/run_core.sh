@@ -18,6 +18,7 @@ tests=(
     test_artifacts.sh
     test_workflows.sh
     test_wrt_ota.sh
+    test_ath11k_patches.sh
 )
 
 for test_file in "${tests[@]}"; do

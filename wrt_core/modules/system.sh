@@ -939,7 +939,8 @@ fix_kmod_nf_ipt_file_clash() {
 add_ath11k_csa_group_keys_fix() {
     # 上游 ath-next 补丁(2026-11-29): 信道切换(含 DFS 雷达跳频)后重设组密钥,
     # 修复换信道 + GTK 轮换后新连接的设备收不到广播(DHCP/ARP)的问题。
-    # 新版 VIKINGYFY 用 patches/ath11k-nss; 旧版用 patches/nss/ath11k (上下文不同, 用 legacy 版)。
+    # 新版 VIKINGYFY 用 patches/ath11k-nss; 旧版用 patches/nss/ath11k (上下文不同, 用 legacy 版);
+    # openwrt-ppe-nss (ppenss) 用 patches/nss-wifi, 新版补丁可原样使用。
     local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
     local dst src
     if grep -rq "set the group keys again after a channel switch" "$mac_patches" 2>/dev/null; then
@@ -952,6 +953,9 @@ add_ath11k_csa_group_keys_fix() {
     elif [ -d "$mac_patches/nss/ath11k" ]; then
         dst="$mac_patches/nss/ath11k"
         src="$BASE_PATH/patches/999-990-ath11k-set-group-keys-after-channel-switch-legacy-nss.patch"
+    elif [ -d "$mac_patches/nss-wifi" ]; then
+        dst="$mac_patches/nss-wifi"
+        src="$BASE_PATH/patches/999-990-ath11k-set-group-keys-after-channel-switch.patch"
     else
         echo "警告: 未找到 ath11k NSS 补丁目录, 跳过换信道组密钥修复" >&2
         return 0
@@ -973,17 +977,21 @@ add_ath11k_recovery_country_fix() {
     # 上游补丁 Subject 会折行, 只匹配首行能容下的前半句
     if grep -rq "set the country again after a" "$mac_patches" 2>/dev/null; then
         echo "ath11k 固件恢复后重设国家码修复已存在于上游补丁, 跳过"
+        # c369583c 原标题为 "...before the APs of a restarted radio", 本仓库合并版写作 "...before the vdevs"
         if ! grep -rq "do not register unchanged regulatory" "$mac_patches" 2>/dev/null ||
-            ! grep -rq "set the country before the vdevs" "$mac_patches" 2>/dev/null; then
+            ! grep -rqE "set the country before the (vdevs|APs)" "$mac_patches" 2>/dev/null; then
             echo "警告: 上游缺少 PR #26161 的 DFS 后续补丁, 固件恢复后 DFS 信道 AP 可能不上线或被停" >&2
         fi
         return 0
     fi
-    # 上下文依赖 ath11k-nss/925 之后的 reconfig_complete, 放在 NSS 补丁目录末尾 (999-991)
+    # 上下文依赖 ath11k-nss/925 之后的 reconfig_complete, 放在 NSS 补丁目录末尾 (999-991);
+    # ppenss 的 nss-wifi 栈上同一补丁可原样应用 (已按 backports 7.2 全量验证)
     if [ -d "$mac_patches/ath11k-nss" ]; then
         dst="$mac_patches/ath11k-nss"
     elif [ -d "$mac_patches/nss/ath11k" ]; then
         dst="$mac_patches/nss/ath11k"
+    elif [ -d "$mac_patches/nss-wifi" ]; then
+        dst="$mac_patches/nss-wifi"
     else
         echo "警告: 未找到 ath11k NSS 补丁目录, 跳过固件恢复国家码修复" >&2
         return 0
@@ -1002,14 +1010,21 @@ add_ath11k_rx_skb_leak_fix() {
         echo "ath11k RX 缓冲 page_frag 泄漏修复已存在于上游补丁, 跳过"
         return 0
     fi
-    # 上下文基于新版 ath11k-nss 补丁栈; 旧版 nss/ath11k 未验证, 不打
-    if [ ! -d "$mac_patches/ath11k-nss" ]; then
-        echo "提示: 未找到 ath11k-nss 补丁目录, 跳过 RX 缓冲泄漏修复"
+    # 上下文基于新版 ath11k-nss 补丁栈; 旧版 nss/ath11k 未验证, 不打。
+    # ppenss (nss-wifi) 的 rx refill 环仍是 dev_alloc_skb, 用含三处改动的 -ppenss 版。
+    local dst src
+    if [ -d "$mac_patches/ath11k-nss" ]; then
+        dst="$mac_patches/ath11k-nss"
+        src="$BASE_PATH/patches/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers.patch"
+    elif [ -d "$mac_patches/nss-wifi" ]; then
+        dst="$mac_patches/nss-wifi"
+        src="$BASE_PATH/patches/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers-ppenss.patch"
+    else
+        echo "提示: 未找到 ath11k-nss/nss-wifi 补丁目录, 跳过 RX 缓冲泄漏修复"
         return 0
     fi
-    echo "正在添加 ath11k RX 缓冲 page_frag 泄漏修复 -> $mac_patches/ath11k-nss"
-    install -m 0644 "$BASE_PATH/patches/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers.patch" \
-        "$mac_patches/ath11k-nss/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers.patch"
+    echo "正在添加 ath11k RX 缓冲 page_frag 泄漏修复 -> $dst"
+    install -m 0644 "$src" "$dst/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers.patch"
 }
 
 fix_ath11k_nss_timer_api() {
