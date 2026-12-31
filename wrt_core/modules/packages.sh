@@ -247,6 +247,11 @@ install_small8() {
         tailscale luci-app-tailscale oaf open-app-filter luci-app-oaf easytier luci-app-easytier \
         msd_lite luci-app-msd_lite cups luci-app-cupsd \
         luci-app-autoreboot luci-app-vlmcsd vlmcsd
+    # ppenss 的 main 树没有 autocore (immwrt 树自带), 从 small8 装;
+    # 其他型号不装, 避免 feed 版覆盖树内版
+    if [[ "${BUILD_DEVICE:-}" == "jdcloud_ipq60xx_ppenss" ]]; then
+        ./scripts/feeds install -p small8 -f autocore
+    fi
 }
 
 install_passwall() {
@@ -938,6 +943,73 @@ fix_oaf_netfilter_h() {
             sed -i '1i #include <linux/netfilter_ipv4.h>' "$f"
         fi
     done
+}
+
+# vlmcsd (KMS) 首编 run 52741592993 download/compile 均失败的真因:
+# OpenWrt main 树 git 源下载打包格式已换成 .tar.zst (zstd), small8
+# vlmcsd 的 PKG_MIRROR_HASH 还是旧格式的, hash 对不上直接失败;
+# immwrt 树仍是旧格式故正常。按 main 树打包方式 (git archive +
+# tar --sort=name --mtime=提交时间 | zstd -T0 --ultra -20) 本地复刻
+# 算出新 hash 并用 fullconenat 的已知双 hash 验证复刻方法无误。
+# 仅当上游源码版本仍是 e5990804 时替换; 版本变了说明 feed 已更新,
+# 不再覆盖, 避免把新 hash 改回旧的。仅 ppenss 调用。
+fix_vlmcsd_mirror_hash() {
+    local mk="$BUILD_DIR/feeds/small8/vlmcsd/Makefile"
+    [ -f "$mk" ] || return 0
+    if grep -q 'PKG_SOURCE_VERSION:=e599080486478e219cd065e141d6de050a450c27' "$mk"; then
+        echo "正在修复 vlmcsd PKG_MIRROR_HASH 为 main 树 .tar.zst 格式..."
+        sed -i 's|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=e7417aa33ebd6a2a9f2c0e5831b1db02d1b9141ef40f3f660c66f3228184d4b3|' "$mk"
+    fi
+}
+
+# FullCone NAT (ppenss): VIKINGYFY 的 sonic 版依赖 6.18 内核 hack 补丁
+# (DEPENDS @LINUX_6_18), 7.3 无法移植; 改用经典 nft-fullcone 方案
+# (Syrone Wong, immortalwrt 同款): small8 的 fullconenat-nft 提供
+# kmod-nft-fullcone 内核模块 (已由 install_fullconenat 装入 feed),
+# 再给 libnftnl/nftables/firewall4 打 immortalwrt 的 fullcone 补丁
+# (补丁存 wrt_core/patches/fullcone/)。版本核对: ppe-nss 树的
+# libnftnl 1.3.2/nftables 1.1.7 与 immortalwrt 完全一致, firewall4
+# 补丁已对 ppe-nss 的 fw4 源码版本 git apply --check 通过, 三个补丁
+# 均本地 dry-run 验证。fw4 补丁默认 defaults.fullcone=1 (与 6.18
+# sonic 版默认开一致) 并带运行时自检, 模块不可用时自动禁用回退
+# masquerade。011 补丁给内核模块补端口范围/flags 支持 (small8 只有
+# 010 的 6.12 适配)。模块 API 已对照 Linux 7.3 头文件审计:
+# nf_nat_setup_info/nf_nat_range2/nft_expr_ops.type 等均仍在,
+# NF_CONNTRACK_CHAIN_EVENTS 已移除故走 ct_event 分支, 无需改源码。
+# 仅 ppenss 调用, 不影响 immwrt 型号 (其树内自带 sonic 版)。
+add_fullcone_support() {
+    echo "正在添加 FullCone NAT 支持 (nft-fullcone + fw4/libnftnl/nftables 补丁)..."
+    install -Dm644 "$BASE_PATH/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch" \
+        "$BUILD_DIR/package/libs/libnftnl/patches/001-libnftnl-add-fullcone-expression-support.patch"
+    install -Dm644 "$BASE_PATH/patches/fullcone/002-nftables-add-fullcone-expression-support.patch" \
+        "$BUILD_DIR/package/network/utils/nftables/patches/002-nftables-add-fullcone-expression-support.patch"
+    install -Dm644 "$BASE_PATH/patches/fullcone/001-firewall4-add-support-for-fullcone-nat.patch" \
+        "$BUILD_DIR/package/network/config/firewall4/patches/001-firewall4-add-support-for-fullcone-nat.patch"
+    if [ -d "$BUILD_DIR/feeds/small8/fullconenat-nft" ]; then
+        install -Dm644 "$BASE_PATH/patches/fullcone/011-honour-port-range-and-flags.patch" \
+            "$BUILD_DIR/feeds/small8/fullconenat-nft/patches/011-honour-port-range-and-flags.patch"
+    fi
+}
+
+# ppenss 用 stock LuCI feed, 没有 immortalwrt 的状态页 CPU/温度显示
+# 与防火墙 FullCone 开关。补丁 (wrt_core/patches/luci-ppenss.patch,
+# 相对 feeds/luci 根) 移植 immortalwrt 的三处: luci-base rpcd 增加
+# getCPUInfo/getTempInfo/getCPUUsage/getCPUBench 方法与 fullcone
+# 特性探测, luci-mod-status 状态页显示 CPU/温度/占用,
+# luci-app-firewall 区域页加 FullCone NAT 开关。幂等: 已打过跳过;
+# 上游 LuCI 改动致补丁打不上时直接报错停构建 (发生在更新阶段,
+# 不会编到一半才发现), 需人工刷新补丁。仅 ppenss 调用。
+patch_luci_ppenss() {
+    local luci_dir="$BUILD_DIR/feeds/luci"
+    [ -d "$luci_dir" ] || return 0
+    if grep -q 'getCPUInfo' "$luci_dir/modules/luci-base/root/usr/share/rpcd/ucode/luci" 2>/dev/null; then
+        return 0
+    fi
+    echo "正在给 LuCI 打 ppenss 补丁 (状态页 CPU/温度 + FullCone 开关)..."
+    if ! patch -p1 -d "$luci_dir" < "$BASE_PATH/patches/luci-ppenss.patch"; then
+        echo "错误: luci-ppenss.patch 应用失败 (上游 LuCI 已改动?), 需人工刷新补丁" >&2
+        return 1
+    fi
 }
 
 fix_trojan_plus() {

@@ -167,9 +167,32 @@ grep -Fxq 'CONFIG_PACKAGE_kmod-nss-wifi-drv=y' "$PP" || fail "ppenss 缺 kmod-ns
 grep -Fq 'jdcloud_ipq60xx_ppenss' wrt_core/modules/feeds.sh || fail "feeds.sh 未按 ppenss 条件加 nss feed"
 grep -Fq 'nss-packages.git;ppe-nss' wrt_core/modules/feeds.sh || fail "nss feed 地址不对"
 grep -Fq 'jdcloud_ipq60xx_ppenss' build.sh || fail "build.sh 未对 ppenss 跳过 nss.config 片段"
-# ppenss 首编 run 52741592993 失败修复: vlmcsd 去掉、haproxy 不删 packages 版、
-# oaf 补 linux/string.h
-! grep -Eq '^CONFIG_PACKAGE_(luci-app-)?vlmcsd=y' "$PP" || fail "ppenss 不应再选 vlmcsd (main 树下载失败)"
+# ppenss 首编 run 52741592993 失败修复: haproxy 不删 packages 版、
+# oaf 补 linux/string.h。vlmcsd 当时去掉, 后查明是 main 树 git 源打包
+# 格式换 .tar.zst 后 PKG_MIRROR_HASH 对不上, fix_vlmcsd_mirror_hash
+# 修正后恢复选中 (2026-12-31 用户要求补回 KMS/autocore/FullCone)
+grep -Fxq 'CONFIG_PACKAGE_luci-app-vlmcsd=y' "$PP" || fail "ppenss 缺 luci-app-vlmcsd"
+grep -Fxq 'CONFIG_PACKAGE_autocore=y' "$PP" || fail "ppenss 缺 autocore"
+grep -Fxq 'CONFIG_PACKAGE_kmod-nft-fullcone=y' "$PP" || fail "ppenss 缺 kmod-nft-fullcone"
+grep -Fq 'fix_vlmcsd_mirror_hash' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_vlmcsd_mirror_hash"
+grep -Fq 'e7417aa33ebd6a2a9f2c0e5831b1db02d1b9141ef40f3f660c66f3228184d4b3' wrt_core/modules/packages.sh || fail "fix_vlmcsd_mirror_hash 的 .tar.zst hash 不对"
+grep -Fq 'fix_vlmcsd_mirror_hash' wrt_core/update.sh || fail "update.sh 未调用 fix_vlmcsd_mirror_hash"
+grep -Fq 'add_fullcone_support' wrt_core/modules/packages.sh || fail "packages.sh 缺 add_fullcone_support"
+grep -Fq 'add_fullcone_support' wrt_core/update.sh || fail "update.sh 未调用 add_fullcone_support"
+for p in 001-libnftnl-add-fullcone-expression-support.patch \
+         002-nftables-add-fullcone-expression-support.patch \
+         001-firewall4-add-support-for-fullcone-nat.patch \
+         011-honour-port-range-and-flags.patch; do
+    [ -s "wrt_core/patches/fullcone/$p" ] || fail "缺 fullcone 补丁 $p"
+    grep -Fq "$p" wrt_core/modules/packages.sh || fail "add_fullcone_support 未安装补丁 $p"
+done
+grep -Fq 'patch_luci_ppenss' wrt_core/modules/packages.sh || fail "packages.sh 缺 patch_luci_ppenss"
+grep -Fq 'patch_luci_ppenss' wrt_core/update.sh || fail "update.sh 未调用 patch_luci_ppenss"
+[ -s wrt_core/patches/luci-ppenss.patch ] || fail "缺 luci-ppenss.patch"
+grep -Fq 'getCPUInfo' wrt_core/patches/luci-ppenss.patch || fail "luci-ppenss.patch 缺 getCPUInfo (状态页 CPU 显示)"
+grep -Fq 'Enable FullCone NAT' wrt_core/patches/luci-ppenss.patch || fail "luci-ppenss.patch 缺 FullCone 开关"
+grep -Fq 'feeds install -p small8 -f autocore' wrt_core/modules/packages.sh || fail "install_small8 未对 ppenss 装 autocore"
+grep -Fq 'feeds/small8/autocore/files' wrt_core/modules/system.sh || fail "fix_default_set 未处理 ppenss feed autocore (cpuinfo 同名冲突)"
 grep -Fq '"$pkg" == "haproxy"' wrt_core/modules/packages.sh || fail "packages.sh 未对 ppenss 保留 haproxy"
 grep -Fq 'fix_oaf_string_h' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_oaf_string_h"
 grep -Fq 'linux/string.h' wrt_core/modules/packages.sh || fail "fix_oaf_string_h 未补 linux/string.h"

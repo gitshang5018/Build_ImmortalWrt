@@ -1,0 +1,162 @@
+--- a/modules/luci-base/root/usr/share/rpcd/ucode/luci
++++ b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+@@ -213,6 +213,7 @@
+ 				bonding:    access('/sys/module/bonding'),
+ 				mii_tool:   access('/usr/sbin/mii-tool'),
+ 				offloading: access('/sys/module/xt_FLOWOFFLOAD/refcnt') == true || access('/sys/module/nft_flow_offload/refcnt') == true,
++				fullcone:   access('/sys/module/xt_FULLCONENAT/refcnt') == true || access('/sys/module/nft_fullcone/refcnt') == true,
+ 				br2684ctl:  access('/usr/sbin/br2684ctl') == true,
+ 				swconfig:   access('/sbin/swconfig') == true,
+ 				zram:       access('/sys/class/zram-control') == true,
+@@ -742,6 +743,66 @@
+ 
+ 			return { result: dev_stats };
+ 		}
++	},
++
++	getCPUBench: {
++		call: function() {
++			return { cpubench: readfile('/etc/bench.log') || '' };
++		}
++	},
++
++	getCPUInfo: {
++		call: function() {
++			if (!access('/sbin/cpuinfo'))
++				return {};
++
++			const fd = popen('/sbin/cpuinfo');
++			if (fd) {
++				let cpuinfo = fd.read('all');
++				if (!cpuinfo)
++					cpuinfo = '?';
++				fd.close();
++
++				return { cpuinfo: cpuinfo };
++			} else {
++				return { cpuinfo: error() };
++			}
++		}
++	},
++
++	getCPUUsage: {
++		call: function() {
++			const fd = popen('top -n1 | awk \'/^CPU/ {printf("%d%", 100 - $8)}\'');
++			if (fd) {
++				let cpuusage = fd.read('all');
++				if (!cpuusage)
++					cpuusage = '?';
++				fd.close();
++
++				return { cpuusage: cpuusage };
++			} else {
++				return { cpuusage: error() };
++			}
++		}
++	},
++
++	getTempInfo: {
++		call: function() {
++			if (!access('/sbin/tempinfo'))
++				return {};
++
++			const fd = popen('/sbin/tempinfo');
++			if (fd) {
++				let tempinfo = fd.read('all');
++				if (!tempinfo)
++					tempinfo = '?';
++				fd.close();
++
++				return { tempinfo: tempinfo };
++			} else {
++				return { tempinfo: error() };
++			}
++		}
+ 	}
+ };
+ 
+--- a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
++++ b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
+@@ -25,6 +25,26 @@
+ 	method: 'info'
+ });
+ 
++var callCPUBench = rpc.declare({
++	object: 'luci',
++	method: 'getCPUBench'
++});
++
++var callCPUInfo = rpc.declare({
++	object: 'luci',
++	method: 'getCPUInfo'
++});
++
++var callCPUUsage = rpc.declare({
++	object: 'luci',
++	method: 'getCPUUsage'
++});
++
++var callTempInfo = rpc.declare({
++	object: 'luci',
++	method: 'getTempInfo'
++});
++
+ return baseclass.extend({
+ 	title: _('System'),
+ 
+@@ -41,8 +61,12 @@
+ 	render: function(data) {
+ 		var boardinfo   = data[0],
+ 		    systeminfo  = data[1],
+-		    luciversion = data[2],
+-		    unixtime    = data[3];
++		    cpubench    = data[2],
++		    cpuinfo     = data[3],
++		    cpuusage    = data[4],
++		    tempinfo    = data[5],
++		    luciversion = data[6],
++		    unixtime    = data[7];
+ 
+ 		luciversion = luciversion.branch + ' ' + luciversion.revision;
+ 
+@@ -67,8 +91,8 @@
+ 
+ 		var fields = [
+ 			_('Hostname'),         boardinfo.hostname,
+-			_('Model'),            boardinfo.model,
+-			_('Architecture'),     boardinfo.system,
++			_('Model'),            boardinfo.model + cpubench.cpubench,
++			_('Architecture'),     cpuinfo.cpuinfo || boardinfo.system,
+ 			_('Target Platform'),  (L.isObject(boardinfo.release) ? boardinfo.release.target : ''),
+ 			_('Firmware Version'), (L.isObject(boardinfo.release) ? boardinfo.release.description + ' / ' : '') + (luciversion || ''),
+ 			_('Kernel Version'),   boardinfo.kernel,
+@@ -78,8 +102,14 @@
+ 				systeminfo.load[0] / 65535.0,
+ 				systeminfo.load[1] / 65535.0,
+ 				systeminfo.load[2] / 65535.0
+-			) : null
++			) : null,
++			_('CPU usage (%)'),    cpuusage.cpuusage
+ 		];
++
++			if (tempinfo.tempinfo) {
++				fields.splice(6, 0, _('Temperature'));
++				fields.splice(7, 0, tempinfo.tempinfo);
++			}
+ 
+ 		var table = E('table', { 'class': 'table' });
+ 
+--- a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
++++ b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+@@ -55,6 +55,11 @@
+ 		};
+ 
+ 		o = s.option(form.Flag, 'drop_invalid', _('Drop invalid packets'));
++		if (L.hasSystemFeature('fullcone')) {
++			o = s.option(form.Flag, 'fullcone', _('Enable FullCone NAT'));
++			if (fw4)
++				o = s.option(form.Flag, 'fullcone6', _('Enable FullCone NAT6'));
++		}
+ 
+ 		let p = [
+ 			s.option(form.ListValue, 'input', _('Input', 'firewall input')),
