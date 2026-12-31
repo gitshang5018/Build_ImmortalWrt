@@ -40,6 +40,10 @@ type Server struct {
 	sessions   map[string]time.Time
 	sessionsMu sync.Mutex
 
+	// 插件在线更新状态 (安装阶段由脱离进程的脚本写状态文件接力)
+	pluginMu    sync.Mutex
+	pluginState pluginUpdateState
+
 	// 规则集目录 (/etc/aerowrt/rules), 由 main.go 注入; 广告拦截开启时用于即时下载规则集
 	rulesDir string
 
@@ -348,6 +352,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/groups/delete", s.handleDeleteGroup)
 	mux.HandleFunc("/api/logs", s.handleLogs)
 	mux.HandleFunc("/api/connections", s.handleConnections)
+	mux.HandleFunc("/api/plugin/check", s.handlePluginCheck)
+	mux.HandleFunc("/api/plugin/update", s.handlePluginUpdate)
+	mux.HandleFunc("/api/plugin/update/status", s.handlePluginUpdateStatus)
 	mux.HandleFunc("/api/core/check", s.handleCoreCheck)
 	mux.HandleFunc("/api/core/upgrade", s.handleCoreUpgrade)
 	mux.HandleFunc("/api/core/restart", s.handleCoreRestart)

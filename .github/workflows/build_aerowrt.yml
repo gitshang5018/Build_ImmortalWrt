@@ -160,8 +160,12 @@ jobs:
             tar -czf "bin/packages/$STANDALONE_NAME" -C "$WORK_DIR/data" .
           done
 
+          # 生成校验文件随 release 发布, 插件在线更新下载后校验 sha256 才安装
+          (cd bin/packages && sha256sum aerowrt_* > sha256sums.txt)
+
           echo "=== 所有架构构建与打包完成 ==="
           ls -lh bin/packages/
+          cat bin/packages/sha256sums.txt
 
       - name: 上传构建产物 (Artifacts)
         uses: actions/upload-artifact@v4
@@ -215,4 +219,5 @@ jobs:
           files: |
             bin/packages/aerowrt_*.ipk
             bin/packages/aerowrt_*.tar.gz
+            bin/packages/sha256sums.txt
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -81,8 +81,8 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
               size="sm"
               className="px-2"
               onClick={onOpenUpgrade}
-              title="检查并在线更新内核"
-              aria-label="升级内核"
+              title="在线更新"
+              aria-label="在线更新"
             >
               <Icon name="refresh" className="h-4 w-4" />
             </Button>
@@ -104,7 +104,7 @@ export function Sidebar({ onOpenUpgrade, open, onClose, collapsed, onToggleColla
             <div className="glass-sub rounded-inner p-4">
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-label-lg font-medium text-ink">内核信息</span>
-                <Button variant="secondary" size="sm" onClick={onOpenUpgrade} title="检查并在线更新内核">
+                <Button variant="secondary" size="sm" onClick={onOpenUpgrade} title="在线更新">
                   <Icon name="refresh" className="h-3.5 w-3.5" />
                   升级
                 </Button>
