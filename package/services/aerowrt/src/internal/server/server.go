@@ -1960,6 +1960,20 @@ func normalizeEditedNode(n *model.Node) {
 		n.PrivateKey, n.PeerPublicKey, n.PreSharedKey, n.LocalAddress, n.MTU = "", "", "", "", 0
 		n.Reserved = nil
 	}
+	if n.Protocol == model.ProtocolTsubasa {
+		n.Network, n.Security, n.Host, n.Path, n.Fingerprint = "", "", "", "", ""
+		n.ALPN = nil
+		n.Insecure = false
+		n.TsubasaTransport = strings.ToLower(strings.TrimSpace(n.TsubasaTransport))
+		n.TsubasaObfs = strings.ToLower(strings.TrimSpace(n.TsubasaObfs))
+		n.TsubasaLook = strings.ToLower(strings.TrimSpace(n.TsubasaLook))
+		if n.TsubasaLook == "" {
+			n.SNI = ""
+		}
+	} else {
+		n.TsubasaTransport, n.TsubasaObfs, n.TsubasaLook, n.TsubasaHello = "", "", "", ""
+		n.TsubasaIP, n.TsubasaAlso, n.TsubasaPorts, n.TsubasaVia = "", "", "", ""
+	}
 	alpn := n.ALPN[:0:0]
 	for _, a := range n.ALPN {
 		if a = strings.TrimSpace(a); a != "" {

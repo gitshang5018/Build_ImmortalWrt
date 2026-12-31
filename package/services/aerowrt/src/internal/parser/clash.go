@@ -97,7 +97,7 @@ func parseClashYAML(content string) ([]model.Node, bool) {
 		}
 		if val == "" {
 			switch key {
-			case "allowed-ips", "dns", "reserved", "peers", "alpn":
+			case "allowed-ips", "dns", "reserved", "peers", "alpn", "also", "ports":
 				curListKey = key
 				curOpt = ""
 				continue
@@ -304,6 +304,26 @@ func clashProxyToNode(p *clashProxy) (*model.Node, bool) {
 			node.MTU = v
 		}
 		if node.PrivateKey == "" || node.PeerPublicKey == "" {
+			return nil, false
+		}
+	case "tsubasa":
+		// 非标准格式 (mihomo 不支持 tsubasa): 字段与官方 tsubasa:// 链接 query 一一对应
+		node.Protocol = model.ProtocolTsubasa
+		node.Network = ""
+		node.Security = ""
+		node.TsubasaTransport = strings.ToLower(f["transport"])
+		node.TsubasaObfs = strings.ToLower(f["obfs"])
+		node.TsubasaLook = strings.ToLower(f["look"])
+		node.TsubasaHello = f["hello"]
+		node.TsubasaIP = firstNonEmpty(f["ip"], f["tun-addr"])
+		node.TsubasaAlso = strings.Join(parseClashList(f["also"]), ",")
+		node.TsubasaPorts = strings.Join(parseClashList(f["ports"]), ",")
+		node.TsubasaVia = f["via"]
+		node.SNI = firstNonEmpty(node.SNI, f["look-name"])
+		if node.TsubasaLook == "" {
+			node.SNI = ""
+		}
+		if err := ValidateTsubasaFields(node); err != nil {
 			return nil, false
 		}
 	default:

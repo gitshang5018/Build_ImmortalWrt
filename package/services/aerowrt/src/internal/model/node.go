@@ -14,6 +14,7 @@ const (
 	ProtocolAnyTLS    ProtocolType = "anytls"
 	ProtocolWireGuard ProtocolType = "wireguard"
 	ProtocolSocks     ProtocolType = "socks"
+	ProtocolTsubasa   ProtocolType = "tsubasa"
 )
 
 type Node struct {
@@ -60,6 +61,16 @@ type Node struct {
 	LocalAddress  string       `json:"local_address,omitempty"`      // WireGuard 本机隧道地址, 如 172.16.0.2/32
 	Reserved      []int        `json:"reserved,omitempty"`           // WireGuard reserved 字节 (WARP 必需, 3 字节)
 	MTU           int          `json:"mtu,omitempty"`                // WireGuard MTU
+	// tsubasa (AFK-in-RL UDP 抗丢包隧道, sing-box 不支持, 由 yamabiko sidecar 承载):
+	// 密码复用 Password, look 的站点名复用 SNI。字段对应官方 tsubasa:// 链接 query。
+	TsubasaTransport string `json:"tsubasa_transport,omitempty"` // udp(默认) / faketcp / faketcp-auto
+	TsubasaObfs      string `json:"tsubasa_obfs,omitempty"`      // 空 / none / tls (非空非 none 即开启混淆; 不能复用 Obfs, 那是 HY2 的且会被清)
+	TsubasaLook      string `json:"tsubasa_look,omitempty"`      // 空 / quic / tls, 与 obfs 互斥
+	TsubasaHello     string `json:"tsubasa_hello,omitempty"`     // browser 标记 (socks 模式无对应配置, 仅保存)
+	TsubasaIP        string `json:"tsubasa_ip,omitempty"`        // 隧道内地址或网段, 如 10.9.0.5/24 或 10.9.0.0/24
+	TsubasaAlso      string `json:"tsubasa_also,omitempty"`      // 同服务器其它地址 (逗号分隔; socks 模式不支持, 节点阻断)
+	TsubasaPorts     string `json:"tsubasa_ports,omitempty"`     // 服务器 UDP 端口列表 (逗号分隔; socks 模式不支持, 节点阻断)
+	TsubasaVia       string `json:"tsubasa_via,omitempty"`       // 中继链密码 (socks 模式不支持, 节点阻断)
 	DelayMs       int64        `json:"delay_ms"`
 	ChainNode     string       `json:"chain_node,omitempty"` // 前置链式代理节点ID
 	SubID         string       `json:"sub_id,omitempty"`     // 来源订阅 ID, 手动添加/文本导入的节点为空

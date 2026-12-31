@@ -256,9 +256,105 @@ func ParseNodeLink(link string) (*model.Node, error) {
 			node.DisableUDP = true
 		}
 		return node, nil
+	case "tsubasa":
+		// tsubasa://密码@host:port?transport=udp&obfs=tls&ip=10.9.0.0/24#名称
+		// (AFK-in-RL 官方链接格式, 见其 subscribe 包; 密码在 userinfo, 非字母数字需 percent-encode)
+		node.Protocol = model.ProtocolTsubasa
+		if u.User != nil {
+			node.Password = u.User.Username()
+			if pwd, ok := u.User.Password(); ok && pwd != "" {
+				node.Password = u.User.Username() + ":" + pwd
+			}
+		}
+		node.TsubasaTransport = strings.ToLower(q.Get("transport"))
+		node.TsubasaObfs = strings.ToLower(q.Get("obfs"))
+		node.TsubasaLook = strings.ToLower(q.Get("look"))
+		node.TsubasaHello = q.Get("hello")
+		node.TsubasaIP = q.Get("ip")
+		node.TsubasaAlso = q.Get("also")
+		node.TsubasaPorts = q.Get("ports")
+		node.TsubasaVia = q.Get("via")
+		node.Network = ""
+		node.Security = ""
+		node.Host = ""
+		node.Path = ""
+		node.ALPN = nil
+		node.Fingerprint = ""
+		node.Insecure = false
+		if node.TsubasaLook == "" {
+			node.SNI = "" // 官方解析: look 为空时清掉 sni
+		}
+		if err := ValidateTsubasaFields(node); err != nil {
+			return nil, err
+		}
+		return node, nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", u.Scheme)
 	}
+}
+
+// ValidateTsubasaFields 按官方 subscribe 解析规则校验 tsubasa 节点字段组合
+// (链接解析与 Clash 映射共用)。只校验格式, 不判断 socks 模式能否承载
+// (via/also/ports 的阻断在生成器里)。
+func ValidateTsubasaFields(n *model.Node) error {
+	if strings.TrimSpace(n.Server) == "" {
+		return fmt.Errorf("tsubasa: 服务器地址为空")
+	}
+	if n.Port <= 0 || n.Port > 65535 {
+		return fmt.Errorf("tsubasa: 端口不合法")
+	}
+	if n.Password == "" {
+		return fmt.Errorf("tsubasa: 密码为空")
+	}
+	transport := n.TsubasaTransport
+	switch transport {
+	case "", "udp", "faketcp", "faketcp-auto":
+	case "tcp":
+		// 官方: 旧值 tcp 按 udp 处理, look=tls 时改 quic
+		if n.TsubasaLook == "tls" {
+			n.TsubasaTransport = "faketcp"
+		} else {
+			n.TsubasaTransport = "udp"
+		}
+		transport = n.TsubasaTransport
+	default:
+		return fmt.Errorf("tsubasa: transport 不支持: %s", transport)
+	}
+	switch n.TsubasaObfs {
+	case "", "none", "tls":
+	default:
+		return fmt.Errorf("tsubasa: obfs 不支持: %s", n.TsubasaObfs)
+	}
+	switch n.TsubasaLook {
+	case "", "quic", "tls":
+	default:
+		return fmt.Errorf("tsubasa: look 不支持: %s", n.TsubasaLook)
+	}
+	if n.TsubasaLook != "" && n.TsubasaObfs != "" && n.TsubasaObfs != "none" {
+		return fmt.Errorf("tsubasa: look 与 obfs 互斥")
+	}
+	if n.TsubasaLook == "quic" && transport == "faketcp" {
+		return fmt.Errorf("tsubasa: look=quic 只配 udp/faketcp-auto")
+	}
+	if n.TsubasaLook == "tls" && transport != "faketcp" {
+		return fmt.Errorf("tsubasa: look=tls 只配 faketcp")
+	}
+	if n.TsubasaVia != "" && (n.TsubasaAlso != "" || n.TsubasaPorts != "") {
+		return fmt.Errorf("tsubasa: via 不能与 also/ports 并存")
+	}
+	if (n.TsubasaAlso != "" || n.TsubasaPorts != "") && transport == "faketcp" {
+		return fmt.Errorf("tsubasa: also/ports 只配 udp/faketcp-auto")
+	}
+	if ports := splitList(n.TsubasaPorts); len(ports) > 8 {
+		return fmt.Errorf("tsubasa: ports 最多 8 个")
+	} else {
+		for _, p := range ports {
+			if v, err := strconv.Atoi(p); err != nil || v <= 0 || v > 65535 {
+				return fmt.Errorf("tsubasa: ports 含不合法端口")
+			}
+		}
+	}
+	return nil
 }
 
 // linkInsecureExplicitFalse 判断链接是否明确关闭了跳过证书校验

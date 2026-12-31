@@ -85,6 +85,7 @@ const PROTOCOL_TONES: Record<string, string> = {
   anytls: 'bg-[#14B8A6]/15 text-[#0F766E] dark:text-[#5EEAD4]',
   wireguard: 'bg-neutral-bg text-on-neutral',
   socks: 'bg-[#F59E0B]/15 text-[#92400E] dark:text-[#FCD34D]',
+  tsubasa: 'bg-[#0EA5E9]/15 text-[#0369A1] dark:text-[#7DD3FC]',
 };
 
 /** 协议徽标：等宽字体小标签 */

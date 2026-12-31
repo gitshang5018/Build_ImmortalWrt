@@ -618,6 +618,7 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 	// 剔除参数不合法的节点 (如 Reality 公钥错误), 单个坏节点不能拖垮整个核心
 	processedNodes := validNodes(nodes, true)
 	xrayPorts := XraySidecarPorts(settings, nodes)
+	tsubasaPorts := TsubasaSidecarPorts(nodes)
 	nodeTagMap := assignNodeTags(processedNodes, usedTags)
 	for i := range processedNodes {
 		processedNodes[i].Tag = nodeTagMap[processedNodes[i].ID]
@@ -653,6 +654,27 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 				"server_port": port,
 				"version":     "5",
 			})
+			continue
+		}
+		if n.Protocol == model.ProtocolTsubasa {
+			// sing-box 不支持 tsubasa, 经 yamabiko sidecar 本地 socks 转发;
+			// 无 yamabiko 二进制/链式/via/also/ports 时明确阻断, 不静默失败
+			if port, ok := tsubasaPorts[n.ID]; ok {
+				outbounds = append(outbounds, map[string]interface{}{
+					"tag":         n.Tag,
+					"type":        "socks",
+					"server":      "127.0.0.1",
+					"server_port": port,
+					"version":     "5",
+				})
+			} else {
+				reason := tsubasaBlockReason(n)
+				if reason == "" {
+					reason = "未安装 yamabiko 客户端 (/usr/bin/yamabiko)"
+				}
+				log.Printf("[WARN] tsubasa 节点 %q 已阻断: %s", n.Tag, reason)
+				outbounds = append(outbounds, map[string]interface{}{"tag": n.Tag, "type": "block"})
+			}
 			continue
 		}
 		if n.IsXHTTP() {
@@ -1133,6 +1155,7 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, nodes []model
 	// HY2 sidecar (hysteria 本机进程) 发往节点的流量必须直连: 放在 sniff 之前,
 	// 不嗅探、不被「拒绝 QUIC」误伤、不落入 fakeip/final 代理 (TUN 下会套娃或自环)
 	sidecarCIDRs := xraySidecarDirectCIDRs(settings, nodes)
+	sidecarCIDRs = append(sidecarCIDRs, tsubasaSidecarDirectCIDRs(nodes)...)
 	if len(sidecarCIDRs) > 0 {
 		rules = append(rules, map[string]interface{}{"ip_cidr": sidecarCIDRs, "outbound": "direct"})
 	}

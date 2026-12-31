@@ -100,6 +100,7 @@ export const PROTOCOL_LABELS: Readonly<Record<string, string>> = {
   anytls: 'AnyTLS',
   wireguard: 'WG',
   socks: 'SOCKS5',
+  tsubasa: 'TSUBASA',
 };
 
 export const NODE_METHOD_OPTIONS: readonly string[] = [

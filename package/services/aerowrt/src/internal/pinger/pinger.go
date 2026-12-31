@@ -112,8 +112,8 @@ func (p *Pinger) pingViaClashWithURL(tag string, testURL string) (int64, error) 
 }
 
 func (p *Pinger) tcpPing(node model.Node) int64 {
-	// Hysteria2/TUIC 基于 UDP (QUIC), TCP 握手必然失败, 只能靠内核 URL-Test
-	if node.Protocol == model.ProtocolHysteria2 {
+	// Hysteria2/TUIC/tsubasa 基于 UDP, TCP 握手测不出真实延迟, 只能靠内核 URL-Test
+	if node.Protocol == model.ProtocolHysteria2 || node.Protocol == model.ProtocolTsubasa {
 		return -1
 	}
 	target := fmt.Sprintf("%s:%d", node.Server, node.Port)

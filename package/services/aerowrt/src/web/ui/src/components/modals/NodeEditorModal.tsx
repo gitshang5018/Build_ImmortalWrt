@@ -52,6 +52,10 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const [mtu, setMtu] = useState(0);
   const [publicKey, setPublicKey] = useState('');
   const [shortId, setShortId] = useState('');
+  const [tsTransport, setTsTransport] = useState('');
+  const [tsObfs, setTsObfs] = useState('');
+  const [tsLook, setTsLook] = useState('');
+  const [tsIP, setTsIP] = useState('');
   const [chainNode, setChainNode] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -97,6 +101,10 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
     setMtu(node?.mtu ?? 0);
     setPublicKey(node?.public_key ?? '');
     setShortId(node?.short_id ?? '');
+    setTsTransport(node?.tsubasa_transport ?? '');
+    setTsObfs(node?.tsubasa_obfs ?? '');
+    setTsLook(node?.tsubasa_look ?? '');
+    setTsIP(node?.tsubasa_ip ?? '');
     setChainNode(node?.chain_node ?? '');
     setMsg('');
   }, [open, node]);
@@ -113,7 +121,8 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
   const isAnyTls = proto === 'anytls';
   const isWg = proto === 'wireguard';
   const isSocks = proto === 'socks';
-  const isFixedTls = isHy2 || isTuic || isAnyTls || isWg || isSocks;
+  const isTsubasa = proto === 'tsubasa';
+  const isFixedTls = isHy2 || isTuic || isAnyTls || isWg || isSocks || isTsubasa;
   const isUuidProto = proto === 'vless' || proto === 'vmess' || isTuic;
   const showReality = security === 'reality' && !isFixedTls && !isSS && !isSocks;
   const title = isEdit ? `编辑节点 ${node?.tag ?? ''}` : '手动添加代理节点';
@@ -175,6 +184,14 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       pin_sha256: isHy2 ? pinSHA256 : node?.pin_sha256 ?? '',
       public_key: showReality ? publicKey : node?.public_key ?? '',
       short_id: showReality ? shortId : node?.short_id ?? '',
+      tsubasa_transport: isTsubasa ? tsTransport : node?.tsubasa_transport ?? '',
+      tsubasa_obfs: isTsubasa ? tsObfs : node?.tsubasa_obfs ?? '',
+      tsubasa_look: isTsubasa ? tsLook : node?.tsubasa_look ?? '',
+      tsubasa_hello: node?.tsubasa_hello ?? '',
+      tsubasa_ip: isTsubasa ? tsIP : node?.tsubasa_ip ?? '',
+      tsubasa_also: node?.tsubasa_also ?? '',
+      tsubasa_ports: node?.tsubasa_ports ?? '',
+      tsubasa_via: node?.tsubasa_via ?? '',
       chain_node: chainNode,
     };
     const ok = await saveNode(payload);
@@ -287,7 +304,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </SelectInput>
           </Field>
         ) : null}
-        {!isSS && !isWg && !isSocks ? (
+        {!isSS && !isWg && !isSocks && !isTsubasa ? (
           <div className="grid grid-cols-2 gap-4">
             {!isFixedTls ? (
               <Field label="安全类型 (Security / TLS)">
@@ -307,7 +324,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
           </div>
         ) : null}
-        {!isSS && !isWg && !isSocks ? (
+        {!isSS && !isWg && !isSocks && !isTsubasa ? (
           <div className="grid grid-cols-2 gap-4">
             <Field label="ALPN (逗号分隔)">
               <TextInput value={alpn} onChange={(e) => setAlpn(e.target.value)} placeholder="h2,http/1.1" />
@@ -325,7 +342,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             ) : null}
           </div>
         ) : null}
-        {!isSS && !isWg && !isSocks ? (
+        {!isSS && !isWg && !isSocks && !isTsubasa ? (
           <label className="flex cursor-pointer items-center gap-2 text-body-md text-ink">
             <input
               type="checkbox"
@@ -413,6 +430,38 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
             </Field>
             <Field label="Reality Short ID">
               <TextInput value={shortId} onChange={(e) => setShortId(e.target.value)} />
+            </Field>
+          </div>
+        ) : null}
+        {isTsubasa ? (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="传输 (Transport)">
+              <SelectInput value={tsTransport} onChange={(e) => setTsTransport(e.target.value)}>
+                <option value="">udp (默认)</option>
+                <option value="udp">udp</option>
+                <option value="faketcp">faketcp</option>
+                <option value="faketcp-auto">faketcp-auto</option>
+              </SelectInput>
+            </Field>
+            <Field label="混淆 (Obfs)">
+              <SelectInput value={tsObfs} onChange={(e) => setTsObfs(e.target.value)}>
+                <option value="">无</option>
+                <option value="tls">tls</option>
+                <option value="none">none</option>
+              </SelectInput>
+            </Field>
+            <Field label="外观 (Look)">
+              <SelectInput value={tsLook} onChange={(e) => setTsLook(e.target.value)}>
+                <option value="">无</option>
+                <option value="quic">quic</option>
+                <option value="tls">tls</option>
+              </SelectInput>
+            </Field>
+            <Field label="Look 站点名 (SNI)">
+              <TextInput value={sni} onChange={(e) => setSni(e.target.value)} placeholder="example.com" />
+            </Field>
+            <Field label="隧道地址 (IP)" hint="如 10.9.0.0/24，留空默认">
+              <TextInput value={tsIP} onChange={(e) => setTsIP(e.target.value)} placeholder="10.9.0.0/24" />
             </Field>
           </div>
         ) : null}
