@@ -1556,6 +1556,9 @@ func buildEndpoints(settings model.SystemSettings, nodes []model.Node) []map[str
 		if n.PreSharedKey != "" {
 			peer["pre_shared_key"] = n.PreSharedKey
 		}
+		if len(n.Reserved) == 3 {
+			peer["reserved"] = n.Reserved
+		}
 		ep := map[string]interface{}{
 			"type":        "wireguard",
 			"tag":         tag,

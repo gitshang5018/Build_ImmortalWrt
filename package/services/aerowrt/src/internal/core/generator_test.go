@@ -227,10 +227,10 @@ func TestWireGuardAndAcme(t *testing.T) {
 		ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart,
 		AcmeEnabled: true, AcmeDomain: "dns.example.com", AcmeEmail: "a@example.com",
 	}
-	nodes := []model.Node{{ID: "n1", Tag: "WG-HK", Protocol: model.ProtocolWireGuard, Server: "hk.example.com", Port: 51820, PrivateKey: "priv", PeerPublicKey: "pub", LocalAddress: "172.16.0.2/32"}}
+	nodes := []model.Node{{ID: "n1", Tag: "WG-HK", Protocol: model.ProtocolWireGuard, Server: "hk.example.com", Port: 51820, PrivateKey: "priv", PeerPublicKey: "pub", LocalAddress: "172.16.0.2/32", Reserved: []int{12, 34, 56}}}
 	configJSON, err := NewGenerator().GenerateSingboxConfig(settings, nodes)
 	if err != nil { t.Fatal(err) }
-	for _, want := range []string{`"type": "wireguard"`, `"private_key": "priv"`, `"WG-HK"`} {
+	for _, want := range []string{`"type": "wireguard"`, `"private_key": "priv"`, `"WG-HK"`, `"reserved": [`} {
 		if !strings.Contains(configJSON, want) { t.Errorf("missing %s", want) }
 	}
 	// No Cloudflare token: ACME must not take over 853 (HTTP-01/TLS-ALPN-01

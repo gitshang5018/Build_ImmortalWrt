@@ -23,6 +23,9 @@ func parseClashYAML(content string) ([]model.Node, bool) {
 	var cur *clashProxy
 	curOpt := ""
 	proxiesIndent := -1
+	proxyIndent := -1 // proxies 列表项缩进, 更深的 "- " 是节点内嵌列表 (allowed-ips/reserved/peers)
+	curListKey := ""
+	inPeers := false
 
 	for _, raw := range lines {
 		if strings.TrimSpace(raw) == "" || strings.HasPrefix(strings.TrimSpace(raw), "#") {
@@ -43,9 +46,32 @@ func parseClashYAML(content string) ([]model.Node, bool) {
 			break
 		}
 		if strings.HasPrefix(line, "- ") || line == "-" {
+			if proxyIndent < 0 {
+				proxyIndent = indent
+			}
+			if indent > proxyIndent {
+				// 节点内嵌列表项, 不是新节点 (此前 allowed-ips/reserved/peers 的
+				// 列表项会被当成新节点, 后续字段全串到假节点上)
+				item := strings.TrimSpace(strings.TrimPrefix(line, "-"))
+				if cur != nil && curListKey == "peers" {
+					inPeers = true
+					if k, v, ok := splitYAMLKV(item); ok {
+						setPeerField(cur, k, v)
+					}
+				} else if cur != nil && curListKey != "" && item != "" {
+					if cur.fields[curListKey] == "" {
+						cur.fields[curListKey] = item
+					} else {
+						cur.fields[curListKey] += "," + item
+					}
+				}
+				continue
+			}
 			cur = &clashProxy{fields: map[string]string{}, opts: map[string]map[string]string{}}
 			proxies = append(proxies, cur)
 			curOpt = ""
+			curListKey = ""
+			inPeers = false
 			line = strings.TrimSpace(strings.TrimPrefix(line, "-"))
 			if line == "" {
 				continue
@@ -63,6 +89,25 @@ func parseClashYAML(content string) ([]model.Node, bool) {
 		if !ok {
 			continue
 		}
+		if proxyIndent >= 0 && indent <= proxyIndent+2 {
+			inPeers = false
+			if val != "" {
+				curListKey = ""
+			}
+		}
+		if val == "" {
+			switch key {
+			case "allowed-ips", "dns", "reserved", "peers", "alpn":
+				curListKey = key
+				curOpt = ""
+				continue
+			}
+		}
+		if inPeers && indent > proxyIndent+2 {
+			curListKey = ""
+			setPeerField(cur, key, val)
+			continue
+		}
 		if val == "" && (strings.HasSuffix(key, "-opts") || key == "headers") {
 			curOpt = key
 			if _, exists := cur.opts[curOpt]; !exists {
@@ -71,8 +116,8 @@ func parseClashYAML(content string) ([]model.Node, bool) {
 			continue
 		}
 		// opts 子键缩进更深; 回到节点字段层级时清除 curOpt
-		// 节点字段一般为 proxiesIndent+4, opts 子键 +6 以上, headers 子键更深
-		if curOpt != "" && indent >= proxiesIndent+6 {
+		// 节点字段为列表项缩进+2, opts 子键 +4 以上, headers 子键更深
+		if curOpt != "" && indent >= proxyIndent+4 {
 			cur.opts[curOpt][key] = val
 			continue
 		}
@@ -244,10 +289,76 @@ func clashProxyToNode(p *clashProxy) (*model.Node, bool) {
 		if f["udp"] == "false" || f["udp"] == "0" {
 			node.DisableUDP = true
 		}
+	case "wireguard", "wg":
+		// WARP 订阅就是这类节点: 此前没有这个 case, 整份订阅解析为 0 节点,
+		// 界面报 "No valid proxy nodes found in content"
+		node.Protocol = model.ProtocolWireGuard
+		node.Network = ""
+		node.Security = ""
+		node.PrivateKey = firstNonEmpty(f["private-key"], f["private_key"])
+		node.PeerPublicKey = firstNonEmpty(f["public-key"], f["public_key"])
+		node.PreSharedKey = firstNonEmpty(f["pre-shared-key"], f["preshared-key"], f["pre_shared_key"])
+		node.LocalAddress = clashWGAddress(f)
+		node.Reserved = parseReserved(f["reserved"])
+		if v, err := strconv.Atoi(f["mtu"]); err == nil {
+			node.MTU = v
+		}
+		if node.PrivateKey == "" || node.PeerPublicKey == "" {
+			return nil, false
+		}
 	default:
 		return nil, false
 	}
 	return node, true
+}
+
+// setPeerField 把 Mihomo wireguard peers: 列表里的对端字段并到节点字段
+// (只取第一个对端, 与生成器单 peer 一致; 已有值不覆盖)。
+func setPeerField(p *clashProxy, key, val string) {
+	switch key {
+	case "server", "port", "public-key", "pre-shared-key", "reserved":
+		if p.fields[key] == "" {
+			p.fields[key] = val
+		}
+	}
+}
+
+// clashWGAddress 拼隧道地址: Mihomo 写 ip/ipv6 两个字段且常不带前缀长度,
+// sing-box endpoint address 要求 CIDR, 缺前缀时 IPv4 补 /32、IPv6 补 /128。
+func clashWGAddress(f map[string]string) string {
+	var addrs []string
+	for _, item := range []struct{ v, suffix string }{
+		{firstNonEmpty(f["ip"], f["address"]), "/32"},
+		{f["ipv6"], "/128"},
+	} {
+		v := strings.TrimSpace(item.v)
+		if v == "" {
+			continue
+		}
+		if !strings.Contains(v, "/") {
+			v += item.suffix
+		}
+		addrs = append(addrs, v)
+	}
+	return strings.Join(addrs, ",")
+}
+
+// parseReserved 解析 reserved: [12, 34, 56] / "12,34,56" / 块列表拼成的逗号串。
+// 只认恰好 3 个 0-255 字节 (WARP client_id), 其它写法返回 nil 不带坏配置。
+func parseReserved(v string) []int {
+	parts := parseClashList(v)
+	if len(parts) != 3 {
+		return nil
+	}
+	out := make([]int, 0, 3)
+	for _, p := range parts {
+		n, err := strconv.Atoi(strings.TrimSpace(p))
+		if err != nil || n < 0 || n > 255 {
+			return nil
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 func parseClashList(v string) []string {

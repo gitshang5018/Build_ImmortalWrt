@@ -58,6 +58,7 @@ type Node struct {
 	PeerPublicKey string       `json:"peer_public_key,omitempty"`    // WireGuard 对端公钥
 	PreSharedKey  string       `json:"pre_shared_key,omitempty"`     // WireGuard 预共享密钥 (可选)
 	LocalAddress  string       `json:"local_address,omitempty"`      // WireGuard 本机隧道地址, 如 172.16.0.2/32
+	Reserved      []int        `json:"reserved,omitempty"`           // WireGuard reserved 字节 (WARP 必需, 3 字节)
 	MTU           int          `json:"mtu,omitempty"`                // WireGuard MTU
 	DelayMs       int64        `json:"delay_ms"`
 	ChainNode     string       `json:"chain_node,omitempty"` // 前置链式代理节点ID

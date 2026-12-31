@@ -83,3 +83,61 @@ func TestParseClashYAMLSocks5(t *testing.T) {
 		t.Errorf("clash socks5 no-udp node: %+v", nodes[1])
 	}
 }
+
+func TestParseClashYAMLWireGuardWarp(t *testing.T) {
+	content := `
+proxies:
+  - name: WARP
+    type: wireguard
+    server: engage.cloudflareclient.com
+    port: 2408
+    ip: 172.16.0.2
+    ipv6: 2606:4700:110:8a36:df92:102a:9602:fa18/128
+    private-key: fakeprivatekey=
+    public-key: bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=
+    reserved: [12, 34, 56]
+    mtu: 1280
+    udp: true
+    allowed-ips:
+      - 0.0.0.0/0
+      - ::/0
+proxy-groups:
+  - name: auto
+    type: select
+`
+	nodes, err := ParseSubscriptionContent(content)
+	if err != nil || len(nodes) != 1 {
+		t.Fatalf("Clash wireguard 应解析 1 节点, got %d err=%v", len(nodes), err)
+	}
+	n := nodes[0]
+	if n.Protocol != model.ProtocolWireGuard || n.Server != "engage.cloudflareclient.com" || n.Port != 2408 {
+		t.Fatalf("wireguard 基本字段丢失: %+v", n)
+	}
+	if n.PrivateKey != "fakeprivatekey=" || n.PeerPublicKey != "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=" {
+		t.Fatalf("wireguard 密钥丢失: %+v", n)
+	}
+	if n.LocalAddress != "172.16.0.2/32,2606:4700:110:8a36:df92:102a:9602:fa18/128" {
+		t.Fatalf("wireguard 隧道地址错误: %q", n.LocalAddress)
+	}
+	if len(n.Reserved) != 3 || n.Reserved[0] != 12 || n.Reserved[1] != 34 || n.Reserved[2] != 56 {
+		t.Fatalf("wireguard reserved 丢失: %v", n.Reserved)
+	}
+	if n.MTU != 1280 {
+		t.Fatalf("wireguard mtu 丢失: %+v", n)
+	}
+}
+
+func TestParseClashYAMLWireGuardPeers(t *testing.T) {
+	content := "proxies:\n  - name: WARP2\n    type: wireguard\n    ip: 172.16.0.2/32\n    private-key: fakeprivatekey=\n    mtu: 1280\n    peers:\n      - server: engage.cloudflareclient.com\n        port: 2408\n        public-key: fakepublickey=\n        allowed-ips:\n          - 0.0.0.0/0\n        reserved:\n          - 1\n          - 2\n          - 3\n"
+	nodes, err := ParseSubscriptionContent(content)
+	if err != nil || len(nodes) != 1 {
+		t.Fatalf("peers 写法应解析 1 节点, got %d err=%v", len(nodes), err)
+	}
+	n := nodes[0]
+	if n.Server != "engage.cloudflareclient.com" || n.Port != 2408 || n.PeerPublicKey != "fakepublickey=" {
+		t.Fatalf("peers 对端字段丢失: %+v", n)
+	}
+	if len(n.Reserved) != 3 || n.Reserved[2] != 3 || n.MTU != 1280 {
+		t.Fatalf("peers reserved/mtu 丢失: %+v", n)
+	}
+}

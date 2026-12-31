@@ -207,6 +207,7 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		node.PeerPublicKey = firstNonEmpty(q.Get("publickey"), q.Get("public_key"), q.Get("peer_public_key"))
 		node.PreSharedKey = firstNonEmpty(q.Get("presharedkey"), q.Get("pre_shared_key"), q.Get("psk"))
 		node.LocalAddress = firstNonEmpty(q.Get("address"), q.Get("local_address"), q.Get("ip"))
+		node.Reserved = parseReserved(q.Get("reserved"))
 		if mtu, err := strconv.Atoi(q.Get("mtu")); err == nil {
 			node.MTU = mtu
 		}

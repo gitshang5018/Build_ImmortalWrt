@@ -1958,6 +1958,7 @@ func normalizeEditedNode(n *model.Node) {
 		n.Network, n.Security = "", ""
 	} else {
 		n.PrivateKey, n.PeerPublicKey, n.PreSharedKey, n.LocalAddress, n.MTU = "", "", "", "", 0
+		n.Reserved = nil
 	}
 	alpn := n.ALPN[:0:0]
 	for _, a := range n.ALPN {

@@ -169,6 +169,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
       peer_public_key: isWg ? peerPublicKey : node?.peer_public_key ?? '',
       pre_shared_key: isWg ? preSharedKey : node?.pre_shared_key ?? '',
       local_address: isWg ? localAddress : node?.local_address ?? '',
+      reserved: node?.reserved ?? [],
       mtu: isWg ? mtu : node?.mtu ?? 0,
       obfs_password: isHy2 ? obfsPassword : node?.obfs_password ?? '',
       pin_sha256: isHy2 ? pinSHA256 : node?.pin_sha256 ?? '',

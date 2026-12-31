@@ -48,6 +48,7 @@ export interface Node {
   peer_public_key?: string;
   pre_shared_key?: string;
   local_address?: string;
+  reserved?: number[];
   mtu?: number;
   delay_ms: number;
   chain_node?: string;
