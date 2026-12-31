@@ -955,10 +955,37 @@ fix_oaf_netfilter_h() {
 # 不再覆盖, 避免把新 hash 改回旧的。仅 ppenss 调用。
 fix_vlmcsd_mirror_hash() {
     local mk="$BUILD_DIR/feeds/small8/vlmcsd/Makefile"
-    [ -f "$mk" ] || return 0
-    if grep -q 'PKG_SOURCE_VERSION:=e599080486478e219cd065e141d6de050a450c27' "$mk"; then
+    if [ -f "$mk" ] && grep -q 'PKG_SOURCE_VERSION:=e599080486478e219cd065e141d6de050a450c27' "$mk"; then
         echo "正在修复 vlmcsd PKG_MIRROR_HASH 为 main 树 .tar.zst 格式..."
         sed -i 's|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=e7417aa33ebd6a2a9f2c0e5831b1db02d1b9141ef40f3f660c66f3228184d4b3|' "$mk"
+    fi
+    # small8 里有两份 vlmcsd, feeds 实际装的是 other/lean/vlmcsd
+    # (tar.gz 版, 下载 hash 正常), 上面的 git 版 hash 修正只是防去重
+    # 结果变化的保险。lean 版 compile 秒失败 (run 52984204585) 真因:
+    # 它没像 git 版那样传 CC="$(TARGET_CC_NOCACHE)", OpenWrt 默认
+    # MAKE_VARS 的 CC 带 ccache 前缀 (CONFIG_CCACHE=y), vlmcsd 的
+    # src/GNUmakefile 把 $(notdir $(CC)) 拼进 -DVLMCSD_COMPILER 定义,
+    # 带空格的 CC 使定义被 shell 拆开, gcc 多出一个输入文件直接报错
+    # (本地复刻: make CC="ccache gcc" 同样秒失败)。补 NOCACHE CC。
+    local lean_mk="$BUILD_DIR/feeds/small8/other/lean/vlmcsd/Makefile"
+    if [ -f "$lean_mk" ] && ! grep -q 'TARGET_CC_NOCACHE' "$lean_mk"; then
+        echo "正在修复 lean vlmcsd 的 CC (去 ccache 前缀)..."
+        sed -i 's|^MAKE_FLAGS +=.*|MAKE_FLAGS += CC="$(TARGET_CC_NOCACHE)"|' "$lean_mk"
+    fi
+}
+
+# fullconenat-nft (kmod-nft-fullcone) make download 失败
+# (run 52984204585): 与 vlmcsd 同因, git 源打包换 .tar.zst 后
+# small8 的 PKG_MIRROR_HASH (旧格式) 对不上。按 main 树
+# download.mk rawgit 步骤本地复刻打包算出新 hash, 并用 vlmcsd
+# 已知 .tar.zst hash 验证复刻方法无误。仅当上游源码版本仍是
+# 07d93b62 时替换。仅 ppenss 调用。
+fix_fullconenat_nft_mirror_hash() {
+    local mk="$BUILD_DIR/feeds/small8/fullconenat-nft/Makefile"
+    [ -f "$mk" ] || return 0
+    if grep -q 'PKG_SOURCE_VERSION:=07d93b626ce5ea885cd16f9ab07fac3213c355d9' "$mk"; then
+        echo "正在修复 fullconenat-nft PKG_MIRROR_HASH 为 main 树 .tar.zst 格式..."
+        sed -i 's|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=4f9d14d0b00ae1bad80d322b26d3feb22f769d67a814a99559321ced933e115a|' "$mk"
     fi
 }
 

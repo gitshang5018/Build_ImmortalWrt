@@ -172,7 +172,10 @@ grep -Fq 'jdcloud_ipq60xx_ppenss' build.sh || fail "build.sh 未对 ppenss 跳�
 # 格式换 .tar.zst 后 PKG_MIRROR_HASH 对不上, fix_vlmcsd_mirror_hash
 # 修正后恢复选中 (2026-12-31 用户要求补回 KMS/autocore/FullCone)
 grep -Fxq 'CONFIG_PACKAGE_luci-app-vlmcsd=y' "$PP" || fail "ppenss 缺 luci-app-vlmcsd"
-grep -Fxq 'CONFIG_PACKAGE_autocore=y' "$PP" || fail "ppenss 缺 autocore"
+# run 52984204585: lean/autocore 按架构分 variant, 包名 autocore-arm,
+# 写 plain autocore 会被 defconfig 丢弃
+grep -Fxq 'CONFIG_PACKAGE_autocore-arm=y' "$PP" || fail "ppenss 缺 autocore-arm"
+! grep -Fxq 'CONFIG_PACKAGE_autocore=y' "$PP" || fail "ppenss 不应写 plain autocore (会被 defconfig 丢弃)"
 grep -Fxq 'CONFIG_PACKAGE_kmod-nft-fullcone=y' "$PP" || fail "ppenss 缺 kmod-nft-fullcone"
 grep -Fq 'fix_vlmcsd_mirror_hash' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_vlmcsd_mirror_hash"
 grep -Fq 'e7417aa33ebd6a2a9f2c0e5831b1db02d1b9141ef40f3f660c66f3228184d4b3' wrt_core/modules/packages.sh || fail "fix_vlmcsd_mirror_hash 的 .tar.zst hash 不对"
@@ -192,7 +195,7 @@ grep -Fq 'patch_luci_ppenss' wrt_core/update.sh || fail "update.sh 未调用 pat
 grep -Fq 'getCPUInfo' wrt_core/patches/luci-ppenss.patch || fail "luci-ppenss.patch 缺 getCPUInfo (状态页 CPU 显示)"
 grep -Fq 'Enable FullCone NAT' wrt_core/patches/luci-ppenss.patch || fail "luci-ppenss.patch 缺 FullCone 开关"
 grep -Fq 'feeds install -p small8 -f autocore' wrt_core/modules/packages.sh || fail "install_small8 未对 ppenss 装 autocore"
-grep -Fq 'feeds/small8/autocore/files' wrt_core/modules/system.sh || fail "fix_default_set 未处理 ppenss feed autocore (cpuinfo 同名冲突)"
+grep -Fq 'feeds/small8/lean/autocore/files/arm/sbin' wrt_core/modules/system.sh || fail "fix_default_set 未处理 ppenss feed autocore 真实路径 lean/autocore/files/arm/sbin (cpuinfo 同名冲突)"
 grep -Fq '"$pkg" == "haproxy"' wrt_core/modules/packages.sh || fail "packages.sh 未对 ppenss 保留 haproxy"
 grep -Fq 'fix_oaf_string_h' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_oaf_string_h"
 grep -Fq 'linux/string.h' wrt_core/modules/packages.sh || fail "fix_oaf_string_h 未补 linux/string.h"
@@ -217,6 +220,19 @@ grep -Fq 'linux/netfilter_ipv4.h' wrt_core/modules/packages.sh || fail "fix_oaf_
 grep -Fq "grep -q 'NF_IP_PRI_'" wrt_core/modules/packages.sh || fail "fix_oaf_netfilter_h 未按 NF_IP_PRI_ 用量覆盖全部 .c"
 ! grep -Fq '#define NF_IP_PRI_FIRST' wrt_core/modules/packages.sh || fail "NF_IP_PRI_FIRST 是枚举常量, 不许宏定义兼容 (会重定义冲突)"
 grep -Fq 'make download 失败, 重试一次' build.sh || fail "build.sh make download 无重试 (源站瞬时失败)"
+# run 52984204585 四处失败防回退:
+# 1. libnftnl 补丁只改 Makefile.am 触发 automake-1.17 重新生成 (runner 无),
+#    必须同步改 Makefile.in 且其段在补丁末尾 (mtime 不旧于 Makefile.am)
+grep -Fq 'b/src/Makefile.in' wrt_core/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch || fail "libnftnl fullcone 补丁未同步改 Makefile.in (会触发 automake 重新生成)"
+grep -Fq 'expr/fullcone.lo' wrt_core/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch || fail "libnftnl Makefile.in 补丁缺 fullcone.lo"
+[ "$(grep -n '^--- a/src/' wrt_core/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch | tail -1 | cut -d: -f2)" = "--- a/src/Makefile.in" ] || fail "libnftnl Makefile.in 补丁段不在末尾 (mtime 顺序保证失效)"
+# 3. fullconenat-nft git 源 .tar.zst hash
+grep -Fq 'fix_fullconenat_nft_mirror_hash' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_fullconenat_nft_mirror_hash"
+grep -Fq '4f9d14d0b00ae1bad80d322b26d3feb22f769d67a814a99559321ced933e115a' wrt_core/modules/packages.sh || fail "fix_fullconenat_nft_mirror_hash 的 .tar.zst hash 不对"
+grep -Fq 'fix_fullconenat_nft_mirror_hash' wrt_core/update.sh || fail "update.sh 未调用 fix_fullconenat_nft_mirror_hash"
+# 4. lean vlmcsd 必须传 NOCACHE CC (ccache 前缀撑破 -DVLMCSD_COMPILER)
+grep -Fq 'other/lean/vlmcsd/Makefile' wrt_core/modules/packages.sh || fail "fix_vlmcsd 未处理实际安装的 lean vlmcsd"
+grep -Fq 'MAKE_FLAGS += CC="$(TARGET_CC_NOCACHE)"' wrt_core/modules/packages.sh || fail "lean vlmcsd 未补 TARGET_CC_NOCACHE"
 
 echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="
 # ImmortalWrt packages feed 无 lang/rust, 原路径不存在会让选中 smartdns 的

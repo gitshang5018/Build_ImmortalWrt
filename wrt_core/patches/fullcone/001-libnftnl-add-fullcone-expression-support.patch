@@ -4,13 +4,19 @@ Date: Fri, 8 Apr 2022 23:52:11 +0800
 Subject: [PATCH] libnftnl: add fullcone expression support
 
 Signed-off-by: Syrone Wong <wong.syrone@gmail.com>
+
+src/Makefile.in 同步手改 (fullcone.lo/fullcone.c/depfile 清单): 只改
+Makefile.am 会触发 automake-1.17 重新生成 Makefile.in, 构建环境无此
+工具直接失败 (run 52984204585); Makefile.in 段放补丁末尾保证其
+mtime 不旧于 Makefile.am, make 不再尝试重新生成。
 ---
  include/libnftnl/expr.h             |   6 +
  include/linux/netfilter/nf_tables.h |  16 +++
  src/Makefile.am                     |   1 +
+ src/Makefile.in                     |   7 +
  src/expr/fullcone.c                 | 167 ++++++++++++++++++++++++++++
  src/expr_ops.c                      |   2 +
- 5 files changed, 192 insertions(+)
+ 6 files changed, 199 insertions(+)
  create mode 100644 src/expr/fullcone.c
 
 --- a/include/libnftnl/expr.h
@@ -259,3 +265,61 @@ Signed-off-by: Syrone Wong <wong.syrone@gmail.com>
  	&expr_ops_match,
  	&expr_ops_meta,
  	&expr_ops_ng,
+--- a/src/Makefile.in
++++ b/src/Makefile.in
+@@ -146,6 +146,7 @@
+ 	expr/numgen.lo expr/nat.lo expr/tproxy.lo expr/objref.lo \
+ 	expr/payload.lo expr/queue.lo expr/quota.lo expr/reject.lo \
+ 	expr/rt.lo expr/target.lo expr/tunnel.lo expr/masq.lo \
++	expr/fullcone.lo \
+ 	expr/redir.lo expr/hash.lo expr/socket.lo expr/synproxy.lo \
+ 	expr/osf.lo expr/xfrm.lo obj/counter.lo obj/ct_helper.lo \
+ 	obj/quota.lo obj/tunnel.lo obj/limit.lo obj/synproxy.lo \
+@@ -193,6 +194,7 @@
+ 	expr/$(DEPDIR)/inner.Plo expr/$(DEPDIR)/last.Plo \
+ 	expr/$(DEPDIR)/limit.Plo expr/$(DEPDIR)/log.Plo \
+ 	expr/$(DEPDIR)/lookup.Plo expr/$(DEPDIR)/masq.Plo \
++	expr/$(DEPDIR)/fullcone.Plo \
+ 	expr/$(DEPDIR)/match.Plo expr/$(DEPDIR)/meta.Plo \
+ 	expr/$(DEPDIR)/nat.Plo expr/$(DEPDIR)/numgen.Plo \
+ 	expr/$(DEPDIR)/objref.Plo expr/$(DEPDIR)/osf.Plo \
+@@ -463,6 +465,7 @@
+ 		      expr/target.c	\
+ 		      expr/tunnel.c	\
+ 		      expr/masq.c	\
++		      expr/fullcone.c	\
+ 		      expr/redir.c	\
+ 		      expr/hash.c	\
+ 		      expr/socket.c	\
+@@ -589,6 +592,7 @@
+ expr/target.lo: expr/$(am__dirstamp) expr/$(DEPDIR)/$(am__dirstamp)
+ expr/tunnel.lo: expr/$(am__dirstamp) expr/$(DEPDIR)/$(am__dirstamp)
+ expr/masq.lo: expr/$(am__dirstamp) expr/$(DEPDIR)/$(am__dirstamp)
++expr/fullcone.lo: expr/$(am__dirstamp) expr/$(DEPDIR)/$(am__dirstamp)
+ expr/redir.lo: expr/$(am__dirstamp) expr/$(DEPDIR)/$(am__dirstamp)
+ expr/hash.lo: expr/$(am__dirstamp) expr/$(DEPDIR)/$(am__dirstamp)
+ expr/socket.lo: expr/$(am__dirstamp) expr/$(DEPDIR)/$(am__dirstamp)
+@@ -663,6 +667,7 @@
+ @AMDEP_TRUE@@am__include@ @am__quote@expr/$(DEPDIR)/log.Plo@am__quote@ # am--include-marker
+ @AMDEP_TRUE@@am__include@ @am__quote@expr/$(DEPDIR)/lookup.Plo@am__quote@ # am--include-marker
+ @AMDEP_TRUE@@am__include@ @am__quote@expr/$(DEPDIR)/masq.Plo@am__quote@ # am--include-marker
++@AMDEP_TRUE@@am__include@ @am__quote@expr/$(DEPDIR)/fullcone.Plo@am__quote@ # am--include-marker
+ @AMDEP_TRUE@@am__include@ @am__quote@expr/$(DEPDIR)/match.Plo@am__quote@ # am--include-marker
+ @AMDEP_TRUE@@am__include@ @am__quote@expr/$(DEPDIR)/meta.Plo@am__quote@ # am--include-marker
+ @AMDEP_TRUE@@am__include@ @am__quote@expr/$(DEPDIR)/nat.Plo@am__quote@ # am--include-marker
+@@ -900,6 +905,7 @@
+ 	-rm -f expr/$(DEPDIR)/log.Plo
+ 	-rm -f expr/$(DEPDIR)/lookup.Plo
+ 	-rm -f expr/$(DEPDIR)/masq.Plo
++	-rm -f expr/$(DEPDIR)/fullcone.Plo
+ 	-rm -f expr/$(DEPDIR)/match.Plo
+ 	-rm -f expr/$(DEPDIR)/meta.Plo
+ 	-rm -f expr/$(DEPDIR)/nat.Plo
+@@ -1012,6 +1018,7 @@
+ 	-rm -f expr/$(DEPDIR)/log.Plo
+ 	-rm -f expr/$(DEPDIR)/lookup.Plo
+ 	-rm -f expr/$(DEPDIR)/masq.Plo
++	-rm -f expr/$(DEPDIR)/fullcone.Plo
+ 	-rm -f expr/$(DEPDIR)/match.Plo
+ 	-rm -f expr/$(DEPDIR)/meta.Plo
+ 	-rm -f expr/$(DEPDIR)/nat.Plo

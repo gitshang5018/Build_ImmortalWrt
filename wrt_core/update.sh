@@ -93,7 +93,7 @@ main() {
     is_ppenss_device || add_timecontrol
     is_ppenss_device || add_quickfile
     update_lucky
-    if is_ppenss_device; then fix_oaf_string_h; fix_oaf_strncpy; fix_oaf_netfilter_h; fix_vlmcsd_mirror_hash; add_fullcone_support; patch_luci_ppenss; fi
+    if is_ppenss_device; then fix_oaf_string_h; fix_oaf_strncpy; fix_oaf_netfilter_h; fix_vlmcsd_mirror_hash; fix_fullconenat_nft_mirror_hash; add_fullcone_support; patch_luci_ppenss; fi
     fix_trojan_plus
     fix_rust_compile_error
     fix_shadowsocksr_libev_gcc15

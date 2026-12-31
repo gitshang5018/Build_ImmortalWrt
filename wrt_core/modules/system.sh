@@ -37,12 +37,13 @@ fix_default_set() {
         done
     done
 
-    # ppenss 的 autocore 来自 small8 feed: 把增强版 cpuinfo/tempinfo 写进
-    # feed 包里, 避免与 base-files 的 /sbin 副本同名冲突 (两包同文件)
+    # ppenss 的 autocore 来自 small8 feed (lean/autocore, autocore-arm 包
+    # 从 files/arm/sbin 装 cpuinfo/tempinfo): 把增强版写进 feed 包里,
+    # 避免与 base-files 的 /sbin 副本同名冲突 (两包同文件)
     if [ "$patched_autocore" = "0" ] && is_build_device "jdcloud_ipq60xx_ppenss" && \
-       [ -d "$BUILD_DIR/feeds/small8/autocore/files" ]; then
-        install -Dm755 "$BASE_PATH/patches/tempinfo" "$BUILD_DIR/feeds/small8/autocore/files/tempinfo"
-        install -Dm755 "$BASE_PATH/patches/cpuinfo" "$BUILD_DIR/feeds/small8/autocore/files/cpuinfo"
+       [ -d "$BUILD_DIR/feeds/small8/lean/autocore/files/arm/sbin" ]; then
+        install -Dm755 "$BASE_PATH/patches/tempinfo" "$BUILD_DIR/feeds/small8/lean/autocore/files/arm/sbin/tempinfo"
+        install -Dm755 "$BASE_PATH/patches/cpuinfo" "$BUILD_DIR/feeds/small8/lean/autocore/files/arm/sbin/cpuinfo"
         patched_autocore=1
     fi
 
