@@ -833,16 +833,25 @@ update_package() {
     fi
 }
 
-# oaf 内核模块 fwx.h 未 include <linux/string.h>, 旧内核靠传递包含拿到
-# strncpy 声明; Linux 7.3 头文件不再传递包含, implicit-function-declaration
-# 直接报错 (ppenss 首编 run 52741592993 单核定位阶段)。补 include 修复,
-# 仅 ppenss 调用, 不影响 immwrt 型号的 feed 内容。
+# oaf 内核模块多处未 include <linux/string.h>, 旧内核靠传递包含拿到
+# strncpy 等声明; Linux 7.3 头文件不再传递包含, implicit-function-declaration
+# 直接报错。首编只补 fwx.h 不够: fwx_main.c 等不经 fwx.h 拿到声明
+# (run 52760613157 fwx_main.c:295 strncpy 报错)。审计 small8 oaf 全部
+# .c/.h: 用 string 函数的文件有 k_json/fwx_utils/fwx_main/fwx_mac/
+# fwx_config/fwx_client_fs/fwx_client, 仅 fwx_utils.c/fwx_client.c 自带
+# include。统一给 src 下每个 .c 顶部补 include (幂等), 一次覆盖全部
+# 编译单元, 不再逐文件挤。仅 ppenss 调用, 不影响 immwrt 型号的 feed 内容。
 fix_oaf_string_h() {
-    local fwx_h="$BUILD_DIR/feeds/small8/oaf/src/fwx.h"
-    if [ -f "$fwx_h" ] && ! grep -q 'linux/string.h' "$fwx_h"; then
-        echo "正在修复 oaf fwx.h 缺 <linux/string.h> (Linux 7.3)..."
-        sed -i 's|#include <linux/list.h>|#include <linux/list.h>\n#include <linux/string.h>|' "$fwx_h"
-    fi
+    local oaf_src="$BUILD_DIR/feeds/small8/oaf/src"
+    [ -d "$oaf_src" ] || return 0
+    local f
+    for f in "$oaf_src"/*.c; do
+        [ -f "$f" ] || continue
+        if ! grep -q 'linux/string.h' "$f"; then
+            echo "正在修复 oaf $(basename "$f") 缺 <linux/string.h> (Linux 7.3)..."
+            sed -i '1i #include <linux/string.h>' "$f"
+        fi
+    done
 }
 
 fix_trojan_plus() {

@@ -464,7 +464,13 @@ fi
 
 group_start "正在下载依赖包"
 log_info "执行 make download..."
-make download -j$(($(nproc) * 2))
+# 源站瞬时失败 (如 git.codelinaro.org 的 ath11k-firmware, run 52760613157
+# download 阶段报错但编译阶段自愈) 不应拖垮整轮: 失败重试一次再继续,
+# 仍失败也继续编译 (缺的源码会在编译阶段再次尝试下载并明确报错定位)。
+make download -j$(($(nproc) * 2)) || {
+    log_info "make download 失败, 重试一次..."
+    make download -j$(($(nproc) * 2)) || log_info "make download 重试仍失败, 继续编译定位"
+}
 group_end
 
 group_start "正在编译固件 (这可能需要较长时间)"

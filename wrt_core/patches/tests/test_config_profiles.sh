@@ -174,6 +174,9 @@ grep -Fq '"$pkg" == "haproxy"' wrt_core/modules/packages.sh || fail "packages.sh
 grep -Fq 'fix_oaf_string_h' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_oaf_string_h"
 grep -Fq 'linux/string.h' wrt_core/modules/packages.sh || fail "fix_oaf_string_h 未补 linux/string.h"
 grep -Fq 'fix_oaf_string_h' wrt_core/update.sh || fail "update.sh 未调用 fix_oaf_string_h"
+# run 52760613157: 只补 fwx.h 不够 (fwx_main.c 不经 fwx.h), 必须覆盖全部 .c
+grep -Fq 'oaf/src"/*.c' wrt_core/modules/packages.sh || grep -Fq '*.c' wrt_core/modules/packages.sh || fail "fix_oaf_string_h 未覆盖 oaf 全部 .c"
+grep -Fq 'make download 失败, 重试一次' build.sh || fail "build.sh make download 无重试 (源站瞬时失败)"
 
 echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="
 # ImmortalWrt packages feed 无 lang/rust, 原路径不存在会让选中 smartdns 的
