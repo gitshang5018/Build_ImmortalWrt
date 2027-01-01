@@ -298,6 +298,19 @@ var dohBlockDomains = []string{
 	"doh.keweon.center", "doh.dns.sb", "doh.securedns.eu", "doh.safedns.com",
 }
 
+// dohBlockRegexes 匹配被搜索域拼坏的 DoH 域名: 客户端把 doh.pub 与搜索域
+// default 无点拼接成 doh.pubdefault 时, domain_suffix 匹配不上, 连接会经
+// 代理反复重试不存在的域名 (服务端拨号失败, 日志刷 stream reset)。
+// 正则要求 DoH 域名后紧跟非点后缀直到结尾, 不误伤 doh.pub.example.com
+// 这类正常子域名结构 (那类由 domain_suffix 按原意处理)。
+func dohBlockRegexes(domains []string) []string {
+	regexes := make([]string, 0, len(domains))
+	for _, d := range domains {
+		regexes = append(regexes, `(^|\.)`+strings.ReplaceAll(d, ".", `\.`)+`[^.]+$`)
+	}
+	return regexes
+}
+
 // findCustomAdBlockText 在规则集目录里找 <tag>.txt (文本广告来源的规范化文件)。
 func findCustomAdBlockText(tag string) string {
 	for _, dir := range RuleSetDirs {
@@ -1271,6 +1284,7 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, nodes []model
 		// 但 DNS 层拦截 (DoH 域名无法解析) 与 Type 65 禁用 (ECH 配置无法发现) 仍能兜底。
 		// Type 65 没有路由层等价物 (路由规则无法按查询类型匹配), 只在 DNS 层处理。
 		rules = append(rules, map[string]interface{}{"domain_suffix": rej.dohDomains, "action": "reject", "no_drop": true})
+		rules = append(rules, map[string]interface{}{"domain_regex": dohBlockRegexes(rej.dohDomains), "action": "reject", "no_drop": true})
 	}
 	if rej.blockDoT {
 		// 拦截 DoT (853 端口): hijack-dns 只劫持 53 端口, 客户端的 DoT 查询会绕过它
@@ -1428,6 +1442,7 @@ func (g *Generator) buildDNS(settings model.SystemSettings, hasGeosite bool, rej
 		if len(rej.dohDomains) > 0 {
 			// 拦截 DoH 端点 (DNS 层): DoH 服务商域名无法解析, 客户端建不起 DoH 连接。
 			prepend = append(prepend, map[string]interface{}{"domain_suffix": rej.dohDomains, "action": "reject", "no_drop": true})
+			prepend = append(prepend, map[string]interface{}{"domain_regex": dohBlockRegexes(rej.dohDomains), "action": "reject", "no_drop": true})
 		}
 		// 本地 hosts (nas.lan=10.10.10.102): 优先级最高, 排在拒绝规则之前
 		if predefined, domains := parseHostsEntries(settings.HostsEntries); len(domains) > 0 {
