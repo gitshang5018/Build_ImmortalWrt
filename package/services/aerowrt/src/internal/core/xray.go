@@ -61,9 +61,13 @@ func xrayEligible(settings model.SystemSettings, n model.Node) bool {
 }
 
 // XraySidecarPorts 返回 nodeID -> 本地 socks 端口; 不走 sidecar 时返回 nil。
-// xhttp 与 HY2 节点强制走 xray (与开关无关); 无 xray 二进制时返回 nil 并记日志,
+// 原生模式 (默认) 全部节点由 fork 内核承载, 直接返回 nil; 回退模式下
+// xhttp 与 HY2 节点强制走 xray, 无 xray 二进制时返回 nil 并记日志,
 // 生成器会对 xhttp 节点生成 block 出站、HY2 回退 sing-box 内置, 不静默失败。
 func XraySidecarPorts(settings model.SystemSettings, nodes []model.Node) map[string]int {
+	if !settings.SidecarFallback {
+		return nil
+	}
 	var ids []string
 	hasForced := false
 	for _, n := range validNodes(nodes, false) {
@@ -563,8 +567,11 @@ func (s *Supervisor) startXraySidecarsLocked() {
 		return
 	}
 	s.stopXraySidecarsLocked()
-	// HY2/insecure 特殊情况明确提示, 不静默失败
+	// HY2/insecure 特殊情况明确提示, 不静默失败 (仅回退模式走 xray 时)
 	for _, n := range s.lastNodes {
+		if !s.lastSettings.SidecarFallback {
+			break
+		}
 		if n.ChainNode != "" {
 			continue
 		}
@@ -584,7 +591,10 @@ func (s *Supervisor) startXraySidecarsLocked() {
 	ports := XraySidecarPorts(s.lastSettings, s.lastNodes)
 	if len(ports) == 0 {
 		cleanXrayConfigDir(dir, false)
-		// xhttp/HY2 节点存在但无 xray 核心时给出明确状态, 不静默
+		if !s.lastSettings.SidecarFallback {
+			return // 原生模式: xhttp/HY2 由 fork 内核承载, 无需 xray
+		}
+		// 回退模式 xhttp/HY2 节点存在但无 xray 核心时给出明确状态, 不静默
 		for _, n := range s.lastNodes {
 			if n.ChainNode != "" {
 				continue

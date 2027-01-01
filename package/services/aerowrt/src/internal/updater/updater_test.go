@@ -261,3 +261,16 @@ func TestCheckRelease(t *testing.T) {
 		t.Errorf("unexpected proxied download url: %s", info.DownloadURL)
 	}
 }
+
+func TestParseSingboxVersionForkSuffix(t *testing.T) {
+	got := ParseSingboxVersion("sing-box version 1.14.13-aero-1\n\nEnvironment: go1.27.5 linux/arm64")
+	if got != "v1.14.13-aero-1" {
+		t.Fatalf("got %q", got)
+	}
+	if NormalizeVersion(got) != NormalizeVersion("v1.14.13-aero-1") {
+		t.Fatal("normalize mismatch")
+	}
+	if NormalizeVersion(got) == NormalizeVersion("v1.14.13") {
+		t.Fatal("fork suffix must not equal upstream version")
+	}
+}

@@ -45,17 +45,17 @@ type Supervisor struct {
 	// 内核级 CN 绕过常开 (仅 bypass_cn 模式生效, ApplyConfigWithGroups 写入)
 	cnBypass bool
 	// 已加载的 cn-ip.txt 内容哈希, 相同则不重复加载集合
-	cnBypassHash string
+	cnBypassHash   string
 	cnBypassWarned bool
 	// NSS 硬件加速只检查/开启一次, 避免每次重应用都 reload 防火墙
 	hwOffloadChecked bool
 	// 入站模式 (settings.InboundMode, ApplyConfigWithGroups 写入): tun / tproxy
-	inboundMode string
+	inboundMode  string
 	tproxyWarned bool
 	// 最近一次 ApplyConfig 的设置/节点: Start 拉起 xray sidecar 时用
 	lastSettings model.SystemSettings
 	lastNodes    []model.Node
-	xraySidecar *xraySidecar // 单个 xray 进程承载全部 xray 节点
+	xraySidecar  *xraySidecar // 单个 xray 进程承载全部 xray 节点
 	// tsubasa 节点每节点一个 yamabiko 进程 (socks 模式单出口)
 	tsubasaSidecars  map[string]*tsubasaSidecar
 	tsubasaRunningFP string
@@ -182,7 +182,7 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 
 	// 如果有可用节点，尝试启动或平滑重载 Sing-box 核心
 	if len(nodes) > 0 {
-		fp := configJSON + "\n" + xraySidecarFingerprint(settings, nodes) + "\n" + tsubasaSidecarFingerprint(nodes)
+		fp := configJSON + "\n" + xraySidecarFingerprint(settings, nodes) + "\n" + tsubasaSidecarFingerprint(settings, nodes)
 		s.mu.Lock()
 		unchanged := s.isRunning && s.cmd != nil && fp == s.appliedFingerprint
 		hijack := s.dnsHijack
@@ -278,7 +278,7 @@ func (s *Supervisor) Start() error {
 	s.isRunning = true
 	s.startedAt = time.Now()
 	if data, err := os.ReadFile(s.configPath); err == nil {
-		s.appliedFingerprint = string(data) + "\n" + xraySidecarFingerprint(s.lastSettings, s.lastNodes) + "\n" + tsubasaSidecarFingerprint(s.lastNodes)
+		s.appliedFingerprint = string(data) + "\n" + xraySidecarFingerprint(s.lastSettings, s.lastNodes) + "\n" + tsubasaSidecarFingerprint(s.lastSettings, s.lastNodes)
 	}
 	if cmd.Process != nil {
 		s.addLogLocked("SUCCESS", fmt.Sprintf("Sing-box core process started (PID: %d)", cmd.Process.Pid))

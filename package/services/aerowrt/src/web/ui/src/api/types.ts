@@ -135,6 +135,8 @@ export interface SystemSettings {
   // 已废弃: HY2 改走 xray sidecar, 仅兼容存量 store, 前端不再展示/修改
   hy2_hysteria_core?: boolean;
   xray_core?: boolean;
+  // 回退三核模式: 默认关 = fork 内核原生承载 xhttp/tsubasa/HY2
+  sidecar_fallback?: boolean;
   inbound_mode?: string;
   tun_stack?: string;
   tun_mtu?: number;

@@ -38,8 +38,8 @@ export function TopBar({ onPingAll, pinging, onOpenSidebar }: TopBarProps): JSX.
       : settings?.dns_mode === 'custom'
         ? '自定义 DNS'
         : `MosDNS :${status?.mosdns_port ?? settings?.mosdns_port ?? 5335}`;
-  // sidecar 开关状态（与分流设置页一致：xray 默认关，HY2/xhttp 强制走 xray）
-  const xraySidecar = settings ? Boolean(settings.xray_core) : null;
+  // sidecar 开关状态（与分流设置页一致：默认原生单核，回退模式才起 sidecar）
+  const xraySidecar = settings ? Boolean(settings.sidecar_fallback) : null;
 
   const flashNotice = (msg: string): void => {
     setNotice(msg);
@@ -150,9 +150,9 @@ export function TopBar({ onPingAll, pinging, onOpenSidebar }: TopBarProps): JSX.
             <Badge
               tone={xraySidecar ? 'success' : 'neutral'}
               mono
-              title={xraySidecar ? 'VLESS 等节点走 xray 核心（分流设置开关已开，HY2/xhttp 强制走 xray）' : 'xray 核心开关已关（HY2/xhttp 节点仍强制走 xray）'}
+              title={xraySidecar ? 'sidecar 回退模式已开（xhttp/HY2 走 xray、tsubasa 走 yamabiko）' : '原生单核模式（xhttp/tsubasa/HY2 由 sing-box fork 内核承载）'}
             >
-              xray {xraySidecar ? '已启用' : '未启用'}
+              {xraySidecar ? '三核回退' : '原生单核'}
             </Badge>
           </span>
         ) : null}

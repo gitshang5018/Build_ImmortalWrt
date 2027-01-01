@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -22,7 +24,15 @@ type ReleaseInfo struct {
 	DownloadURL string `json:"download_url"`
 	AssetName   string `json:"asset_name"`
 	Arch        string `json:"arch"`
+	// SumsURL 是 release 的 sha256sums.txt 地址; 非空时下载后必须校验
+	// sha256 与清单一致才允许安装 (fork 内核 release 必带清单)。
+	SumsURL string `json:"sums_url,omitempty"`
 }
+
+// CoreRepo 是 fork 内核仓库 (上游 sing-box + neko 补丁 + XHTTP + tsubasa)。
+// 内核升级只从这里取, 不再跟上游 SagerNet/sing-box: 上游包没有
+// xhttp/tsubasa 原生支持, 换上去原生节点全断。
+const CoreRepo = "gitshang5018/sing-box-aero"
 
 type Updater struct {
 	client  *http.Client
@@ -123,6 +133,12 @@ func (u *Updater) FetchReleaseFromURL(apiURL, targetOS, targetArch, proxy string
 		}
 	}
 
+	sumsURL := ""
+	for _, asset := range ghRelease.Assets {
+		if strings.EqualFold(asset.Name, "sha256sums.txt") {
+			sumsURL = ApplyProxy(asset.BrowserDownloadURL, proxy)
+		}
+	}
 	if matchedURL == "" && len(ghRelease.Assets) > 0 {
 		matchedURL = ghRelease.Assets[0].BrowserDownloadURL
 		matchedName = ghRelease.Assets[0].Name
@@ -137,6 +153,7 @@ func (u *Updater) FetchReleaseFromURL(apiURL, targetOS, targetArch, proxy string
 		DownloadURL: ApplyProxy(matchedURL, proxy),
 		AssetName:   matchedName,
 		Arch:        fmt.Sprintf("%s-%s", targetOS, targetArch),
+		SumsURL:     sumsURL,
 	}, nil
 }
 
@@ -144,7 +161,7 @@ func (u *Updater) FetchReleaseFromURL(apiURL, targetOS, targetArch, proxy string
 func (u *Updater) CheckLatestRelease(coreType, proxy string) (*ReleaseInfo, error) {
 	apiURL := u.BaseURL
 	if apiURL == "" {
-		repo := "SagerNet/sing-box"
+		repo := CoreRepo
 		if strings.ToLower(coreType) == "xray" || strings.ToLower(coreType) == "xray-core" {
 			repo = "XTLS/Xray-core"
 		}
@@ -154,10 +171,10 @@ func (u *Updater) CheckLatestRelease(coreType, proxy string) (*ReleaseInfo, erro
 	return u.FetchReleaseFromURL(apiURL, osName, arch, proxy)
 }
 
-var singboxVersionRe = regexp.MustCompile(`(?i)sing-box version\s+v?([0-9]+\.[0-9]+\.[0-9]+)`)
+var singboxVersionRe = regexp.MustCompile(`(?i)sing-box version\s+v?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)`)
 
-// ParseSingboxVersion 从 `sing-box version` 输出里提取版本号, 如 v1.14.8;
-// 输出首行形如 "sing-box version 1.14.8 (go1.25.5, linux/amd64, ...)", 解析失败返回 ""
+// ParseSingboxVersion 从 `sing-box version` 输出里提取版本号, 如 v1.14.13-aero-1;
+// 输出首行形如 "sing-box version 1.14.13-aero-1 (go1.27.5, linux/arm64, ...)", 解析失败返回 ""
 func ParseSingboxVersion(output string) string {
 	if m := singboxVersionRe.FindStringSubmatch(output); len(m) == 2 {
 		return "v" + m[1]
@@ -204,6 +221,12 @@ func (u *Updater) DownloadReleaseBinary(release *ReleaseInfo, workDir string) (s
 		return "", fmt.Errorf("download write failed: %w", err)
 	}
 	f.Close()
+
+	if release.SumsURL != "" {
+		if err := verifySHA256Sums(release.SumsURL, release.AssetName, tarPath); err != nil {
+			return "", err
+		}
+	}
 
 	binPath, err := extractSingboxBinary(tarPath, workDir)
 	if err != nil {
@@ -259,4 +282,51 @@ func extractSingboxBinary(tarPath, destDir string) (string, error) {
 		return outPath, nil
 	}
 	return "", fmt.Errorf("sing-box binary not found in archive")
+}
+
+// verifySHA256Sums 下载 release 的 sha256sums.txt, 核对已下载包的 sha256
+// 与清单中同名条目一致; 清单缺条目或不一致都拒绝安装。
+func verifySHA256Sums(sumsURL, assetName, tarPath string) error {
+	client := &http.Client{Timeout: 60 * time.Second}
+	req, err := http.NewRequest("GET", sumsURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "aerowrt-updater")
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("download sha256sums failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("sha256sums returned HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("read sha256sums failed: %w", err)
+	}
+	want := ""
+	for _, line := range strings.Split(string(body), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == assetName {
+			want = strings.ToLower(fields[0])
+		}
+	}
+	if want == "" {
+		return fmt.Errorf("sha256sums has no entry for %s, refusing to install", assetName)
+	}
+	f, err := os.Open(tarPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	got := hex.EncodeToString(h.Sum(nil))
+	if got != want {
+		return fmt.Errorf("sha256 mismatch for %s (want %s, got %s), refusing to install", assetName, want, got)
+	}
+	return nil
 }

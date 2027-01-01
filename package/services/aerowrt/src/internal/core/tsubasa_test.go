@@ -31,13 +31,13 @@ func TestTsubasaSidecarPorts(t *testing.T) {
 	n2 := tsubasaNode()
 	n2.ID = "n2"
 	n2.Tag = "HK2"
-	ports := TsubasaSidecarPorts([]model.Node{n2, tsubasaNode()})
+	ports := TsubasaSidecarPorts(model.SystemSettings{SidecarFallback: true}, []model.Node{n2, tsubasaNode()})
 	if ports["n1"] != 22301 || ports["n2"] != 22302 {
 		t.Fatalf("ports = %v", ports)
 	}
 	// 无二进制返回 nil
 	stubYamabikoBinary(t, "")
-	if ports := TsubasaSidecarPorts([]model.Node{tsubasaNode()}); ports != nil {
+	if ports := TsubasaSidecarPorts(model.SystemSettings{SidecarFallback: true}, []model.Node{tsubasaNode()}); ports != nil {
 		t.Fatalf("无 yamabiko 时 ports 应为 nil: %v", ports)
 	}
 }
@@ -143,7 +143,7 @@ func TestTsubasaTunAddr(t *testing.T) {
 
 func TestGeneratorTsubasaViaSocks(t *testing.T) {
 	stubYamabikoBinary(t, "/usr/bin/yamabiko")
-	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, SidecarFallback: true}
 	cfg, err := NewGenerator().GenerateSingboxConfig(settings, []model.Node{tsubasaNode()})
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestGeneratorTsubasaViaSocks(t *testing.T) {
 
 func TestGeneratorTsubasaBlockedWithoutYamabiko(t *testing.T) {
 	stubYamabikoBinary(t, "")
-	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, SidecarFallback: true}
 	cfg, err := NewGenerator().GenerateSingboxConfig(settings, []model.Node{tsubasaNode()})
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +171,7 @@ func TestGeneratorTsubasaBlockedWithoutYamabiko(t *testing.T) {
 
 func TestGeneratorTsubasaBlockedChainAndVia(t *testing.T) {
 	stubYamabikoBinary(t, "/usr/bin/yamabiko")
-	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, SidecarFallback: true}
 	n := tsubasaNode()
 	n.TsubasaVia = "relaypw"
 	cfg, err := NewGenerator().GenerateSingboxConfig(settings, []model.Node{n})

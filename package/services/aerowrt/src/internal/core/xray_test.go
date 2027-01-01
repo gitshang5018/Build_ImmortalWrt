@@ -180,30 +180,30 @@ func TestXraySidecarPortsLogic(t *testing.T) {
 		{ID: "d-hy2", Protocol: model.ProtocolHysteria2, Server: "203.0.113.4", Port: 443},
 	}
 	// 开关关: xhttp 与 HY2 强制走 xray, 链式排除
-	ports := XraySidecarPorts(model.SystemSettings{}, nodes)
+	ports := XraySidecarPorts(model.SystemSettings{SidecarFallback: true}, nodes)
 	if len(ports) != 2 || ports["b-xhttp"] != 22101 || ports["d-hy2"] != 22102 {
 		t.Fatalf("switch off ports = %v", ports)
 	}
 	// 开关开: 普通 VLESS 也走, 按 ID 排序分配 22101+
-	ports = XraySidecarPorts(model.SystemSettings{XrayCore: true}, nodes)
+	ports = XraySidecarPorts(model.SystemSettings{SidecarFallback: true, XrayCore: true}, nodes)
 	if len(ports) != 3 || ports["a-vless"] != 22101 || ports["b-xhttp"] != 22102 || ports["d-hy2"] != 22103 {
 		t.Fatalf("switch on ports = %v", ports)
 	}
 	// 带 obfs 的 HY2 回退 sing-box 内置, 不进 sidecar
 	obfsNodes := []model.Node{{ID: "e-obfs", Protocol: model.ProtocolHysteria2, Server: "203.0.113.5", Port: 443, Obfs: "salamander", ObfsPassword: "x"}}
-	if ports := XraySidecarPorts(model.SystemSettings{}, obfsNodes); ports != nil {
+	if ports := XraySidecarPorts(model.SystemSettings{SidecarFallback: true}, obfsNodes); ports != nil {
 		t.Fatalf("obfs hy2 ports = %v, want nil (fallback sing-box)", ports)
 	}
 	// 无 xray 二进制: 返回 nil (生成器对 xhttp 生成 block)
 	stubXrayBinary(t, "")
-	if ports := XraySidecarPorts(model.SystemSettings{XrayCore: true}, nodes); ports != nil {
+	if ports := XraySidecarPorts(model.SystemSettings{SidecarFallback: true, XrayCore: true}, nodes); ports != nil {
 		t.Fatalf("no binary ports = %v", ports)
 	}
 }
 
 func TestGeneratorXHTTPBlockedWithoutXray(t *testing.T) {
 	stubXrayBinary(t, "")
-	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, SidecarFallback: true}
 	nodes := []model.Node{
 		{ID: "n1", Tag: "xhttp-node", Protocol: model.ProtocolVLESS, Server: "203.0.113.10", Port: 443,
 			UUID: "11111111-2222-3333-4444-555555555555", Network: "xhttp", Mode: "auto", Security: "tls"},
@@ -219,7 +219,7 @@ func TestGeneratorXHTTPBlockedWithoutXray(t *testing.T) {
 
 func TestGeneratorXHTTPViaXraySocks(t *testing.T) {
 	stubXrayBinary(t, "/usr/bin/xray")
-	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, SidecarFallback: true}
 	nodes := []model.Node{
 		{ID: "n1", Tag: "xhttp-node", Protocol: model.ProtocolVLESS, Server: "203.0.113.10", Port: 443,
 			UUID: "11111111-2222-3333-4444-555555555555", Network: "xhttp", Mode: "auto", Security: "tls"},
@@ -297,7 +297,7 @@ func TestXrayConfigHysteria2InsecureNoPin(t *testing.T) {
 
 func TestGeneratorHysteria2ViaXraySocks(t *testing.T) {
 	stubXrayBinary(t, "/usr/bin/xray")
-	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart}
+	settings := model.SystemSettings{ActiveNodeID: "n1", RoutingMode: "bypass_cn", DNSMode: model.DNSModeSmart, SidecarFallback: true}
 	nodes := []model.Node{
 		{ID: "n1", Tag: "hy2-node", Protocol: model.ProtocolHysteria2, Server: "203.0.113.42", Port: 443, Password: "p"},
 	}
@@ -321,7 +321,7 @@ func TestXrayMergedConfigMultiNode(t *testing.T) {
 		{ID: "c-trojan", Tag: "trojan", Protocol: model.ProtocolTrojan, Server: "203.0.113.12", Port: 443,
 			Password: "pw", Network: "ws", Path: "/ws", Host: "ws.example.com", Security: "tls", SNI: "ws.example.com"},
 	}
-	cfg, portList, skipped := xrayMergedConfig(model.SystemSettings{XrayCore: true}, nodes, nil)
+	cfg, portList, skipped := xrayMergedConfig(model.SystemSettings{SidecarFallback: true, XrayCore: true}, nodes, nil)
 	if cfg == nil || len(skipped) != 0 {
 		t.Fatalf("cfg=%v skipped=%v", cfg, skipped)
 	}
@@ -386,7 +386,7 @@ func TestXrayMergedConfigBadNodeBlocked(t *testing.T) {
 		{ID: "c-badpin", Tag: "badpin", Protocol: model.ProtocolHysteria2, Server: "203.0.113.12", Port: 443,
 			Password: "p", PinSHA256: "ZZ:ZZ"},
 	}
-	cfg, portList, skipped := xrayMergedConfig(model.SystemSettings{}, nodes, nil)
+	cfg, portList, skipped := xrayMergedConfig(model.SystemSettings{SidecarFallback: true}, nodes, nil)
 	if cfg == nil || len(portList) != 3 {
 		t.Fatalf("cfg nil 或端口不对: %v", portList)
 	}
@@ -405,7 +405,7 @@ func TestXrayMergedConfigBadNodeBlocked(t *testing.T) {
 		t.Fatalf("坏节点应保留端口并 block: %v", byIn)
 	}
 	// blocked 集合 (xray -test 隔离结果) 同样只 block 指定节点
-	cfg, _, skipped = xrayMergedConfig(model.SystemSettings{}, nodes[:1], map[string]bool{"a-good": true})
+	cfg, _, skipped = xrayMergedConfig(model.SystemSettings{SidecarFallback: true}, nodes[:1], map[string]bool{"a-good": true})
 	if len(skipped) != 0 {
 		t.Fatalf("blocked 不应进 skipped: %v", skipped)
 	}
@@ -418,7 +418,7 @@ func TestXrayMergedConfigBadNodeBlocked(t *testing.T) {
 func TestXrayMergedConfigNoNodes(t *testing.T) {
 	stubXrayBinary(t, "/usr/bin/xray")
 	// 无 xray 节点: nil 配置, supervisor 不起进程
-	cfg, portList, _ := xrayMergedConfig(model.SystemSettings{}, []model.Node{
+	cfg, portList, _ := xrayMergedConfig(model.SystemSettings{SidecarFallback: true}, []model.Node{
 		{ID: "ss1", Protocol: model.ProtocolSS, Server: "203.0.113.10", Port: 8388, Password: "p"},
 	}, nil)
 	if cfg != nil || portList != nil {
@@ -429,10 +429,15 @@ func TestXrayMergedConfigNoNodes(t *testing.T) {
 	}
 	// 指纹: 同配置稳定, 节点变化则不同
 	nodes := []model.Node{{ID: "a", Protocol: model.ProtocolHysteria2, Server: "203.0.113.10", Port: 443, Password: "p"}}
-	fp1 := xraySidecarFingerprint(model.SystemSettings{}, nodes)
-	fp2 := xraySidecarFingerprint(model.SystemSettings{}, nodes)
+	fb := model.SystemSettings{SidecarFallback: true}
+	fp1 := xraySidecarFingerprint(fb, nodes)
+	fp2 := xraySidecarFingerprint(fb, nodes)
 	nodes[0].Port = 8443
-	fp3 := xraySidecarFingerprint(model.SystemSettings{}, nodes)
+	fp3 := xraySidecarFingerprint(fb, nodes)
+	// 原生模式指纹为空 (不起 sidecar)
+	if fp := xraySidecarFingerprint(model.SystemSettings{}, nodes); fp != "" {
+		t.Fatalf("原生模式指纹应为空: %q", fp)
+	}
 	if fp1 == "" || fp1 != fp2 || fp1 == fp3 {
 		t.Fatalf("指纹不稳定或未随配置变化")
 	}

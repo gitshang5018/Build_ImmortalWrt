@@ -1024,7 +1024,7 @@ func (s *Server) handleCoreCheck(w http.ResponseWriter, r *http.Request) {
 			"current_version": current,
 			"latest_version":  "",
 			"has_update":      false,
-			"download_url":    updater.ApplyProxy("https://github.com/SagerNet/sing-box/releases/latest", proxy),
+			"download_url":    updater.ApplyProxy("https://github.com/"+updater.CoreRepo+"/releases/latest", proxy),
 			"proxy_used":      proxy,
 			"note":            "检测最新版本失败: " + err.Error(),
 		})
