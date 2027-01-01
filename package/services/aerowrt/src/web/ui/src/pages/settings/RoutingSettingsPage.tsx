@@ -2,7 +2,7 @@ import type { RoutingMode, StrategyMode, SystemSettings } from '../../api/types'
 import { AUTO_UPDATE_OPTIONS, ROUTING_MODE_OPTIONS, STRATEGY_MODE_OPTIONS, URLTEST_INTERVAL_OPTIONS } from '../../data/labels';
 import { Card, Field, SectionHeader, SelectInput, TextInput } from '../../components/ui';
 import { Badge } from '../../components/glass';
-import { SettingsLoading, SettingsSaveBar, ToggleBox, ToggleRow, useSettingsForm } from './shared';
+import { SettingsLoading, SettingsSaveBar, ToggleBox, useSettingsForm } from './shared';
 
 // 本页拥有的字段 (保存时只覆盖这些, 其余取服务器最新值, 见 shared.tsx)
 const OWNED_KEYS: readonly (keyof SystemSettings)[] = [
@@ -14,11 +14,9 @@ const OWNED_KEYS: readonly (keyof SystemSettings)[] = [
   'test_url',
   'urltest_interval_mins',
   'auto_update_sub_hours',
-  'xray_core',
-  'sidecar_fallback',
 ];
 
-// 分流设置: 分流模式、入站模式、TUN 协议栈/MTU、出站策略、sidecar 回退开关 (内核级 CN 绕过常开, 仅状态展示; 默认 fork 内核原生承载全部节点)
+// 分流设置: 分流模式、入站模式、TUN 协议栈/MTU、出站策略 (内核级 CN 绕过常开, 仅状态展示; fork 内核原生承载全部节点)
 // (测速地址/自动测速间隔/订阅自动更新与出站策略相关, 一并放在本页)
 export function RoutingSettingsPage(): JSX.Element {
   const { form, set, saving, saveMsg, saveOk, handleSave } = useSettingsForm(OWNED_KEYS);
@@ -79,21 +77,6 @@ export function RoutingSettingsPage(): JSX.Element {
               </div>
               <Badge tone="success">常开</Badge>
             </div>
-            <ToggleRow
-              title="sidecar 回退模式（三核）"
-              description="默认关闭：xhttp、tsubasa、HY2 全部由 sing-box fork 内核原生承载，只跑一个代理进程。开启后回退旧三核：xhttp/HY2 走 xray 进程、tsubasa 走 yamabiko 进程（需系统已装 xray-core 与 yamabiko）。原生异常时开启回退"
-              checked={Boolean(form.sidecar_fallback)}
-              onChange={(v) => set('sidecar_fallback', v)}
-              label="sidecar 回退模式（三核）"
-            />
-            <ToggleRow
-              title="VLESS 等节点走 xray 核心（仅回退模式）"
-              description="仅 sidecar 回退模式生效：开启后 VLESS/VMess/Trojan 节点由 xray 进程承载；回退模式下 xhttp 与 HY2 无论此开关都强制走 xray。默认关闭"
-              checked={Boolean(form.sidecar_fallback) && Boolean(form.xray_core)}
-              disabled={!form.sidecar_fallback}
-              onChange={(v) => set('xray_core', v)}
-              label="VLESS 等节点走 xray 核心（仅回退模式）"
-            />
           </ToggleBox>
         </div>
       </Card>

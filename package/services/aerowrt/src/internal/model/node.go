@@ -47,7 +47,7 @@ type Node struct {
 	Fingerprint   string       `json:"fingerprint,omitempty"` // uTLS 指纹
 	Obfs          string       `json:"obfs,omitempty"`        // hysteria2 混淆类型 (salamander)
 	ObfsPassword  string       `json:"obfs_password,omitempty"`
-	PinSHA256     string       `json:"pin_sha256,omitempty"`         // HY2 证书指纹锁定: 部分机场服务端强制 pin, 不带 pin 连不上 (2026-12-12 实机); xray 映射 pinnedPeerCertSha256
+	PinSHA256     string       `json:"pin_sha256,omitempty"`         // HY2 证书指纹锁定: 部分机场服务端强制 pin, 不带 pin 连不上 (2026-12-12 实机); 原生 outbound 靠 insecure 跳过校验, pin 本身不生效
 	Congestion    string       `json:"congestion_control,omitempty"` // TUIC 拥塞控制 (cubic/new_reno/bbr)
 	UDPRelayMode  string       `json:"udp_relay_mode,omitempty"`     // TUIC UDP 中继模式 (native/quic)
 	ZeroRTT       bool         `json:"zero_rtt,omitempty"`           // TUIC 0-RTT 握手
@@ -61,16 +61,16 @@ type Node struct {
 	LocalAddress  string       `json:"local_address,omitempty"`      // WireGuard 本机隧道地址, 如 172.16.0.2/32
 	Reserved      []int        `json:"reserved,omitempty"`           // WireGuard reserved 字节 (WARP 必需, 3 字节)
 	MTU           int          `json:"mtu,omitempty"`                // WireGuard MTU
-	// tsubasa (AFK-in-RL UDP 抗丢包隧道, fork 内核原生 outbound; 回退模式由 yamabiko sidecar 承载):
+	// tsubasa (AFK-in-RL UDP 抗丢包隧道, fork 内核原生 outbound):
 	// 密码复用 Password, look 的站点名复用 SNI。字段对应官方 tsubasa:// 链接 query。
 	TsubasaTransport string `json:"tsubasa_transport,omitempty"` // udp(默认) / faketcp / faketcp-auto
 	TsubasaObfs      string `json:"tsubasa_obfs,omitempty"`      // 空 / none / tls (非空非 none 即开启混淆; 不能复用 Obfs, 那是 HY2 的且会被清)
 	TsubasaLook      string `json:"tsubasa_look,omitempty"`      // 空 / quic / tls, 与 obfs 互斥
-	TsubasaHello     string `json:"tsubasa_hello,omitempty"`     // browser 标记 (socks 模式无对应配置, 仅保存)
+	TsubasaHello     string `json:"tsubasa_hello,omitempty"`     // browser 标记, 原样透传给内核
 	TsubasaIP        string `json:"tsubasa_ip,omitempty"`        // 隧道内地址或网段, 如 10.9.0.5/24 或 10.9.0.0/24
-	TsubasaAlso      string `json:"tsubasa_also,omitempty"`      // 同服务器其它地址 (逗号分隔; socks 模式不支持, 节点阻断)
-	TsubasaPorts     string `json:"tsubasa_ports,omitempty"`     // 服务器 UDP 端口列表 (逗号分隔; socks 模式不支持, 节点阻断)
-	TsubasaVia       string `json:"tsubasa_via,omitempty"`       // 中继链密码 (socks 模式不支持, 节点阻断)
+	TsubasaAlso      string `json:"tsubasa_also,omitempty"`      // 同服务器其它地址 (逗号分隔; 与 via 互斥)
+	TsubasaPorts     string `json:"tsubasa_ports,omitempty"`     // 服务器 UDP 端口列表 (逗号分隔; 与 via 互斥)
+	TsubasaVia       string `json:"tsubasa_via,omitempty"`       // 中继链密码 (与 also/ports 互斥)
 	DelayMs          int64  `json:"delay_ms"`
 	ChainNode        string `json:"chain_node,omitempty"` // 前置链式代理节点ID
 	SubID            string `json:"sub_id,omitempty"`     // 来源订阅 ID, 手动添加/文本导入的节点为空
@@ -155,9 +155,6 @@ type SystemSettings struct {
 	KernelCNBypass       *bool    `json:"kernel_cn_bypass,omitempty"`       // 已废弃: 内核级 CN 绕过写死常开 (仅 bypass_cn 模式生效), 此字段仅为兼容存量 store 保留, 值被忽略
 	DNSHijack            bool     `json:"dns_hijack"`                       // DNS 转发 (DNS 劫持): dnsmasq 把本地查询转发到 AeroWrt (127.0.0.1:5354), 强制所有本地 DNS 走 AeroWrt; 所有 DNS 模式均可用, MosDNS 模式下 dnsmasq -> AeroWrt -> MosDNS, 与 MosDNS 共存; 关闭时 dnsmasq 恢复正常上游
 	LocalServicePorts    string   `json:"local_service_ports"`              // 路由器本机服务端口 (逗号分隔, 如 8080,8443): 手动补充直连; 本机监听端口会自动枚举直连, 这里只需填服务尚未启动、当时未监听的端口
-	Hy2HysteriaCore      *bool    `json:"hy2_hysteria_core,omitempty"`      // 已废弃: HY2 改走 xray sidecar, 此字段仅兼容存量 store, 值被忽略
-	XrayCore             bool     `json:"xray_core,omitempty"`              // 仅 SidecarFallback 时生效: VLESS/VMess/Trojan 节点走 xray 核心 sidecar; 原生模式下忽略
-	SidecarFallback      bool     `json:"sidecar_fallback,omitempty"`       // 回退三核模式: xhttp/HY2 走 xray sidecar、tsubasa 走 yamabiko sidecar; 默认关 = fork 内核原生承载 (xhttp/tsubasa/HY2 全在 sing-box 一个进程)
 	ConsolePasswordHash  string   `json:"console_password_hash,omitempty"`  // 控制中心登录密码, 格式 saltHex:sha256Hex; 为空表示未设置密码 (不鉴权, 保持旧行为)
 }
 
@@ -186,7 +183,7 @@ func (s SystemSettings) AcmeActive() bool {
 	return s.AcmeEnabled && strings.TrimSpace(s.AcmeDomain) != "" && strings.TrimSpace(s.AcmeDnsToken) != ""
 }
 
-// IsXHTTP 节点是否为 xhttp 传输 (fork 内核原生支持; 回退模式由 xray 承载)。
+// IsXHTTP 节点是否为 xhttp 传输 (fork 内核原生支持)。
 func (n Node) IsXHTTP() bool {
 	return n.Network == "xhttp" || n.Network == "splithttp"
 }

@@ -272,7 +272,7 @@ export function NodeEditorModal({ open, onClose, node }: NodeEditorModalProps): 
                 <option value="grpc">grpc</option>
                 <option value="httpupgrade">httpupgrade</option>
                 <option value="http">http</option>
-                <option value="xhttp">xhttp（走 xray 核心）</option>
+                <option value="xhttp">xhttp</option>
               </SelectInput>
             </Field>
             <Field label="路径 (Path) / gRPC 服务名">

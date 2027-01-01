@@ -520,34 +520,16 @@ func TestManualNodeAddEditAPI(t *testing.T) {
 
 
 
-// 原生单核模式 (sidecar_fallback 关) 保存设置时 xray_core 必须清掉,
-// 且 sidecar_fallback 本身要能存能读 (v139 漏了加载/保存, 开关无效)
-func TestSettingsSidecarFallbackAndXrayCore(t *testing.T) {
+// 保存设置时测速地址 http 归一化为 https
+func TestSettingsTestURLNormalize(t *testing.T) {
 	srv := NewServer(model.SystemSettings{HttpPort: 9099, MosDNSPort: 5335})
-
-	post := func(body string) {
-		req := httptest.NewRequest("POST", "/api/settings", bytes.NewBufferString(body))
-		w := httptest.NewRecorder()
-		srv.Handler().ServeHTTP(w, req)
-		if w.Code != http.StatusOK {
-			t.Fatalf("POST /api/settings %s: got %d %s", body, w.Code, w.Body.String())
-		}
+	req := httptest.NewRequest("POST", "/api/settings", bytes.NewBufferString(`{"test_url":"http://cp.cloudflare.com/generate_204"}`))
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("POST /api/settings: got %d %s", w.Code, w.Body.String())
 	}
-
-	// 回退关 + xray_core 残留 true -> 清掉
-	post(`{"sidecar_fallback":false,"xray_core":true,"test_url":"http://cp.cloudflare.com/generate_204"}`)
-	got := srv.GetSettings()
-	if got.SidecarFallback || got.XrayCore {
-		t.Errorf("native mode should clear xray_core, got fallback=%v xray=%v", got.SidecarFallback, got.XrayCore)
-	}
-	if got.TestURL != "https://cp.cloudflare.com/generate_204" {
+	if got := srv.GetSettings(); got.TestURL != "https://cp.cloudflare.com/generate_204" {
 		t.Errorf("http test_url should normalize to https, got %q", got.TestURL)
-	}
-
-	// 回退开 + xray_core true -> 保留
-	post(`{"sidecar_fallback":true,"xray_core":true}`)
-	got = srv.GetSettings()
-	if !got.SidecarFallback || !got.XrayCore {
-		t.Errorf("fallback mode should keep both, got fallback=%v xray=%v", got.SidecarFallback, got.XrayCore)
 	}
 }

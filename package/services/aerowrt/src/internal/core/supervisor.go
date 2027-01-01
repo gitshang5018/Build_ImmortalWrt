@@ -52,18 +52,9 @@ type Supervisor struct {
 	// 入站模式 (settings.InboundMode, ApplyConfigWithGroups 写入): tun / tproxy
 	inboundMode  string
 	tproxyWarned bool
-	// 最近一次 ApplyConfig 的设置/节点: Start 拉起 xray sidecar 时用
-	lastSettings model.SystemSettings
-	lastNodes    []model.Node
-	xraySidecar  *xraySidecar // 单个 xray 进程承载全部 xray 节点
-	// tsubasa 节点每节点一个 yamabiko 进程 (socks 模式单出口)
-	tsubasaSidecars  map[string]*tsubasaSidecar
-	tsubasaRunningFP string
-	// 上次成功启动时的配置指纹 (sing-box 配置 + xray sidecar 配置);
+	// 上次成功启动时的 sing-box 配置内容;
 	// 订阅定时更新/规则集更新后配置没变就不重启核心, 避免周期性断流
 	appliedFingerprint string
-	// 正在运行的 xray sidecar 配置指纹: sing-box 重启时 sidecar 配置没变就保留进程
-	xrayRunningFP string
 }
 
 func NewSupervisor(binPath, configPath string) *Supervisor {
@@ -140,8 +131,6 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 	s.cnBypass = settings.KernelCNBypassEnabled() &&
 		(settings.RoutingMode == "bypass_cn" || settings.RoutingMode == "")
 	s.inboundMode = settings.InboundMode
-	s.lastSettings = settings
-	s.lastNodes = nodes
 	s.mu.Unlock()
 	if s.dnsHijack && !settings.DNSHijack {
 		s.AddLog("INFO", "DNS mode is not MosDNS: forwarding dnsmasq to AeroWrt (127.0.0.1:5354) automatically")
@@ -182,13 +171,13 @@ func (s *Supervisor) ApplyConfigWithGroups(settings model.SystemSettings, nodes 
 
 	// 如果有可用节点，尝试启动或平滑重载 Sing-box 核心
 	if len(nodes) > 0 {
-		fp := configJSON + "\n" + xraySidecarFingerprint(settings, nodes) + "\n" + tsubasaSidecarFingerprint(settings, nodes)
+		fp := configJSON
 		s.mu.Lock()
 		unchanged := s.isRunning && s.cmd != nil && fp == s.appliedFingerprint
 		hijack := s.dnsHijack
 		s.mu.Unlock()
 		if unchanged {
-			// 订阅定时更新、规则集更新等触发的重应用: 配置一字未变时不重启核心与 sidecar,
+			// 订阅定时更新、规则集更新等触发的重应用: 配置一字未变时不重启核心,
 			// 旧版每次都整套重启 (TUN 重建、全部连接断开), 表现为“隔一段时间断一下”
 			s.AddLog("INFO", "配置未变化, 核心保持运行 (不重启)")
 			if hijack {
@@ -229,10 +218,6 @@ func (s *Supervisor) Start() error {
 	s.userStopped = false
 	s.stopProcessLocked()
 	time.Sleep(100 * time.Millisecond)
-	// xray sidecar 先于 sing-box 启动, socks 端口就绪后再拉核心
-	s.startXraySidecarsLocked()
-	s.startTsubasaSidecarsLocked()
-
 	// 确保 /dev/net/tun 字符设备与 tun 模块就绪
 	if _, err := os.Stat("/dev/net/tun"); os.IsNotExist(err) {
 		_ = os.MkdirAll("/dev/net", 0755)
@@ -278,7 +263,7 @@ func (s *Supervisor) Start() error {
 	s.isRunning = true
 	s.startedAt = time.Now()
 	if data, err := os.ReadFile(s.configPath); err == nil {
-		s.appliedFingerprint = string(data) + "\n" + xraySidecarFingerprint(s.lastSettings, s.lastNodes) + "\n" + tsubasaSidecarFingerprint(s.lastSettings, s.lastNodes)
+		s.appliedFingerprint = string(data)
 	}
 	if cmd.Process != nil {
 		s.addLogLocked("SUCCESS", fmt.Sprintf("Sing-box core process started (PID: %d)", cmd.Process.Pid))
@@ -389,7 +374,7 @@ func (s *Supervisor) streamLogs(r io.Reader, level string) {
 	}
 }
 
-// stopProcessLocked 停止 sing-box 核心 (不动 xray sidecar, 由 startXraySidecarsLocked/Stop 决定)。
+// stopProcessLocked 停止 sing-box 核心。
 func (s *Supervisor) stopProcessLocked() {
 	s.cleanSourceRoutingRules()
 	if s.cancel != nil {
@@ -423,8 +408,6 @@ func (s *Supervisor) Stop() {
 	s.userStopped = true
 	s.failCount = 0
 	s.stopProcessLocked()
-	s.stopXraySidecarsLocked()
-	s.stopTsubasaSidecarsLocked()
 	s.addLogLocked("INFO", "Sing-box stopped by user.")
 	// DNS 劫持随核心停止而解除: dnsmasq 恢复正常上游, 避免继续往已死的 5354 端口
 	// 转发导致全网断 DNS。

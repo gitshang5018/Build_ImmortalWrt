@@ -579,7 +579,7 @@ func transportBlock(n model.Node, sni string) map[string]interface{} {
 			path = "/"
 		}
 		t := map[string]interface{}{"type": "ws"}
-		// v2rayN/Xray 习惯把 0-RTT 早期数据写进路径 (如 /ws?ed=2048), sing-box 不解析这种写法,
+		// v2rayN 等客户端习惯把 0-RTT 早期数据写进路径 (如 /ws?ed=2048), sing-box 不解析这种写法,
 		// 会把 "?ed=2048" 原样发给服务端导致路径不匹配 (HTTP 404), 这里拆成 sing-box 的专用字段。
 		path, ed, edHeader := splitEarlyData(path)
 		t["path"] = path
@@ -644,8 +644,6 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 	usedTags := reservedTags()
 	// 剔除参数不合法的节点 (如 Reality 公钥错误), 单个坏节点不能拖垮整个核心
 	processedNodes := validNodes(nodes, true)
-	xrayPorts := XraySidecarPorts(settings, nodes)
-	tsubasaPorts := TsubasaSidecarPorts(settings, nodes)
 	nodeTagMap := assignNodeTags(processedNodes, usedTags)
 	for i := range processedNodes {
 		processedNodes[i].Tag = nodeTagMap[processedNodes[i].ID]
@@ -672,49 +670,14 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			sni = n.Server
 		}
 
-		if port, ok := xrayPorts[n.ID]; ok {
-			// 走 xray 核心 sidecar: sing-box 以 socks 转发 (含 UDP)
-			outbounds = append(outbounds, map[string]interface{}{
-				"tag":         n.Tag,
-				"type":        "socks",
-				"server":      "127.0.0.1",
-				"server_port": port,
-				"version":     "5",
-			})
-			continue
-		}
 		if n.Protocol == model.ProtocolTsubasa {
-			if port, ok := tsubasaPorts[n.ID]; ok {
-				// 回退模式: 经 yamabiko sidecar 本地 socks 转发
-				outbounds = append(outbounds, map[string]interface{}{
-					"tag":         n.Tag,
-					"type":        "socks",
-					"server":      "127.0.0.1",
-					"server_port": port,
-					"version":     "5",
-				})
-			} else if settings.SidecarFallback {
-				// 回退模式无 yamabiko 二进制/链式/via/also/ports 时明确阻断, 不静默失败
-				reason := tsubasaBlockReason(n)
-				if reason == "" {
-					reason = "未安装 yamabiko 客户端 (/usr/bin/yamabiko)"
-				}
-				log.Printf("[WARN] tsubasa 节点 %q 已阻断: %s", n.Tag, reason)
-				outbounds = append(outbounds, map[string]interface{}{"tag": n.Tag, "type": "block"})
-			} else if reason := tsubasaNativeBlockReason(n); reason != "" {
+			// fork 内核原生 tsubasa outbound; 参数不合规时明确阻断, 不静默失败
+			if reason := tsubasaNativeBlockReason(n); reason != "" {
 				log.Printf("[WARN] tsubasa 节点 %q 已阻断: %s", n.Tag, reason)
 				outbounds = append(outbounds, map[string]interface{}{"tag": n.Tag, "type": "block"})
 			} else {
-				// 原生模式 (默认): fork 内核 tsubasa outbound
 				outbounds = append(outbounds, tsubasaNativeOutbound(n))
 			}
-			continue
-		}
-		if n.IsXHTTP() && settings.SidecarFallback {
-			// 回退模式无 xray 核心/链式节点时明确阻断, 不生成跑不了的配置;
-			// 原生模式走下方 transportBlock 的 xhttp 传输
-			log.Printf("[WARN] xhttp 节点 %q 未走 xray sidecar (未装 xray 或链式节点), 回退模式下该节点已阻断", n.Tag)
-			outbounds = append(outbounds, map[string]interface{}{"tag": n.Tag, "type": "block"})
 			continue
 		}
 
@@ -772,13 +735,12 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 			}
 
 		case model.ProtocolHysteria2:
-			// 原生模式走 sing-box 内置 HY2; 回退模式正常 HY2 已在上方经
-			// xray sidecar socks 转发, 走到这里的是带 obfs / 链式 / 未装 xray 的
-			if n.PinSHA256 != "" && !settings.SidecarFallback {
-				// pinSHA256 是证书指纹 (xray pinnedPeerCertSha256), sing-box 的
+			// sing-box 内置 HY2 (fork 内核原生承载)
+			if n.PinSHA256 != "" {
+				// pinSHA256 是证书指纹, sing-box 的
 				// certificate_public_key_sha256 是 SPKI 指纹, 两者不可互换;
-				// 原生模式靠 insecure 跳过校验连通, pin 不生效, 明确提示不静默
-				log.Printf("[WARN] HY2 节点 %q 带 pinSHA256: 原生模式 pin 不生效 (insecure 跳过校验), 需要 pin 校验请开 sidecar 回退模式", n.Tag)
+				// 靠 insecure 跳过校验连通, pin 不生效, 明确提示不静默
+				log.Printf("[WARN] HY2 节点 %q 带 pinSHA256: pin 不生效, 靠 insecure 跳过证书校验连通", n.Tag)
 			}
 			ob["type"] = "hysteria2"
 			ob["password"] = n.Password
@@ -1196,12 +1158,11 @@ func (g *Generator) buildRouteRules(settings model.SystemSettings, nodes []model
 	}
 	_ = dnsMode
 	rules := []map[string]interface{}{}
-	// HY2 sidecar (hysteria 本机进程) 发往节点的流量必须直连: 放在 sniff 之前,
-	// 不嗅探、不被「拒绝 QUIC」误伤、不落入 fakeip/final 代理 (TUN 下会套娃或自环)
-	sidecarCIDRs := xraySidecarDirectCIDRs(settings, nodes)
-	sidecarCIDRs = append(sidecarCIDRs, tsubasaDirectCIDRs(nodes)...)
-	if len(sidecarCIDRs) > 0 {
-		rules = append(rules, map[string]interface{}{"ip_cidr": sidecarCIDRs, "outbound": "direct"})
+	// tsubasa 节点服务器 IP 直连兜底: 放在 sniff 之前, 不嗅探、不被
+	// 「拒绝 QUIC」误伤、不落入 fakeip/final 代理 (TUN 下会套娃或自环);
+	// 原生 wire 流量另有 dialer 标记防回环, 此清单是第二道保险
+	if cidrs := tsubasaServerDirectCIDRs(nodes); len(cidrs) > 0 {
+		rules = append(rules, map[string]interface{}{"ip_cidr": cidrs, "outbound": "direct"})
 	}
 	rules = append(rules, map[string]interface{}{"action": "sniff"})
 	if adgPortEnabled(settings) {

@@ -157,15 +157,11 @@ func (u *Updater) FetchReleaseFromURL(apiURL, targetOS, targetArch, proxy string
 	}, nil
 }
 
-// CheckLatestRelease gets latest release for sing-box or xray-core
-func (u *Updater) CheckLatestRelease(coreType, proxy string) (*ReleaseInfo, error) {
+// CheckLatestRelease gets the latest sing-box (fork 内核) release
+func (u *Updater) CheckLatestRelease(proxy string) (*ReleaseInfo, error) {
 	apiURL := u.BaseURL
 	if apiURL == "" {
-		repo := CoreRepo
-		if strings.ToLower(coreType) == "xray" || strings.ToLower(coreType) == "xray-core" {
-			repo = "XTLS/Xray-core"
-		}
-		apiURL = fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
+		apiURL = fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", CoreRepo)
 	}
 	osName, arch := DetectSystemArch()
 	return u.FetchReleaseFromURL(apiURL, osName, arch, proxy)

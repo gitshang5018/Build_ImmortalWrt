@@ -299,9 +299,6 @@ func (s *Server) LoadFromStorage() error {
 	// 内核级 CN 绕过写死常开: 存量 store 的旧值忽略并迁移为 true
 	cnBypassOn := true
 	s.settings.KernelCNBypass = &cnBypassOn
-	s.settings.SidecarFallback = data.Settings.SidecarFallback
-	// 原生单核模式下 xray 不启用: 清掉存量 xray_core 残留, 界面与实际一致
-	s.settings.XrayCore = data.Settings.XrayCore && data.Settings.SidecarFallback
 	if data.Settings.InboundMode == "tproxy" || data.Settings.InboundMode == "tun" {
 		s.settings.InboundMode = data.Settings.InboundMode
 	}
@@ -1016,14 +1013,10 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCoreCheck(w http.ResponseWriter, r *http.Request) {
-	coreType := r.URL.Query().Get("core")
-	if coreType == "" {
-		coreType = "sing-box"
-	}
 	proxy := r.URL.Query().Get("proxy")
 
 	current := s.currentCoreVersion()
-	release, err := s.updater.CheckLatestRelease(coreType, proxy)
+	release, err := s.updater.CheckLatestRelease(proxy)
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -1072,13 +1065,9 @@ func (s *Server) handleCoreUpgrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Core  string `json:"core"`
 		Proxy string `json:"proxy"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
-	if req.Core == "" {
-		req.Core = "sing-box"
-	}
 
 	w.Header().Set("Content-Type", "application/json")
 	fail := func(msg string) {
@@ -1099,7 +1088,7 @@ func (s *Server) handleCoreUpgrade(w http.ResponseWriter, r *http.Request) {
 
 	// 1. 查最新版; 已是最新就直接返回, 不用下载
 	oldVersion := s.currentCoreVersion()
-	release, err := s.updater.CheckLatestRelease(req.Core, req.Proxy)
+	release, err := s.updater.CheckLatestRelease(req.Proxy)
 	if err != nil {
 		fail("检测最新版本失败: " + err.Error())
 		return
@@ -1311,9 +1300,6 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	// 内核级 CN 绕过写死常开: 请求里的旧字段忽略, 恒存 true
 	cnBypassOn := true
 	s.settings.KernelCNBypass = &cnBypassOn
-	s.settings.SidecarFallback = req.SidecarFallback
-	// 原生单核模式下 xray 不启用: 回退关时一并清 xray_core, 不留残留状态
-	s.settings.XrayCore = req.XrayCore && req.SidecarFallback
 	if req.InboundMode == "tproxy" || req.InboundMode == "tun" {
 		s.settings.InboundMode = req.InboundMode
 	}

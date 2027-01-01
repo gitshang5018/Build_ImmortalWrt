@@ -335,7 +335,7 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
   const checkUpdate = useCallback(async (proxy: string) => {
     try {
       const data = await apiGet<CoreCheckResult>(
-        `/api/core/check?core=sing-box&proxy=${encodeURIComponent(proxy)}`,
+        `/api/core/check?proxy=${encodeURIComponent(proxy)}`,
       );
       return data;
     } catch {
@@ -344,7 +344,7 @@ export function AppProvider({ children }: AppProviderProps): JSX.Element {
   }, []);
 
   const triggerUpgrade = useCallback(async (proxy: string) => {
-    const data = await apiPost('/api/core/upgrade', { core: 'sing-box', proxy });
+    const data = await apiPost('/api/core/upgrade', { proxy });
     return data as unknown as CoreUpgradeResult;
   }, []);
 

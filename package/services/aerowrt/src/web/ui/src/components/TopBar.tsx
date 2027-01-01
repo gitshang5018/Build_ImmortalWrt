@@ -15,8 +15,7 @@ interface TopBarProps {
 }
 
 // 顶部浮动玻璃控制栏：分流模式分段开关（走与分流设置页相同的保存逻辑：
-// 先 GET 最新全量设置、只覆盖 routing_mode 再整包 POST）、核心/sidecar
-// 状态徽标（sing-box 为真实运行状态；sidecar 为设置开关状态，如实标注）、
+// 先 GET 最新全量设置、只覆盖 routing_mode 再整包 POST）、核心状态徽标、
 // 入站/端口信息（真实数据）、快捷按钮（更新全部订阅/全部测速/重启核心，
 // 均接现有 API；后端无清 Fake-IP 接口，故不提供该按钮）。
 export function TopBar({ onPingAll, pinging, onOpenSidebar }: TopBarProps): JSX.Element {
@@ -38,9 +37,6 @@ export function TopBar({ onPingAll, pinging, onOpenSidebar }: TopBarProps): JSX.
       : settings?.dns_mode === 'custom'
         ? '自定义 DNS'
         : `MosDNS :${status?.mosdns_port ?? settings?.mosdns_port ?? 5335}`;
-  // sidecar 开关状态（与分流设置页一致：默认原生单核，回退模式才起 sidecar）
-  const xraySidecar = settings ? Boolean(settings.sidecar_fallback) : null;
-
   const flashNotice = (msg: string): void => {
     setNotice(msg);
     window.setTimeout(() => setNotice(''), 4000);
@@ -145,17 +141,11 @@ export function TopBar({ onPingAll, pinging, onOpenSidebar }: TopBarProps): JSX.
             {restarting ? '启动内核中...' : coreRunning ? `sing-box 运行中` : '内核未运行'}
           </Badge>
         </button>
-        {xraySidecar !== null ? (
-          <span className="hidden lg:inline-flex">
-            <Badge
-              tone={xraySidecar ? 'success' : 'neutral'}
-              mono
-              title={xraySidecar ? 'sidecar 回退模式已开（xhttp/HY2 走 xray、tsubasa 走 yamabiko）' : '原生单核模式（xhttp/tsubasa/HY2 由 sing-box fork 内核承载）'}
-            >
-              {xraySidecar ? '三核回退' : '原生单核'}
-            </Badge>
-          </span>
-        ) : null}
+        <span className="hidden lg:inline-flex">
+          <Badge tone="neutral" mono title="xhttp、tsubasa、HY2 由 sing-box 内核原生承载">
+            原生单核
+          </Badge>
+        </span>
       </div>
 
       {/* 入站模式 / 端口信息（真实数据） */}

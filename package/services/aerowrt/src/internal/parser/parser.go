@@ -94,7 +94,7 @@ func ParseNodeLink(link string) (*model.Node, error) {
 		network = ""
 	}
 	if network == "splithttp" {
-		network = "xhttp" // splithttp 是 xhttp 旧名, xray 现行网络名为 xhttp; mode/path/host/alpn 等参数原样保留
+		network = "xhttp" // splithttp 是 xhttp 旧名, 现行网络名为 xhttp; mode/path/host/alpn 等参数原样保留
 	}
 	node.Network = network
 	node.Path = q.Get("path")

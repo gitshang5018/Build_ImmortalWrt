@@ -168,3 +168,23 @@ func contains(s, sub string) bool {
 	}
 	return false
 }
+
+// 存量 store 里已删除设置项的残留字段加载时忽略, 不得冲掉其他设置与节点
+func TestLoadIgnoresUnknownSettingsFields(t *testing.T) {
+	tmpDir := t.TempDir()
+	testFile := filepath.Join(tmpDir, "store.json")
+	raw := `{"settings":{"active_node_id":"n1","routing_mode":"global","removed_option_a":true,"removed_option_b":true,"http_port":9099},"nodes":[{"id":"n1","tag":"N1","protocol":"vless","server":"203.0.113.1","port":443}],"subscriptions":[],"groups":[]}`
+	if err := os.WriteFile(testFile, []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	data, err := NewStorage(testFile).Load()
+	if err != nil {
+		t.Fatalf("含残留字段的 store 应正常加载: %v", err)
+	}
+	if data.Settings.ActiveNodeID != "n1" || data.Settings.RoutingMode != "global" || data.Settings.HttpPort != 9099 {
+		t.Errorf("其他设置被冲掉: %+v", data.Settings)
+	}
+	if len(data.Nodes) != 1 || data.Nodes[0].ID != "n1" {
+		t.Errorf("节点被冲掉: %+v", data.Nodes)
+	}
+}
