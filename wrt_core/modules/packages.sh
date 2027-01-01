@@ -981,48 +981,62 @@ fix_vlmcsd_mirror_hash() {
     fi
 }
 
-# fullconenat-nft (kmod-nft-fullcone) make download 失败
-# (run 52984204585): 与 vlmcsd 同因, git 源打包换 .tar.zst 后
-# small8 的 PKG_MIRROR_HASH (旧格式) 对不上。按 main 树
-# download.mk rawgit 步骤本地复刻打包算出新 hash, 并用 vlmcsd
-# 已知 .tar.zst hash 验证复刻方法无误。仅当上游源码版本仍是
-# 07d93b62 时替换。仅 ppenss 调用。
-fix_fullconenat_nft_mirror_hash() {
-    local mk="$BUILD_DIR/feeds/small8/fullconenat-nft/Makefile"
-    [ -f "$mk" ] || return 0
-    if grep -q 'PKG_SOURCE_VERSION:=07d93b626ce5ea885cd16f9ab07fac3213c355d9' "$mk"; then
-        echo "正在修复 fullconenat-nft PKG_MIRROR_HASH 为 main 树 .tar.zst 格式..."
-        sed -i 's|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=4f9d14d0b00ae1bad80d322b26d3feb22f769d67a814a99559321ced933e115a|' "$mk"
-    fi
-}
-
-# FullCone NAT (ppenss): VIKINGYFY 的 sonic 版依赖 6.18 内核 hack 补丁
-# (DEPENDS @LINUX_6_18), 7.3 无法移植; 改用经典 nft-fullcone 方案
-# (Syrone Wong, immortalwrt 同款): small8 的 fullconenat-nft 提供
-# kmod-nft-fullcone 内核模块 (已由 install_fullconenat 装入 feed),
-# 再给 libnftnl/nftables/firewall4 打 immortalwrt 的 fullcone 补丁
-# (补丁存 wrt_core/patches/fullcone/)。版本核对: ppe-nss 树的
-# libnftnl 1.3.2/nftables 1.1.7 与 immortalwrt 完全一致, firewall4
-# 补丁已对 ppe-nss 的 fw4 源码版本 git apply --check 通过, 三个补丁
-# 均本地 dry-run 验证。fw4 补丁默认 defaults.fullcone=1 (与 6.18
-# sonic 版默认开一致) 并带运行时自检, 模块不可用时自动禁用回退
-# masquerade。011 补丁给内核模块补端口范围/flags 支持 (small8 只有
-# 010 的 6.12 适配)。模块 API 已对照 Linux 7.3 头文件审计:
-# nf_nat_setup_info/nf_nat_range2/nft_expr_ops.type 等均仍在,
-# NF_CONNTRACK_CHAIN_EVENTS 已移除故走 ct_event 分支, 无需改源码。
+# FullCone NAT (ppenss): sonic 版 TCP+UDP 全协议 FullCone, 移植自
+# VIKINGYFY/immortalwrt owrt 分支 (6.18 版在用)。旧方案 nft-fullcone
+# 外置模块只有 UDP 真 FullCone、TCP 降级 masquerade, 已互斥替换
+# (同名 nft 表达式不能共存, deconfig 不再选 kmod-nft-fullcone)。
+# 组成:
+# - 内核补丁 984~986 (wrt_core/patches/fullcone-sonic/kernel/)
+#   装入 target/linux/generic/hack-7.3: 984 改 nf_nat_core
+#   (nat_by_manip_src 三元组表 EIM+EIF, CONFIG_NF_NAT_FULLCONE
+#   开关), 985 xt_MASQUERADE FULLCONE target, 986 nft_masq
+#   fullcone 表达式。33 个 hunk 对 Linux 7.3 源码逐段核对全命中
+#   (仅行号偏移), hack/pending/backport-7.3 无补丁碰这几个文件。
+# - generic config-7.3 补 "# CONFIG_NF_NAT_FULLCONE is not set":
+#   hack 205 对未登记新符号 abort 配置; 实际开启靠
+#   fullconenat-sonic 包的 KCONFIG。
+# - fullconenat-sonic 包 (patches/fullcone-sonic/package/) 装入
+#   package/network/utils/: 已去 @LINUX_6_18 门控与
+#   CONFIG_NF_CT_PROTO_UDPLITE (7.x 已移除 UDP-Lite), 带
+#   uci-defaults 转换脚本 (defaults/zone fullcone 置 1)。
+# - firewall4 sonic 补丁 001+002: defaults.fullcone 与
+#   zone.fullcone 双开关, 入站反查排在显式端口转发/UPnP 之后,
+#   input 链只放行显式转发 (ct status dnat 按原目标匹配),
+#   默认 WAN 开。zone-masq 模板已删 udplite (7.3 nft 不认该
+#   l4proto 名, 留着规则加载直接失败)。
+# - libnftnl/nftables 沿用 patches/fullcone/ 的表达式补丁:
+#   属性 ABI 与 sonic 版一致, 且已在 ppenss 树编译验证
+#   (含 Makefile.in 同步防 automake 重新生成), sonic 版
+#   libnftnl 补丁缺 Makefile.in 同步, 不换。
+# PPE 硬件加速不用关: 映射由 CPU conntrack 首包决定, PPE 只
+# offload 已定五元组; 陌生入站 PPE 查表 miss 落 CPU 反查。
 # 仅 ppenss 调用, 不影响 immwrt 型号 (其树内自带 sonic 版)。
 add_fullcone_support() {
-    echo "正在添加 FullCone NAT 支持 (nft-fullcone + fw4/libnftnl/nftables 补丁)..."
+    echo "正在添加 FullCone NAT 支持 (sonic 内核补丁 + fw4/libnftnl/nftables 补丁)..."
+    local sonic="$BASE_PATH/patches/fullcone-sonic"
     install -Dm644 "$BASE_PATH/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch" \
         "$BUILD_DIR/package/libs/libnftnl/patches/001-libnftnl-add-fullcone-expression-support.patch"
     install -Dm644 "$BASE_PATH/patches/fullcone/002-nftables-add-fullcone-expression-support.patch" \
         "$BUILD_DIR/package/network/utils/nftables/patches/002-nftables-add-fullcone-expression-support.patch"
-    install -Dm644 "$BASE_PATH/patches/fullcone/001-firewall4-add-support-for-fullcone-nat.patch" \
-        "$BUILD_DIR/package/network/config/firewall4/patches/001-firewall4-add-support-for-fullcone-nat.patch"
-    if [ -d "$BUILD_DIR/feeds/small8/fullconenat-nft" ]; then
-        install -Dm644 "$BASE_PATH/patches/fullcone/011-honour-port-range-and-flags.patch" \
-            "$BUILD_DIR/feeds/small8/fullconenat-nft/patches/011-honour-port-range-and-flags.patch"
+    install -Dm644 "$sonic/firewall4/001-sonic-fullcone.patch" \
+        "$BUILD_DIR/package/network/config/firewall4/patches/001-sonic-fullcone.patch"
+    install -Dm644 "$sonic/firewall4/002-default-enable-fullcone.patch" \
+        "$BUILD_DIR/package/network/config/firewall4/patches/002-default-enable-fullcone.patch"
+    local kp
+    for kp in 984-add-sonic-fullcone-support.patch \
+              985-add-sonic-fullcone-to-ipt.patch \
+              986-add-sonic-fullcone-to-nft.patch; do
+        install -Dm644 "$sonic/kernel/$kp" \
+            "$BUILD_DIR/target/linux/generic/hack-7.3/$kp"
+    done
+    local gcfg="$BUILD_DIR/target/linux/generic/config-7.3"
+    if [ -f "$gcfg" ] && ! grep -q 'CONFIG_NF_NAT_FULLCONE' "$gcfg"; then
+        echo '# CONFIG_NF_NAT_FULLCONE is not set' >> "$gcfg"
     fi
+    install -Dm644 "$sonic/package/fullconenat-sonic/Makefile" \
+        "$BUILD_DIR/package/network/utils/fullconenat-sonic/Makefile"
+    install -Dm755 "$sonic/package/fullconenat-sonic/files/90-fullconenat-sonic" \
+        "$BUILD_DIR/package/network/utils/fullconenat-sonic/files/90-fullconenat-sonic"
 }
 
 # ppenss 用 stock LuCI feed, 没有 immortalwrt 的状态页 CPU/温度显示

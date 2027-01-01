@@ -176,19 +176,39 @@ grep -Fxq 'CONFIG_PACKAGE_luci-app-vlmcsd=y' "$PP" || fail "ppenss 缺 luci-app-
 # 写 plain autocore 会被 defconfig 丢弃
 grep -Fxq 'CONFIG_PACKAGE_autocore-arm=y' "$PP" || fail "ppenss 缺 autocore-arm"
 ! grep -Fxq 'CONFIG_PACKAGE_autocore=y' "$PP" || fail "ppenss 不应写 plain autocore (会被 defconfig 丢弃)"
-grep -Fxq 'CONFIG_PACKAGE_kmod-nft-fullcone=y' "$PP" || fail "ppenss 缺 kmod-nft-fullcone"
+# sonic FullCone (TCP+UDP): 选 fullconenat-sonic, 旧 UDP-only 外置
+# 模块 kmod-nft-fullcone 同名表达式互斥必须关
+grep -Fxq 'CONFIG_PACKAGE_fullconenat-sonic=y' "$PP" || fail "ppenss 缺 fullconenat-sonic"
+grep -Fxq '# CONFIG_PACKAGE_kmod-nft-fullcone is not set' "$PP" || fail "ppenss 未关 kmod-nft-fullcone (与 sonic 互斥)"
 grep -Fq 'fix_vlmcsd_mirror_hash' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_vlmcsd_mirror_hash"
 grep -Fq 'e7417aa33ebd6a2a9f2c0e5831b1db02d1b9141ef40f3f660c66f3228184d4b3' wrt_core/modules/packages.sh || fail "fix_vlmcsd_mirror_hash 的 .tar.zst hash 不对"
 grep -Fq 'fix_vlmcsd_mirror_hash' wrt_core/update.sh || fail "update.sh 未调用 fix_vlmcsd_mirror_hash"
 grep -Fq 'add_fullcone_support' wrt_core/modules/packages.sh || fail "packages.sh 缺 add_fullcone_support"
 grep -Fq 'add_fullcone_support' wrt_core/update.sh || fail "update.sh 未调用 add_fullcone_support"
 for p in 001-libnftnl-add-fullcone-expression-support.patch \
-         002-nftables-add-fullcone-expression-support.patch \
-         001-firewall4-add-support-for-fullcone-nat.patch \
-         011-honour-port-range-and-flags.patch; do
+         002-nftables-add-fullcone-expression-support.patch; do
     [ -s "wrt_core/patches/fullcone/$p" ] || fail "缺 fullcone 补丁 $p"
     grep -Fq "$p" wrt_core/modules/packages.sh || fail "add_fullcone_support 未安装补丁 $p"
 done
+for p in kernel/984-add-sonic-fullcone-support.patch \
+         kernel/985-add-sonic-fullcone-to-ipt.patch \
+         kernel/986-add-sonic-fullcone-to-nft.patch \
+         firewall4/001-sonic-fullcone.patch \
+         firewall4/002-default-enable-fullcone.patch \
+         package/fullconenat-sonic/Makefile \
+         package/fullconenat-sonic/files/90-fullconenat-sonic; do
+    [ -s "wrt_core/patches/fullcone-sonic/$p" ] || fail "缺 sonic fullcone 文件 $p"
+    grep -Fq "$(basename "$p")" wrt_core/modules/packages.sh || fail "add_fullcone_support 未安装 $p"
+done
+grep -Fq 'hack-7.3' wrt_core/modules/packages.sh || fail "sonic 内核补丁未装入 hack-7.3"
+grep -Fq '# CONFIG_NF_NAT_FULLCONE is not set' wrt_core/modules/packages.sh || fail "generic config-7.3 未登记 NF_NAT_FULLCONE (hack 205 会 abort)"
+! grep -Eq '^  DEPENDS:=.*LINUX_6_18' wrt_core/patches/fullcone-sonic/package/fullconenat-sonic/Makefile || fail "fullconenat-sonic 仍有 LINUX_6_18 门控 (7.3 会被 defconfig 丢弃)"
+! grep -Eq '^KCONFIG:=.*UDPLITE' wrt_core/patches/fullcone-sonic/package/fullconenat-sonic/Makefile || fail "fullconenat-sonic 仍选 7.x 已移除的 UDPLITE"
+grep -Fq 'CONFIG_NF_NAT_FULLCONE=y' wrt_core/patches/fullcone-sonic/package/fullconenat-sonic/Makefile || fail "fullconenat-sonic KCONFIG 未开 NF_NAT_FULLCONE"
+! grep -Fq 'udplite' wrt_core/patches/fullcone-sonic/firewall4/001-sonic-fullcone.patch || fail "fw4 sonic 模板仍含 udplite (7.3 nft 不认, 规则加载失败)"
+grep -Fq 'ct status dnat' wrt_core/patches/fullcone-sonic/firewall4/001-sonic-fullcone.patch || fail "fw4 sonic 补丁缺 ct status dnat 放行"
+grep -Fq '/usr/share/fullconenat-sonic/version' wrt_core/patches/luci-ppenss.patch || fail "luci fullcone 特性探测未指向 sonic 标记文件"
+! grep -Fq 'fullcone6' wrt_core/patches/luci-ppenss.patch || fail "luci 仍有 sonic 不认的 fullcone6 开关"
 grep -Fq 'patch_luci_ppenss' wrt_core/modules/packages.sh || fail "packages.sh 缺 patch_luci_ppenss"
 grep -Fq 'patch_luci_ppenss' wrt_core/update.sh || fail "update.sh 未调用 patch_luci_ppenss"
 [ -s wrt_core/patches/luci-ppenss.patch ] || fail "缺 luci-ppenss.patch"
@@ -226,10 +246,9 @@ grep -Fq 'make download 失败, 重试一次' build.sh || fail "build.sh make do
 grep -Fq 'b/src/Makefile.in' wrt_core/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch || fail "libnftnl fullcone 补丁未同步改 Makefile.in (会触发 automake 重新生成)"
 grep -Fq 'expr/fullcone.lo' wrt_core/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch || fail "libnftnl Makefile.in 补丁缺 fullcone.lo"
 [ "$(grep -n '^--- a/src/' wrt_core/patches/fullcone/001-libnftnl-add-fullcone-expression-support.patch | tail -1 | cut -d: -f2)" = "--- a/src/Makefile.in" ] || fail "libnftnl Makefile.in 补丁段不在末尾 (mtime 顺序保证失效)"
-# 3. fullconenat-nft git 源 .tar.zst hash
-grep -Fq 'fix_fullconenat_nft_mirror_hash' wrt_core/modules/packages.sh || fail "packages.sh 缺 fix_fullconenat_nft_mirror_hash"
-grep -Fq '4f9d14d0b00ae1bad80d322b26d3feb22f769d67a814a99559321ced933e115a' wrt_core/modules/packages.sh || fail "fix_fullconenat_nft_mirror_hash 的 .tar.zst hash 不对"
-grep -Fq 'fix_fullconenat_nft_mirror_hash' wrt_core/update.sh || fail "update.sh 未调用 fix_fullconenat_nft_mirror_hash"
+# 3. sonic 替换后旧 kmod-nft-fullcone 的 hash 修复已删, 不许回潮
+! grep -Fq 'fix_fullconenat_nft_mirror_hash' wrt_core/modules/packages.sh || fail "旧 fix_fullconenat_nft_mirror_hash 未删"
+! grep -Fq 'fix_fullconenat_nft_mirror_hash' wrt_core/update.sh || fail "update.sh 仍调用旧 fix_fullconenat_nft_mirror_hash"
 # 4. lean vlmcsd 必须传 NOCACHE CC (ccache 前缀撑破 -DVLMCSD_COMPILER)
 grep -Fq 'other/lean/vlmcsd/Makefile' wrt_core/modules/packages.sh || fail "fix_vlmcsd 未处理实际安装的 lean vlmcsd"
 grep -Fq 'MAKE_FLAGS += CC="$(TARGET_CC_NOCACHE)"' wrt_core/modules/packages.sh || fail "lean vlmcsd 未补 TARGET_CC_NOCACHE"
