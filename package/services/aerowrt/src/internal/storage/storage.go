@@ -51,7 +51,7 @@ func (s *Storage) DefaultData() *StoreData {
 			DNSMode:             model.DNSModeMosDNS,
 			MosDNSPort:          5335,
 			HttpPort:            9099,
-			TestURL:             "https://www.gstatic.com/generate_204",
+			TestURL:             "https://cp.cloudflare.com/generate_204",
 			StrategyMode:        "manual",
 			UrlTestIntervalMins: 10,
 			AutoUpdateSubHours:  0,

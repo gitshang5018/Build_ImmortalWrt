@@ -87,7 +87,7 @@ export function NodesPage(): JSX.Element {
     // Alt+点击：弹出自定义测速 URL 输入（与旧版隐藏功能一致）
     let testUrl: string | undefined;
     if (e.altKey) {
-      const input = window.prompt('请输入自定义测速 URL', 'https://www.gstatic.com/generate_204');
+      const input = window.prompt('请输入自定义测速 URL', 'https://cp.cloudflare.com/generate_204');
       if (input === null) return;
       testUrl = input.trim() || undefined;
     }

@@ -60,7 +60,9 @@ func NewServer(settings model.SystemSettings) *Server {
 		nodes:         make([]model.Node, 0),
 		groups:        make([]model.OutboundGroup, 0),
 		subscriptions: make([]model.Subscription, 0),
-		pinger:        pinger.NewPinger(3500 * time.Millisecond),
+		// 6s: HE IPv6 入口节点握手多 RTT, 实机 delay 常见 1-3.6s,
+		// 旧 3.5s 把能通的节点也测成失败 (2027-01-01 实机)
+		pinger:        pinger.NewPinger(6 * time.Second),
 		updater:       updater.NewUpdater(),
 		supervisor:    core.NewSupervisor("", ""),
 		sessions:      make(map[string]time.Time),
@@ -242,9 +244,10 @@ func (s *Server) LoadFromStorage() error {
 		s.settings.MosDNSPort = data.Settings.MosDNSPort
 	}
 	if data.Settings.TestURL != "" {
-		s.settings.TestURL = data.Settings.TestURL
+		// 存量 http 测速地址迁移为 https (核心对 http 改测 gstatic)
+		s.settings.TestURL = pinger.NormalizeTestURL(data.Settings.TestURL)
 		if s.pinger != nil {
-			s.pinger.TestURL = data.Settings.TestURL
+			s.pinger.TestURL = s.settings.TestURL
 		}
 	}
 	if data.Settings.StrategyMode != "" {
@@ -296,7 +299,9 @@ func (s *Server) LoadFromStorage() error {
 	// 内核级 CN 绕过写死常开: 存量 store 的旧值忽略并迁移为 true
 	cnBypassOn := true
 	s.settings.KernelCNBypass = &cnBypassOn
-	s.settings.XrayCore = data.Settings.XrayCore
+	s.settings.SidecarFallback = data.Settings.SidecarFallback
+	// 原生单核模式下 xray 不启用: 清掉存量 xray_core 残留, 界面与实际一致
+	s.settings.XrayCore = data.Settings.XrayCore && data.Settings.SidecarFallback
 	if data.Settings.InboundMode == "tproxy" || data.Settings.InboundMode == "tun" {
 		s.settings.InboundMode = data.Settings.InboundMode
 	}
@@ -1246,7 +1251,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		trimmed := strings.TrimSpace(req.TestURL)
 		// 仅接受 http/https URL；其他无用字符（如终端高亮码、@url: 前缀、反引号包裹）一律拒绝
 		if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") {
-			s.settings.TestURL = trimmed
+			s.settings.TestURL = pinger.NormalizeTestURL(trimmed)
 			if s.pinger != nil {
 				s.pinger.TestURL = s.settings.TestURL
 			}
@@ -1305,7 +1310,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	// 内核级 CN 绕过写死常开: 请求里的旧字段忽略, 恒存 true
 	cnBypassOn := true
 	s.settings.KernelCNBypass = &cnBypassOn
-	s.settings.XrayCore = req.XrayCore
+	s.settings.SidecarFallback = req.SidecarFallback
+	// 原生单核模式下 xray 不启用: 回退关时一并清 xray_core, 不留残留状态
+	s.settings.XrayCore = req.XrayCore && req.SidecarFallback
 	if req.InboundMode == "tproxy" || req.InboundMode == "tun" {
 		s.settings.InboundMode = req.InboundMode
 	}

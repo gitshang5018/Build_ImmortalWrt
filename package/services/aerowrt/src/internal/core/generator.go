@@ -867,9 +867,13 @@ func (g *Generator) buildOutbounds(settings model.SystemSettings, nodes []model.
 		allTags = append(allTags, n.Tag)
 	}
 
-	testURL := settings.TestURL
-	if !strings.HasPrefix(testURL, "http://") && !strings.HasPrefix(testURL, "https://") {
-		testURL = "https://www.gstatic.com/generate_204"
+	// 与 pinger.NormalizeTestURL 一致: http 升 https (核心 delay 接口对
+	// http 参数改测 gstatic), 非 http(s) 回落 https cp.cloudflare.com
+	testURL := strings.TrimSpace(settings.TestURL)
+	if strings.HasPrefix(testURL, "http://") {
+		testURL = "https://" + strings.TrimPrefix(testURL, "http://")
+	} else if !strings.HasPrefix(testURL, "https://") {
+		testURL = "https://cp.cloudflare.com/generate_204"
 	}
 	intervalMins := settings.UrlTestIntervalMins
 	if intervalMins <= 0 {

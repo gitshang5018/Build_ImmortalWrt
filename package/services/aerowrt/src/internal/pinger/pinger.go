@@ -15,14 +15,35 @@ import (
 type Pinger struct {
 	Timeout   time.Duration
 	ClashAddr string // 例如 "127.0.0.1:9090"
-	TestURL   string // 测速目标，如 "http://cp.cloudflare.com/generate_204"
+	TestURL   string // 测速目标，如 "https://cp.cloudflare.com/generate_204"
+}
+
+// DefaultTestURL 测速默认目标。必须用 https: sing-box Clash API 的 delay
+// 接口会把 http:// 的 url 参数静默清空、改测 https://www.gstatic.com/
+// generate_204 (experimental/clashapi getProxyDelay), gstatic 经各节点
+// 服务端路由 (谷歌走 US 链等) 又慢又常失败, 表现为测速全失败而实际
+// 流量正常 (2027-01-01 路由器实机: http cp 5/18 通, https cp 13/18 通)。
+const DefaultTestURL = "https://cp.cloudflare.com/generate_204"
+
+// NormalizeTestURL 把测速 URL 归一化为核心真正会测的地址:
+// http:// 一律升 https:// (核心对 http 参数不测原址、改测 gstatic,
+// 升 https 至少测的是用户填的那个主机); 非 http(s) 回落默认。
+func NormalizeTestURL(raw string) string {
+	u := strings.TrimSpace(raw)
+	if strings.HasPrefix(u, "http://") {
+		return "https://" + strings.TrimPrefix(u, "http://")
+	}
+	if strings.HasPrefix(u, "https://") {
+		return u
+	}
+	return DefaultTestURL
 }
 
 func NewPinger(timeout time.Duration) *Pinger {
 	return &Pinger{
 		Timeout:   timeout,
 		ClashAddr: "127.0.0.1:9090",
-		TestURL:   "http://cp.cloudflare.com/generate_204",
+		TestURL:   DefaultTestURL,
 	}
 }
 
@@ -44,7 +65,7 @@ func (p *Pinger) PingNodeWithURL(node model.Node, overrideURL string) (int64, st
 		tag = node.ID
 	}
 	if p.ClashAddr != "" && tag != "" {
-		delay, err := p.pingViaClashWithURL(tag, overrideURL)
+		delay, err := p.pingViaClashWithURL(tag, NormalizeTestURL(overrideURL))
 		if err == nil {
 			return delay, "URL-Test"
 		}
@@ -72,12 +93,8 @@ func (p *Pinger) PingNodeWithDetail(node model.Node) (int64, string) {
 }
 
 func (p *Pinger) pingViaClashWithErr(tag string) (int64, error) {
-	testURL := p.TestURL
-	// 健壮性：拒绝任何非 http(s) 的 TestURL（防止 store.json 被异常污染）
-	if !strings.HasPrefix(testURL, "http://") && !strings.HasPrefix(testURL, "https://") {
-		testURL = "http://cp.cloudflare.com/generate_204"
-	}
-	return p.pingViaClashWithURL(tag, testURL)
+	// 健壮性：非 http(s) 回落默认, http 升 https (见 NormalizeTestURL)
+	return p.pingViaClashWithURL(tag, NormalizeTestURL(p.TestURL))
 }
 
 // pingViaClashWithURL 通过 Sing-box Clash API 用指定 URL 测速节点 tag

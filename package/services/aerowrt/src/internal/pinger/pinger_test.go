@@ -35,3 +35,22 @@ func TestPingerBatch(t *testing.T) {
 		t.Errorf("expected -1 (timeout/unreachable) for n2, got %d", results["n2"])
 	}
 }
+
+func TestNormalizeTestURL(t *testing.T) {
+	// 核心 delay 接口对 http:// 参数改测 gstatic, 必须升 https
+	cases := map[string]string{
+		"http://cp.cloudflare.com/generate_204":  "https://cp.cloudflare.com/generate_204",
+		"https://cp.cloudflare.com/generate_204": "https://cp.cloudflare.com/generate_204",
+		" http://example.com/204 ":               "https://example.com/204",
+		"":                                       DefaultTestURL,
+		"ftp://example.com":                      DefaultTestURL,
+	}
+	for in, want := range cases {
+		if got := NormalizeTestURL(in); got != want {
+			t.Errorf("NormalizeTestURL(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if NewPinger(time.Second).TestURL != DefaultTestURL {
+		t.Errorf("default TestURL should be https cp.cloudflare.com")
+	}
+}

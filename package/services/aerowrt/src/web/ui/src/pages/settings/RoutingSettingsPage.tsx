@@ -89,7 +89,8 @@ export function RoutingSettingsPage(): JSX.Element {
             <ToggleRow
               title="VLESS 等节点走 xray 核心（仅回退模式）"
               description="仅 sidecar 回退模式生效：开启后 VLESS/VMess/Trojan 节点由 xray 进程承载；回退模式下 xhttp 与 HY2 无论此开关都强制走 xray。默认关闭"
-              checked={Boolean(form.xray_core)}
+              checked={Boolean(form.sidecar_fallback) && Boolean(form.xray_core)}
+              disabled={!form.sidecar_fallback}
               onChange={(v) => set('xray_core', v)}
               label="VLESS 等节点走 xray 核心（仅回退模式）"
             />
@@ -104,7 +105,7 @@ export function RoutingSettingsPage(): JSX.Element {
             <TextInput
               value={form.test_url}
               onChange={(e) => set('test_url', e.target.value)}
-              placeholder="https://www.gstatic.com/generate_204"
+              placeholder="https://cp.cloudflare.com/generate_204"
             />
           </Field>
           <Field label="自动测速间隔">
