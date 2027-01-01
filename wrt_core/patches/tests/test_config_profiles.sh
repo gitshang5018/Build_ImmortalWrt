@@ -195,8 +195,10 @@ for p in kernel/984-add-sonic-fullcone-support.patch \
          kernel/986-add-sonic-fullcone-to-nft.patch \
          firewall4/001-sonic-fullcone.patch \
          firewall4/002-default-enable-fullcone.patch \
+         firewall4/003-fullcone-src-subnets-counter.patch \
          package/fullconenat-sonic/Makefile \
-         package/fullconenat-sonic/files/90-fullconenat-sonic; do
+         package/fullconenat-sonic/files/90-fullconenat-sonic \
+         package/fullconenat-sonic/files/fullcone-stats; do
     [ -s "wrt_core/patches/fullcone-sonic/$p" ] || fail "缺 sonic fullcone 文件 $p"
     grep -Fq "$(basename "$p")" wrt_core/modules/packages.sh || fail "add_fullcone_support 未安装 $p"
 done
@@ -213,6 +215,15 @@ grep -Fq 'patch_luci_ppenss' wrt_core/modules/packages.sh || fail "packages.sh �
 grep -Fq 'patch_luci_ppenss' wrt_core/update.sh || fail "update.sh 未调用 patch_luci_ppenss"
 [ -s wrt_core/patches/luci-ppenss.patch ] || fail "缺 luci-ppenss.patch"
 grep -Fq 'getCPUInfo' wrt_core/patches/luci-ppenss.patch || fail "luci-ppenss.patch 缺 getCPUInfo (状态页 CPU 显示)"
+# fullcone_src 段限制 + 命中计数器
+grep -Fq 'fullcone_src' wrt_core/patches/fullcone-sonic/firewall4/003-fullcone-src-subnets-counter.patch || fail "003 补丁缺 fullcone_src 段限制"
+grep -Fq "list   fullcone_src" wrt_core/patches/fullcone-sonic/firewall4/003-fullcone-src-subnets-counter.patch || fail "003 补丁默认配置缺 fullcone_src 段"
+grep -Fq '10.10.10.0/24' wrt_core/patches/fullcone-sonic/firewall4/003-fullcone-src-subnets-counter.patch || fail "003 补丁默认段不是 10.10.10.0/24"
+grep -Fq 'counter fullcone' wrt_core/patches/fullcone-sonic/firewall4/003-fullcone-src-subnets-counter.patch || fail "003 补丁 fullcone 规则缺 nft counter"
+grep -Fq 'fullcone_src=10.10.10.0/24' wrt_core/patches/fullcone-sonic/package/fullconenat-sonic/files/90-fullconenat-sonic || fail "uci-defaults 未给新启用 wan 设默认 fullcone_src"
+grep -Fq 'fullcone-stats' wrt_core/patches/fullcone-sonic/package/fullconenat-sonic/Makefile || fail "fullconenat-sonic 包未安装 fullcone-stats"
+grep -Fq 'fullcone_src' wrt_core/patches/luci-ppenss.patch || fail "luci 缺 fullcone_src 段列表"
+grep -Fq 'getFullconeStats' wrt_core/patches/luci-ppenss.patch || fail "luci 缺 getFullconeStats 计数显示"
 grep -Fq 'Enable FullCone NAT' wrt_core/patches/luci-ppenss.patch || fail "luci-ppenss.patch 缺 FullCone 开关"
 grep -Fq 'feeds install -p small8 -f autocore' wrt_core/modules/packages.sh || fail "install_small8 未对 ppenss 装 autocore"
 grep -Fq 'feeds/small8/lean/autocore/files/arm/sbin' wrt_core/modules/system.sh || fail "fix_default_set 未处理 ppenss feed autocore 真实路径 lean/autocore/files/arm/sbin (cpuinfo 同名冲突)"

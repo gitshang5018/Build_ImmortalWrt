@@ -1,0 +1,21 @@
+#!/bin/sh
+# FullCone hit counters from fw4 nft rules (counter statement added by
+# firewall4 003 patch). NAT chains only see the first packet of a
+# connection, so srcnat packets ~= mappings created/reused, dstnat
+# packets ~= inbound lookup attempts. Output:
+#   srcnat_packets srcnat_bytes dstnat_packets dstnat_bytes
+nft list table inet fw4 2>/dev/null | awk '
+	/fullcone NAT srcnat/ {
+		for (i = 1; i <= NF; i++) {
+			if ($i == "packets") sp += $(i + 1)
+			if ($i == "bytes") sb += $(i + 1)
+		}
+	}
+	/fullcone NAT dstnat/ {
+		for (i = 1; i <= NF; i++) {
+			if ($i == "packets") dp += $(i + 1)
+			if ($i == "bytes") db += $(i + 1)
+		}
+	}
+	END { printf "%d %d %d %d\n", sp, sb, dp, db }
+'

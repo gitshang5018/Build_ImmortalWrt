@@ -999,10 +999,13 @@ fix_vlmcsd_mirror_hash() {
 #   package/network/utils/: 已去 @LINUX_6_18 门控与
 #   CONFIG_NF_CT_PROTO_UDPLITE (7.x 已移除 UDP-Lite), 带
 #   uci-defaults 转换脚本 (defaults/zone fullcone 置 1)。
-# - firewall4 sonic 补丁 001+002: defaults.fullcone 与
+# - firewall4 sonic 补丁 001+002+003: defaults.fullcone 与
 #   zone.fullcone 双开关, 入站反查排在显式端口转发/UPnP 之后,
 #   input 链只放行显式转发 (ct status dnat 按原目标匹配),
-#   默认 WAN 开。zone-masq 模板已删 udplite (7.3 nft 不认该
+#   默认 WAN 开; 003 加 zone.fullcone_src 段限制 (默认
+#   10.10.10.0/24, 空=不限, 入站 EIF 不限源) 与 fullcone
+#   规则 nft counter (fullcone-stats 读数, LuCI 显示)。
+#   zone-masq 模板已删 udplite (7.3 nft 不认该
 #   l4proto 名, 留着规则加载直接失败)。
 # - libnftnl/nftables 沿用 patches/fullcone/ 的表达式补丁:
 #   属性 ABI 与 sonic 版一致, 且已在 ppenss 树编译验证
@@ -1022,6 +1025,8 @@ add_fullcone_support() {
         "$BUILD_DIR/package/network/config/firewall4/patches/001-sonic-fullcone.patch"
     install -Dm644 "$sonic/firewall4/002-default-enable-fullcone.patch" \
         "$BUILD_DIR/package/network/config/firewall4/patches/002-default-enable-fullcone.patch"
+    install -Dm644 "$sonic/firewall4/003-fullcone-src-subnets-counter.patch" \
+        "$BUILD_DIR/package/network/config/firewall4/patches/003-fullcone-src-subnets-counter.patch"
     local kp
     for kp in 984-add-sonic-fullcone-support.patch \
               985-add-sonic-fullcone-to-ipt.patch \
@@ -1037,6 +1042,8 @@ add_fullcone_support() {
         "$BUILD_DIR/package/network/utils/fullconenat-sonic/Makefile"
     install -Dm755 "$sonic/package/fullconenat-sonic/files/90-fullconenat-sonic" \
         "$BUILD_DIR/package/network/utils/fullconenat-sonic/files/90-fullconenat-sonic"
+    install -Dm755 "$sonic/package/fullconenat-sonic/files/fullcone-stats" \
+        "$BUILD_DIR/package/network/utils/fullconenat-sonic/files/fullcone-stats"
 }
 
 # ppenss 用 stock LuCI feed, 没有 immortalwrt 的状态页 CPU/温度显示
@@ -1050,7 +1057,7 @@ add_fullcone_support() {
 patch_luci_ppenss() {
     local luci_dir="$BUILD_DIR/feeds/luci"
     [ -d "$luci_dir" ] || return 0
-    if grep -q 'getCPUInfo' "$luci_dir/modules/luci-base/root/usr/share/rpcd/ucode/luci" 2>/dev/null; then
+    if grep -q 'getFullconeStats' "$luci_dir/modules/luci-base/root/usr/share/rpcd/ucode/luci" 2>/dev/null; then
         return 0
     fi
     echo "正在给 LuCI 打 ppenss 补丁 (状态页 CPU/温度 + FullCone 开关)..."

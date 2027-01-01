@@ -1,0 +1,96 @@
+Subject: [PATCH] firewall4: fullcone_src subnet restriction and counters
+
+zone option fullcone_src (list) restricts which source subnets create
+fullcone mappings; empty means unrestricted. Inbound EIF lookup stays
+unrestricted. Default WAN config restricts to 10.10.10.0/24.
+Add nft counter to fullcone srcnat/dstnat rules for hit statistics
+(NAT chains only see first packet of a connection).
+
+diff --git a/root/etc/config/firewall b/root/etc/config/firewall
+index 4fcd6e4..0db8fd6 100644
+--- a/root/etc/config/firewall
++++ b/root/etc/config/firewall
+@@ -23,6 +23,7 @@ config zone
+ 	option forward		DROP
+ 	option masq		1
+ 	option fullcone		1
++	list   fullcone_src	'10.10.10.0/24'
+ 	option mtu_fix		1
+ 
+ config forwarding
+diff --git a/root/usr/share/firewall4/templates/ruleset.uc b/root/usr/share/firewall4/templates/ruleset.uc
+index f24a447..322d36d 100644
+--- a/root/usr/share/firewall4/templates/ruleset.uc
++++ b/root/usr/share/firewall4/templates/ruleset.uc
+@@ -356,7 +356,9 @@ table inet fw4 {
+ {%    for (let saddrs in zone.masq4_src_subnets): %}
+ {%     for (let daddrs in zone.masq4_dest_subnets): %}
+ {%      if (zone.fullcone): %}
+-		{%+ include("zone-masq.uc", { fw4, zone, family: 4, direction: "srcnat", saddrs, daddrs }) %}
++{%       for (let fsaddrs in (zone.fullcone4_src_subnets ?? [null])): %}
++		{%+ include("zone-masq.uc", { fw4, zone, family: 4, direction: "srcnat", saddrs, fsaddrs, daddrs }) %}
++{%       endfor %}
+ {%      endif %}
+ 		{%+ include("zone-masq.uc", { fw4, zone, family: 4, direction: "masquerade", saddrs, daddrs }) %}
+ {%     endfor %}
+@@ -366,7 +368,9 @@ table inet fw4 {
+ {%    for (let saddrs in zone.masq6_src_subnets): %}
+ {%     for (let daddrs in zone.masq6_dest_subnets): %}
+ {%      if (zone.fullcone): %}
+-		{%+ include("zone-masq.uc", { fw4, zone, family: 6, direction: "srcnat", saddrs, daddrs }) %}
++{%       for (let fsaddrs in (zone.fullcone6_src_subnets ?? [null])): %}
++		{%+ include("zone-masq.uc", { fw4, zone, family: 6, direction: "srcnat", saddrs, fsaddrs, daddrs }) %}
++{%       endfor %}
+ {%      endif %}
+ 		{%+ include("zone-masq.uc", { fw4, zone, family: 6, direction: "masquerade", saddrs, daddrs }) %}
+ {%     endfor %}
+diff --git a/root/usr/share/firewall4/templates/zone-masq.uc b/root/usr/share/firewall4/templates/zone-masq.uc
+index 868f952..9101cf5 100644
+--- a/root/usr/share/firewall4/templates/zone-masq.uc
++++ b/root/usr/share/firewall4/templates/zone-masq.uc
+@@ -10,8 +10,14 @@ meta nfproto {{ fw4.nfproto(family) }} {%+ if (saddrs && saddrs[0]): -%}
+ 	{{ fw4.ipproto(family) }} daddr != {{ fw4.set(map(daddrs[1], fw4.cidr)) }} {%+ endif -%}
+ {%+ for (let a in (daddrs ? daddrs[2] : [])): -%}
+ 	{{ fw4.ipproto(family) }} daddr & {{ a.mask }} {{ a.invert ? '!=' : '==' }} {{ a.addr }} {%+ endfor -%}
++{%+ if (direction == "srcnat" && fsaddrs && fsaddrs[0]): -%}
++	{{ fw4.ipproto(family) }} saddr {{ fw4.set(map(fsaddrs[0], fw4.cidr)) }} {%+ endif -%}
++{%+ if (direction == "srcnat" && fsaddrs && fsaddrs[1]): -%}
++	{{ fw4.ipproto(family) }} saddr != {{ fw4.set(map(fsaddrs[1], fw4.cidr)) }} {%+ endif -%}
++{%+ for (let a in (direction == "srcnat" && fsaddrs ? fsaddrs[2] : [])): -%}
++	{{ fw4.ipproto(family) }} saddr & {{ a.mask }} {{ a.invert ? '!=' : '==' }} {{ a.addr }} {%+ endfor -%}
+ {%+ if (direction == "masquerade"): -%}
+ masquerade comment "!fw4: Masquerade {{ fw4.nfproto(family, true) }} {{ zone.name }} traffic"
+ {%+ else -%}
+-meta l4proto { tcp, udp, sctp } fullcone{{ direction == "srcnat" ? ' to :1024-65535' : '' }} comment "!fw4: {{ zone.name }} {{ fw4.nfproto(family, true) }} fullcone NAT {{ direction }}"
++meta l4proto { tcp, udp, sctp } counter fullcone{{ direction == "srcnat" ? ' to :1024-65535' : '' }} comment "!fw4: {{ zone.name }} {{ fw4.nfproto(family, true) }} fullcone NAT {{ direction }}"
+ {%+ endif -%}
+diff --git a/root/usr/share/ucode/fw4.uc b/root/usr/share/ucode/fw4.uc
+index a770d6e..ffda346 100644
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -2443,6 +2443,7 @@ return {
+ 			masq6: [ "bool" ],
+ 
+ 			fullcone: [ "bool" ],
++			fullcone_src: [ "network", null, PARSE_LIST ],
+ 
+ 			extra: [ "string", null, UNSUPPORTED ],
+ 			extra_src: [ "string", null, UNSUPPORTED ],
+@@ -2653,6 +2654,17 @@ return {
+ 		zone.masq6_src_subnets = subnets_group_by_masking(masq_src_subnets[1]);
+ 		zone.masq6_dest_subnets = subnets_group_by_masking(masq_dest_subnets[1]);
+ 
++		/* fullcone_src restricts which source subnets create fullcone
++		 * mappings; empty means unrestricted (same as masq_src).
++		 * Inbound EIF lookup stays unrestricted by design. */
++		let fullcone_src_subnets = subnets_split_af(zone.fullcone_src);
++		zone.fullcone4_src_subnets = length(to_array(zone.fullcone_src))
++			? (fullcone_src_subnets[0] ? subnets_group_by_masking(fullcone_src_subnets[0]) : [])
++			: null;
++		zone.fullcone6_src_subnets = length(to_array(zone.fullcone_src))
++			? (fullcone_src_subnets[1] ? subnets_group_by_masking(fullcone_src_subnets[1]) : [])
++			: null;
++
+ 		zone.sflags = {};
+ 		zone.sflags[zone.input] = true;
+ 

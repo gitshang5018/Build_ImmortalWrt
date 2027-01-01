@@ -26,6 +26,12 @@ convert() {
 		if [ "$type" = defaults ] || [ "$(get_bool "$old")" = 1 ] ||
 		   { [ "$name" = wan ] && [ "$masq" = 1 ]; }; then
 			edit set "firewall.$sid.fullcone=1"
+			# Newly enabled WAN zone: restrict mapping creation to
+			# the LAN subnet by default (editable in LuCI).
+			if [ "$name" = wan ] && [ "$masq" = 1 ] &&
+			   ! uci -c "${UCI_CONFIG_DIR:-/etc/config}" -q get "firewall.$sid.fullcone_src" >/dev/null; then
+				edit add_list "firewall.$sid.fullcone_src=10.10.10.0/24"
+			fi
 		fi
 	fi
 	if uci -c "${UCI_CONFIG_DIR:-/etc/config}" -q get "firewall.$sid.fullcone6" >/dev/null; then

@@ -1,6 +1,80 @@
+diff --git a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+index c0db51c..01c476b 100644
+--- a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
++++ b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+@@ -15,10 +15,17 @@ return view.extend({
+ 		expect: { result: [] }
+ 	}),
+ 
++	callFullconeStats: rpc.declare({
++		object: 'luci',
++		method: 'getFullconeStats',
++		expect: { '': {} }
++	}),
++
+ 	load() {
+ 		return Promise.all([
+ 			this.callConntrackHelpers(),
+-			firewall.getDefaults()
++			firewall.getDefaults(),
++			L.hasSystemFeature('fullcone') ? this.callFullconeStats() : Promise.resolve({})
+ 		]);
+ 	},
+ 
+@@ -29,7 +36,7 @@ return view.extend({
+ 			return this.renderZones(data);
+ 	},
+ 
+-	renderZones([ctHelpers, fwDefaults]) {
++	renderZones([ctHelpers, fwDefaults, fullconeStats]) {
+ 		let m, s, o, out;
+ 		const fw4 = L.hasSystemFeature('firewall4');
+ 
+@@ -55,6 +62,18 @@ return view.extend({
+ 		};
+ 
+ 		o = s.option(form.Flag, 'drop_invalid', _('Drop invalid packets'));
++		if (L.hasSystemFeature('fullcone')) {
++			o = s.option(form.Flag, 'fullcone', _('Enable FullCone NAT'));
++
++			o = s.option(form.DummyValue, '_fullcone_stats', _('FullCone counters'));
++			o.cfgvalue = function() {
++				if (!fullconeStats || fullconeStats.srcnat_packets == null)
++					return _('n/a');
++				return _('Outbound mappings: %d packets / %d bytes; inbound lookups: %d packets / %d bytes')
++					.format(fullconeStats.srcnat_packets, fullconeStats.srcnat_bytes,
++					        fullconeStats.dstnat_packets, fullconeStats.dstnat_bytes);
++			};
++		}
+ 
+ 		let p = [
+ 			s.option(form.ListValue, 'input', _('Input', 'firewall input')),
+@@ -287,6 +306,20 @@ return view.extend({
+ 		o.placeholder = '0.0.0.0/0';
+ 		o.modalonly = true;
+ 
++		if (fw4 && L.hasSystemFeature('fullcone')) {
++			o = s.taboption('advanced', form.Flag, 'fullcone', _('FullCone NAT'),
++				_('Create full cone mappings for outbound traffic on this zone (requires the global FullCone switch).'));
++			o.modalonly = true;
++
++			o = s.taboption('advanced', form.DynamicList, 'fullcone_src',
++				_('Restrict FullCone to given source subnets'),
++				_('Only these source subnets create full cone mappings; other traffic uses masquerading. Empty means unrestricted. Inbound lookups are not restricted.'));
++			o.datatype = 'list(neg(or(uciname,hostname,ipmask)))';
++			o.placeholder = '10.10.10.0/24';
++			o.modalonly = true;
++			o.depends('fullcone', '1');
++		}
++
+ 		o = s.taboption('conntrack', form.Flag, 'masq_allow_invalid', _('Allow "invalid" traffic'), _('Do not install extra rules to reject forwarded traffic with conntrack state <em>invalid</em>. This may be required for complex asymmetric route setups.'));
+ 		o.modalonly = true;
+ 
+diff --git a/modules/luci-base/root/usr/share/rpcd/ucode/luci b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+index a1c7964..64d4550 100644
 --- a/modules/luci-base/root/usr/share/rpcd/ucode/luci
 +++ b/modules/luci-base/root/usr/share/rpcd/ucode/luci
-@@ -213,6 +213,7 @@
+@@ -213,6 +213,7 @@ const methods = {
  				bonding:    access('/sys/module/bonding'),
  				mii_tool:   access('/usr/sbin/mii-tool'),
  				offloading: access('/sys/module/xt_FLOWOFFLOAD/refcnt') == true || access('/sys/module/nft_flow_offload/refcnt') == true,
@@ -8,7 +82,7 @@
  				br2684ctl:  access('/usr/sbin/br2684ctl') == true,
  				swconfig:   access('/sbin/swconfig') == true,
  				zram:       access('/sys/class/zram-control') == true,
-@@ -742,6 +743,66 @@
+@@ -742,6 +743,87 @@ const methods = {
  
  			return { result: dev_stats };
  		}
@@ -55,6 +129,27 @@
 +		}
 +	},
 +
++	getFullconeStats: {
++		call: function() {
++			if (!access('/usr/sbin/fullcone-stats'))
++				return {};
++
++			const fd = popen('/usr/sbin/fullcone-stats');
++			if (fd) {
++				let parts = split(trim(fd.read('all') || ''), /\s+/);
++				fd.close();
++				return {
++					srcnat_packets: int(parts[0]) || 0,
++					srcnat_bytes: int(parts[1]) || 0,
++					dstnat_packets: int(parts[2]) || 0,
++					dstnat_bytes: int(parts[3]) || 0
++				};
++			} else {
++				return {};
++			}
++		}
++	},
++
 +	getTempInfo: {
 +		call: function() {
 +			if (!access('/sbin/tempinfo'))
@@ -75,9 +170,11 @@
  	}
  };
  
+diff --git a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
+index e9d3c95..1d9b558 100644
 --- a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
 +++ b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/10_system.js
-@@ -25,6 +25,26 @@
+@@ -25,6 +25,26 @@ var callSystemInfo = rpc.declare({
  	method: 'info'
  });
  
@@ -104,7 +201,7 @@
  return baseclass.extend({
  	title: _('System'),
  
-@@ -41,8 +61,12 @@
+@@ -41,8 +61,12 @@ return baseclass.extend({
  	render: function(data) {
  		var boardinfo   = data[0],
  		    systeminfo  = data[1],
@@ -119,7 +216,7 @@
  
  		luciversion = luciversion.branch + ' ' + luciversion.revision;
  
-@@ -67,8 +91,8 @@
+@@ -67,8 +91,8 @@ return baseclass.extend({
  
  		var fields = [
  			_('Hostname'),         boardinfo.hostname,
@@ -130,7 +227,7 @@
  			_('Target Platform'),  (L.isObject(boardinfo.release) ? boardinfo.release.target : ''),
  			_('Firmware Version'), (L.isObject(boardinfo.release) ? boardinfo.release.description + ' / ' : '') + (luciversion || ''),
  			_('Kernel Version'),   boardinfo.kernel,
-@@ -78,8 +102,14 @@
+@@ -78,9 +102,15 @@ return baseclass.extend({
  				systeminfo.load[0] / 65535.0,
  				systeminfo.load[1] / 65535.0,
  				systeminfo.load[2] / 65535.0
@@ -138,23 +235,12 @@
 +			) : null,
 +			_('CPU usage (%)'),    cpuusage.cpuusage
  		];
-+
+ 
 +			if (tempinfo.tempinfo) {
 +				fields.splice(6, 0, _('Temperature'));
 +				fields.splice(7, 0, tempinfo.tempinfo);
 +			}
- 
++
  		var table = E('table', { 'class': 'table' });
  
---- a/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
-+++ b/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
-@@ -55,6 +55,9 @@
- 		};
- 
- 		o = s.option(form.Flag, 'drop_invalid', _('Drop invalid packets'));
-+		if (L.hasSystemFeature('fullcone')) {
-+			o = s.option(form.Flag, 'fullcone', _('Enable FullCone NAT'));
-+		}
- 
- 		let p = [
- 			s.option(form.ListValue, 'input', _('Input', 'firewall input')),
+ 		for (var i = 0; i < fields.length; i += 2) {
