@@ -967,10 +967,17 @@ fix_vlmcsd_mirror_hash() {
     # src/GNUmakefile 把 $(notdir $(CC)) 拼进 -DVLMCSD_COMPILER 定义,
     # 带空格的 CC 使定义被 shell 拆开, gcc 多出一个输入文件直接报错
     # (本地复刻: make CC="ccache gcc" 同样秒失败)。补 NOCACHE CC。
+    # 注意 lean 版原行是续行形式:
+    #   MAKE_FLAGS += \
+    #       -C $(PKG_BUILD_DIR)
+    # 替换时必须保留行尾反斜杠, 否则下一行 tab 开头的 -C 变成孤立
+    # recipe, Makefile 解析直接报 recipe commences before first
+    # target, vlmcsd 包不存在, 到 package/install 才因 luci-app-vlmcsd
+    # 依赖缺失失败 (run 53054462852)。
     local lean_mk="$BUILD_DIR/feeds/small8/other/lean/vlmcsd/Makefile"
     if [ -f "$lean_mk" ] && ! grep -q 'TARGET_CC_NOCACHE' "$lean_mk"; then
         echo "正在修复 lean vlmcsd 的 CC (去 ccache 前缀)..."
-        sed -i 's|^MAKE_FLAGS +=.*|MAKE_FLAGS += CC="$(TARGET_CC_NOCACHE)"|' "$lean_mk"
+        sed -i 's|^MAKE_FLAGS +=.*|MAKE_FLAGS += CC="$(TARGET_CC_NOCACHE)" \\|' "$lean_mk"
     fi
 }
 

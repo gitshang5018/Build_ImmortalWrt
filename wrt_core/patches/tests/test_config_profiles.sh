@@ -233,6 +233,10 @@ grep -Fq 'fix_fullconenat_nft_mirror_hash' wrt_core/update.sh || fail "update.sh
 # 4. lean vlmcsd 必须传 NOCACHE CC (ccache 前缀撑破 -DVLMCSD_COMPILER)
 grep -Fq 'other/lean/vlmcsd/Makefile' wrt_core/modules/packages.sh || fail "fix_vlmcsd 未处理实际安装的 lean vlmcsd"
 grep -Fq 'MAKE_FLAGS += CC="$(TARGET_CC_NOCACHE)"' wrt_core/modules/packages.sh || fail "lean vlmcsd 未补 TARGET_CC_NOCACHE"
+# run 53054462852: lean 版 MAKE_FLAGS 是续行 (下一行 tab -C ...),
+# sed 替换丢行尾反斜杠致 recipe commences before first target,
+# vlmcsd 包不存在, package/install 才失败。替换必须保留续行。
+grep -Fq 'MAKE_FLAGS += CC="$(TARGET_CC_NOCACHE)" \\|' wrt_core/modules/packages.sh || fail "lean vlmcsd sed 替换未保留 MAKE_FLAGS 续行反斜杠 (run 53054462852)"
 
 echo "=== smartdns 替换版 Makefile 的 rust include 必须改指主树 include/ ==="
 # ImmortalWrt packages feed 无 lang/rust, 原路径不存在会让选中 smartdns 的
