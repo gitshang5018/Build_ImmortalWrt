@@ -65,12 +65,26 @@ func (p *Pinger) PingNodeWithURL(node model.Node, overrideURL string) (int64, st
 		tag = node.ID
 	}
 	if p.ClashAddr != "" && tag != "" {
-		delay, err := p.pingViaClashWithURL(tag, NormalizeTestURL(overrideURL))
+		delay, err := p.pingViaClashRetry(tag, NormalizeTestURL(overrideURL))
 		if err == nil {
 			return delay, "URL-Test"
 		}
 	}
 	return p.tcpPing(node), "TCP"
+}
+
+// pingViaClashRetry 测速失败重试一次: 单次 delay 拨号经节点服务端
+// 路由 (如 HK1 默认 WARP US 出口) 抖动大, 实机同一节点顺序测能通、
+// 并发测超时; 重试一次把抖动失败与真故障分开。真故障节点多等一轮。
+func (p *Pinger) pingViaClashRetry(tag, testURL string) (int64, error) {
+	delay, err := p.pingViaClashWithURL(tag, testURL)
+	if err == nil && delay > 0 {
+		return delay, nil
+	}
+	if err != nil {
+		return delay, err // Clash API 本身不可达, 重试无意义
+	}
+	return p.pingViaClashWithURL(tag, testURL)
 }
 
 func (p *Pinger) PingNodeWithDetail(node model.Node) (int64, string) {
@@ -94,7 +108,7 @@ func (p *Pinger) PingNodeWithDetail(node model.Node) (int64, string) {
 
 func (p *Pinger) pingViaClashWithErr(tag string) (int64, error) {
 	// 健壮性：非 http(s) 回落默认, http 升 https (见 NormalizeTestURL)
-	return p.pingViaClashWithURL(tag, NormalizeTestURL(p.TestURL))
+	return p.pingViaClashRetry(tag, NormalizeTestURL(p.TestURL))
 }
 
 // pingViaClashWithURL 通过 Sing-box Clash API 用指定 URL 测速节点 tag

@@ -696,7 +696,8 @@ func (s *Server) handlePing(w http.ResponseWriter, r *http.Request) {
 
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 8)
+	// 并发 4: 并发 8 时实机多节点 delay 互相挤超时 (2027-01-01)
+	sem := make(chan struct{}, 4)
 	for _, n := range targetNodes {
 		if t, ok := tags[n.ID]; ok {
 			n.Tag = t
