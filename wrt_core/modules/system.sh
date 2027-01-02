@@ -1037,6 +1037,54 @@ add_ath11k_rx_skb_leak_fix() {
     install -m 0644 "$src" "$dst/999-992-ath11k-use-kmalloc-backed-skbs-for-rx-ring-buffers.patch"
 }
 
+add_ath11k_defrag_tailroom_fix() {
+    # ath11k 列表 2027-01-01 (Fixes 243874c64c81, Cc stable): RX 分片重组的 tailroom 判断多算了
+    # DP_RX_BUFFER_SIZE (2048), 首片很短而后续分片合计超过约 2KB 时 skb_put_data 越界, skb_over_panic 重启。
+    # 分片大小由对端决定 (AP 模式下是连上来的终端), 改动只有一行, 两套 NSS 补丁栈原样可用;
+    # 与 990-992 一致只放 NSS 目录, 非 NSS 机型不动。
+    local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
+    local dst
+    if grep -rq "Fix the tailroom check when reassembling" "$mac_patches" 2>/dev/null; then
+        echo "ath11k 分片重组 tailroom 修复已存在于上游补丁, 跳过"
+        return 0
+    fi
+    if [ -d "$mac_patches/ath11k-nss" ]; then
+        dst="$mac_patches/ath11k-nss"
+    elif [ -d "$mac_patches/nss-wifi" ]; then
+        dst="$mac_patches/nss-wifi"
+    else
+        echo "提示: 未找到 ath11k-nss/nss-wifi 补丁目录, 跳过分片重组 tailroom 修复"
+        return 0
+    fi
+    echo "正在添加 ath11k 分片重组 tailroom 修复 -> $dst"
+    install -m 0644 "$BASE_PATH/patches/999-993-ath11k-fix-the-tailroom-check-when-reassembling-rx-fragments.patch" \
+        "$dst/999-993-ath11k-fix-the-tailroom-check-when-reassembling-rx-fragments.patch"
+}
+
+add_ath11k_lazy_monitor_buffers() {
+    # OpenWrt PR #27480 / ath11k 列表 v2 (2026-12-13, 12-30 ping): RXDMA monitor 缓冲环 (每 radio 4096 个 skb)
+    # 推迟到真正开 monitor 接口时再填充, 不开 monitor 空闲省约 36.8MB, 亚瑟 512MB 受益。
+    # ath11k-nss 栈的 RX 环用 bufs[]/free_ids 表而非 IDR, 用移植版; ppenss (nss-wifi) 仍是 IDR, 用 -ppenss 版。
+    local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"
+    local dst src
+    if grep -rq "allocate RXDMA monitor buffers lazily" "$mac_patches" 2>/dev/null; then
+        echo "ath11k RXDMA monitor 缓冲懒分配已存在于上游补丁, 跳过"
+        return 0
+    fi
+    if [ -d "$mac_patches/ath11k-nss" ]; then
+        dst="$mac_patches/ath11k-nss"
+        src="$BASE_PATH/patches/999-994-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"
+    elif [ -d "$mac_patches/nss-wifi" ]; then
+        dst="$mac_patches/nss-wifi"
+        src="$BASE_PATH/patches/999-994-ath11k-allocate-rxdma-monitor-buffers-lazily-ppenss.patch"
+    else
+        echo "提示: 未找到 ath11k-nss/nss-wifi 补丁目录, 跳过 RXDMA monitor 缓冲懒分配"
+        return 0
+    fi
+    echo "正在添加 ath11k RXDMA monitor 缓冲懒分配 -> $dst"
+    install -m 0644 "$src" "$dst/999-994-ath11k-allocate-rxdma-monitor-buffers-lazily.patch"
+}
+
 fix_ath11k_nss_timer_api() {
     # 新版 VIKINGYFY 的 ath11k NSS 补丁在 patches/ath11k-nss, 旧版在 patches/nss/ath11k; 两处都兼容。
     local mac_patches="$BUILD_DIR/package/kernel/mac80211/patches"

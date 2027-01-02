@@ -1,0 +1,39 @@
+From: Orkun Emin Sarı <sariorkunemin@gmail.com>
+Date: Fri, 1 Jan 2027 03:39:03 +0300
+Subject: [PATCH] wifi: ath11k: Fix the tailroom check when reassembling RX
+ fragments
+
+ath11k_dp_rx_h_defrag() expands the first fragment when
+
+	msdu_len > DP_RX_BUFFER_SIZE + skb_tailroom(first_frag)
+
+and then appends the other fragments to it with skb_put_data().
+msdu_len is the length of all fragments, the first one included, so
+what has to fit in the tailroom is msdu_len - first_frag->len. The
+check instead allows for an extra DP_RX_BUFFER_SIZE (2048) bytes that
+are not there, so a short first fragment followed by fragments needing
+more than about 2 KB of tailroom runs skb_put_data() past the end of
+first_frag and hits skb_over_panic().
+
+Compute the missing room from what is actually appended.
+
+Link: https://lore.kernel.org/ath11k/20270101-ath-defrag-tailroom-v1-0-1a5d81b509ec@gmail.com/
+Fixes: 243874c64c81 ("ath11k: handle RX fragments")
+Cc: stable@vger.kernel.org
+Signed-off-by: Orkun Emin Sarı <sariorkunemin@gmail.com>
+---
+diff --git a/drivers/net/wireless/ath/ath11k/dp_rx.c b/drivers/net/wireless/ath/ath11k/dp_rx.c
+index 6d95f7b343..73e6c4e204 100644
+--- a/drivers/net/wireless/ath/ath11k/dp_rx.c
++++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
+@@ -3387,7 +3387,8 @@ static int ath11k_dp_rx_h_defrag(struct ath11k *ar,
+ 		msdu_len += skb->len;
+ 	}
+ 
+-	extra_space = msdu_len - (DP_RX_BUFFER_SIZE + skb_tailroom(first_frag));
++	/* msdu_len includes first_frag, which is already in place */
++	extra_space = msdu_len - first_frag->len - skb_tailroom(first_frag);
+ 	if (extra_space > 0 &&
+ 	    (pskb_expand_head(first_frag, 0, extra_space, GFP_ATOMIC) < 0))
+ 		return -ENOMEM;
+
